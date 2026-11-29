@@ -48,13 +48,17 @@ type View struct {
 // Read looks for a reusable result using fresh native reviews and the caller's
 // freshly authorized discussion history. The view is valid for this check only.
 func (r Reader) Read(ctx context.Context, comments []*github.IssueComment) (bool, View, error) {
-	marker := r.ResultMarker()
-	legacy := r.latestMatchingComment(comments, marker)
-
 	reviews, err := r.github.ListReviews(ctx, r.repository, r.pull)
 	if err != nil {
 		return false, View{}, err
 	}
+	return r.ReadResults(ctx, comments, reviews)
+}
+
+// ReadResults looks for this feature's result in a shared native history snapshot.
+func (r Reader) ReadResults(ctx context.Context, comments []*github.IssueComment, reviews []*github.PullRequestReview) (bool, View, error) {
+	marker := r.ResultMarker()
+	legacy := r.latestMatchingComment(comments, marker)
 	history := View{reviews: reviews}
 
 	if legacy == nil && !containsResult(reviews, marker) {

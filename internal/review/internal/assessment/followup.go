@@ -33,15 +33,15 @@ func (i Input) snapshot(findings []reviewFinding, references map[string]history.
 	return snapshot
 }
 
-func (r *reviewReply) reconcileFindings(result *reviewResult, followup *history.Followup, seed string) {
+func (r *reviewReply) reconcileFindings(result *reviewResult, seed string) {
 	previous := make(map[string]int64)
-	if followup != nil {
-		for _, blocker := range followup.Blockers {
+	if r.Followup.HasBlockers() {
+		for _, blocker := range r.Followup.Blockers {
 			previous[blocker.ID] = blocker.ReviewID
 		}
 	}
 
-	references := linkPreviousFindings(result, previous, seed)
+	references := r.linkPreviousFindings(result, previous, seed)
 	r.Cleared = matchClearances(result.Cleared, previous, references)
 	*result.Complete = *result.Complete && len(previous) == 0
 	if !*result.Complete || len(r.Missing) > 0 {
@@ -64,7 +64,7 @@ func matchClearances(cleared []clearedFinding, previous map[string]int64, refere
 	return matched
 }
 
-func linkPreviousFindings(result *reviewResult, previous map[string]int64, seed string) map[string]int {
+func (r *reviewReply) linkPreviousFindings(result *reviewResult, previous map[string]int64, seed string) map[string]int {
 	// A reference is usable only when the model accounted for it exactly once.
 	references := make(map[string]int)
 	used := make(map[string]bool, len(previous)+len(result.Findings))
@@ -93,7 +93,9 @@ func linkPreviousFindings(result *reviewResult, previous map[string]int64, seed 
 			delete(previous, id)
 			continue
 		}
-		finding.ID = newFindingID(seed, index, used)
+		if !r.Followup.HasBlockers() || finding.Severity != severityP2 {
+			finding.ID = newFindingID(seed, index, used)
+		}
 	}
 	return references
 }

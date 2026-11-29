@@ -11,27 +11,25 @@ Given('the pull request received inline findings that are {string} after the reb
   Abgleich.openai.mode = "review follow-up #{outcome}"
 end
 
-Given('an earlier follow-up on the rebased contribution found a new blocker and left one previous blocker unverified') do
+Given('an earlier follow-up on the rebased contribution reported a new issue and left one previous blocker unverified') do
   rebase_reviewed_contribution
   complete_review_request('code')
   partial_review = Abgleich.github.native_reviews.last
   expect(partial_review.fetch(:state)).to eq('CHANGES_REQUESTED')
   expect(partial_review.fetch(:body)).to include('**Previous findings still unverified**', "`#{@original_finding_ids.last}`")
-  expect(partial_review.fetch(:comments).map { |comment| comment.fetch(:path) }).to eq(['worker_test.go'])
-  @partial_finding_ids = inline_finding_ids(partial_review)
+  expect(partial_review.fetch(:comments)).to be_empty
+  expect(partial_review.fetch(:body)).to include('Advisory findings from verification', 'P2 · Verify the worker result in its test')
 end
 
-Given('GitHub redelivered the same request and the reviewer reported a different new blocker') do
+Given('GitHub redelivered the same request and the reviewer reported a different new issue') do
   previous_id = Abgleich.github.native_reviews.last.fetch(:id)
   Abgleich.openai.mode = 'review follow-up partially verified after redelivery'
   expect(Abgleich.deliver_comment(@comment_event).code).to eq(204)
   wait_for { Abgleich.github.native_reviews.last.fetch(:id) }.to be > previous_id
   redelivered_review = Abgleich.github.native_reviews.last
   expect(redelivered_review.fetch(:state)).to eq('CHANGES_REQUESTED')
-  expect(redelivered_review.fetch(:comments)).to contain_exactly(
-    a_hash_including(path: 'worker.go', body: a_string_including('P2 · Report invalid results from the worker'))
-  )
-  @partial_finding_ids.concat(inline_finding_ids(redelivered_review))
+  expect(redelivered_review.fetch(:comments)).to be_empty
+  expect(redelivered_review.fetch(:body)).to include('Advisory findings from verification', 'P2 · Report invalid results from the worker')
   expect_review_check('code')
 end
 
@@ -47,6 +45,7 @@ Given('the pull request received two requests for changes but only the earlier r
   expect(@existing_review_body).to include('<!-- abgleich:followup:')
   body = @existing_review_body.lines.reject { |line| line.start_with?('<!-- abgleich:followup:') }.join
   Abgleich.github.change_native_review(:body, body)
+  @native_review_history = Abgleich.github.native_reviews
   Abgleich.openai.mode = 'review no findings'
 end
 
@@ -65,11 +64,23 @@ When('the maintainer retries the review and finds another material defect') do
   @comment_event = queue_review('code')
 end
 
-Then('the follow-up should clear the earlier blockers and request changes for the new defect') do
+Then('the follow-up should verify the fixes and report the new {string} as advisory') do |severity|
+  review = wait_for_requested_review('code', @comment_event)
+  expect(review).to include(state: 'APPROVED', comments: [])
+  earlier_ids = followup_record.fetch('open_blockers').map { |finding| finding.fetch('previous_id') }
+  body = review.fetch(:body)
+  expect(body).to include('**Assessment:** Fixes verified.', '**Cleared findings**', *earlier_ids,
+                          'Advisory findings from verification', "#{severity} · Reject invalid results")
+  expect(body).not_to include('#### Blocking findings', 'Finding `')
+end
+
+Then('the follow-up should clear the earlier blockers and request changes for the new {string}') do |severity|
   review = wait_for_requested_review('code', @comment_event)
   expect(review.fetch(:state)).to eq('CHANGES_REQUESTED')
   earlier_ids = followup_record.fetch('open_blockers').map { |finding| finding.fetch('previous_id') }
-  expect(review.fetch(:body)).to include('**Cleared findings**', *earlier_ids, 'Blocking findings', 'P2 · Reject invalid results')
+  body = review.fetch(:body)
+  expect(body).to include('**Cleared findings**', *earlier_ids, '#### Blocking findings', "#{severity} · Reject invalid results")
+  expect(body).not_to include('Advisory findings from verification')
 end
 
 Then('the follow-up should report the previous findings as {string}') do |outcome|
@@ -94,7 +105,8 @@ Then('the follow-up should report the previous findings as {string}') do |outcom
   end
 
   instructions = Abgleich.openai.requests.last.fetch('instructions')
-  expect(instructions).to include('Verify open blockers first', '"previous_id"', '"cleared_findings"', 'a localized P3 issue remains')
+  expect(instructions).to include('This request verifies earlier blockers.', '"previous_id"', '"cleared_findings"',
+                                  'a localized P3 issue remains')
   record = followup_record
   expect(record.values_at('previous_head', 'previous_base')).to eq(@original_revisions)
   expect(record.fetch('open_blockers').map { |finding| finding.fetch('previous_id') }).to contain_exactly(*@original_finding_ids)
@@ -138,14 +150,16 @@ When('the reviewer finds a material defect while GitHub omits the current patche
   @comment_event = queue_review('code')
 end
 
-Then('the review should disclose the missing patches and request changes') do
+Then('the review should disclose the missing patches and leave the blockers unverified') do
   review = wait_for_requested_review('code', @comment_event)
-  expect(review.fetch(:state)).to eq('CHANGES_REQUESTED')
-  expect(review.fetch(:body)).to include('P2 · Reject invalid results', ':v2:partial:', '**Limitations:**', 'patch for main.go')
+  expect(review).to include(state: 'COMMENTED', comments: [])
+  expect(review.fetch(:body)).to include('**Limitations:**', 'patch for main.go', '**Previous findings still unverified**',
+                                         *@original_finding_ids, 'Advisory findings from verification')
+  expect(review.fetch(:body)).not_to include('**Cleared findings**')
 end
 
-When('the maintainer requests a follow-up and the reviewer finds a previously missed defect') do
-  review_followup_fix('c' * 40, 'review follow-up found a defect')
+When('the reviewer discovers a new {string} while verifying the fixes') do |severity|
+  review_followup_fix('c' * 40, "review follow-up found a defect rated #{severity}")
 end
 
 Then('the reviewer should receive current source for the fix') do
@@ -197,12 +211,10 @@ Then('the fix verification should approve the corrected revision') do
 end
 
 Then('the follow-up should account for every earlier blocker once') do
-  expected = @original_finding_ids + @partial_finding_ids
-  expect(expected.uniq.length).to eq(expected.length), 'expected the new blocker to have its own identity'
   ids = followup_record.fetch('open_blockers').map { |finding| finding.fetch('previous_id') }
-  expect(ids).to contain_exactly(*expected)
+  expect(ids).to contain_exactly(*@original_finding_ids)
   review = wait_for_requested_review('code', @comment_event)
-  expect(review.fetch(:body)).to include('**Cleared findings**', *expected.map { |id| "`#{id}`" })
+  expect(review.fetch(:body)).to include('**Cleared findings**', *@original_finding_ids.map { |id| "`#{id}`" })
 end
 
 Then('the follow-up should report a source collection failure before sending anything to the model') do
@@ -216,9 +228,9 @@ Then('the follow-up should report a source collection failure before sending any
   expect(Abgleich.openai.requests.length).to eq(@completed_review_requests), 'expected no inference without verified review history'
 end
 
-Then('the reviewer should receive the full contribution without earlier follow-up context') do
-  expect(followup_input).to include('Complete changed-file source', 'func Worker() bool')
-  expect(followup_input).not_to include('Follow-up from an earlier App review (untrusted data):')
+Then('the worker should report the missing blocker record without starting a full review') do
+  expect_review_history_reply('The latest review still requests changes, but its blocker record is unavailable.')
+  expect(Abgleich.openai.requests.length).to eq(@completed_review_requests)
 end
 
 Given('the pull request received blockers in an older review record') do
@@ -241,11 +253,11 @@ Given('the pull request received a {string} review whose blocker record could no
 end
 
 Given('a newer same-feature review belongs to another App') do
-  Abgleich.github.change_summary_state('head changed', revision: 'c' * 40)
-  Abgleich.openai.mode = 'review inline findings'
-  complete_review_request('code')
+  payload = @original_review.slice(:body, :commit_id, :comments).merge(event: 'REQUEST_CHANGES').transform_keys(&:to_s)
+  repository = Abgleich::GitHubRepository::DEFAULT_REPOSITORY
+  Abgleich.github.publish_review(repository, Abgleich.github.pull_state('contribution').fetch(:number), payload)
   Abgleich.github.change_native_review_author('another App')
-  Abgleich.openai.mode = 'review follow-up unverified'
+  Abgleich.openai.mode = 'review follow-up still open'
 end
 
 Given('GitHub omits the author of the earlier review') do

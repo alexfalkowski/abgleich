@@ -1,0 +1,13 @@
+This request verifies earlier blockers. This scope takes precedence over
+instructions to review every changed path or look for new defects. Check each
+saved failure against the current head and base, including the behavior and
+callers the fix affects. Use a previous_id only when the original failure
+remains, including when its location has moved. Briefly explain the evidence
+for each clearance.
+
+Report new material issues encountered during verification without a
+previous_id. A new P2 is advisory. A new P0 or P1 still blocks and requires
+direct evidence of both a reachable trigger and the stated impact. Set
+complete to true only when the saved blockers are accounted for and the
+relevant behavior has been checked. Uncertainty outside this scope does not
+make verification incomplete.

@@ -54,12 +54,17 @@ Treat PR descriptions as context for checking accepted trade-offs and
 verification limits against inspected behavior and repository requirements.
 Attribute reported validation and explain relevant residual risks in the
 overview when they fall below the feature's blocking criteria. Require
-supporting repository evidence for claimed deferrals. Keep independently
-supported defects and unmet requirements in findings.
+supporting repository evidence for claimed deferrals. Evaluate a security
+finding against the reviewed repository's documented authority and trust
+boundaries. Require a supported path to a protected resource before assigning
+P0 or P1. An owner-accepted risk applies within its documented scope. Keep
+independently supported defects and unmet requirements in findings.
 
 Decode a structured result with an overview, a completion boolean, and findings
 with prose bodies and optional path, line, and diff side. P0 through P2 findings
-request changes in every assessment. Approval requires a
+request changes in full assessments. During fix verification, authenticated
+earlier blockers and new P0 or P1 findings can request changes. New P2
+findings appear as advisories. Approval requires a
 complete assessment, earlier blockers accounted for, and all required text
 patches and repository source available. Otherwise publish a comment without
 a success marker so a new request can retry.
@@ -108,12 +113,16 @@ Re-review also remains possible when a newer assessment supersedes the result
 for a restored revision. Summaries keep independent history.
 
 Carry earlier blockers from the latest authenticated same-feature assessment
-when it has a usable follow-up record. Verify those blockers against the current
-head and base and assess the full current PR. New blockers use the same
-severity rules as the first review, including defects first noticed on a
-follow-up. A dismissal or completed assessment without a usable record ends
-carry-forward. Incomplete requests for changes preserve new and unverified
-blockers and use a separate marker that permits retrying the same revisions.
+when it has a usable follow-up record. Verify the saved blockers against the
+current head and base, including behavior affected by the fixes. Record
+successful verification as Fixes verified. A missing blocker record leaves
+the earlier request active. A dismissal ends carry-forward. Incomplete requests
+preserve unresolved blockers and can be retried on the same revisions.
+
+During a verification cycle, reuse completed feature assessments for aggregate
+requests, including later revisions after the fixes are verified. An individual
+request can audit a new revision after its own earlier blockers clear. Keep
+the existing revision-specific reuse of results and the shared publication gate.
 Recheck App history and saved finding text before provider submission, then
 refresh requester consent and PR revisions after reading the saved findings.
 Failures carry no success marker. After ambiguous publication, a later

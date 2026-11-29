@@ -73,20 +73,19 @@ func (c *Command) Handle(ctx context.Context, event *github.IssueCommentEvent) (
 		return false, err
 	}
 
-	return c.enqueue(ctx, task, comments)
-}
-
-func (c *Command) enqueue(ctx context.Context, task *reviewTask, comments []*github.IssueComment) (bool, error) {
 	reader := c.history(task)
 	if exists, _, err := reader.Read(ctx, comments); err != nil || exists {
 		return exists, err
 	}
+	return c.enqueue(ctx, task)
+}
 
+func (c *Command) enqueue(ctx context.Context, task *reviewTask) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
 
-	err := c.queue.Enqueue(reader.ResultMarker(), func(ctx context.Context) error {
+	err := c.queue.Enqueue(c.history(task).ResultMarker(), func(ctx context.Context) error {
 		return c.process(ctx, task)
 	})
 

@@ -13,6 +13,9 @@ const snapshotPrefix = "<!-- abgleich:followup:v1:"
 // ErrPartialBlockersUnavailable means a partial request for changes cannot be safely revisited.
 var ErrPartialBlockersUnavailable = errors.New("review: partial review blocker record unavailable")
 
+// ErrBlockersUnavailable means a focused follow-up lacks its earlier blocker record.
+var ErrBlockersUnavailable = errors.New("review: earlier blocker record unavailable")
+
 // Snapshot is the blocker record persisted in a review body.
 type Snapshot struct {
 	// HeadSHA pins the reviewed head revision.
@@ -41,6 +44,9 @@ type Followup struct {
 	// References records the original finding identities for the final recheck.
 	References []Reference `json:"-"`
 }
+
+// HasBlockers reports whether the earlier assessment recorded blockers to verify.
+func (f *Followup) HasBlockers() bool { return f != nil && len(f.References) > 0 }
 
 func decodeSnapshot(body string) *Snapshot {
 	_, tail, found := strings.Cut(body, "\n"+snapshotPrefix)

@@ -12,6 +12,7 @@ import (
 
 type reviewReply struct {
 	Snapshot       *history.Snapshot
+	Followup       *history.Followup
 	Completion     *ai.Completion
 	Title          string
 	HeadSHA        string
@@ -23,6 +24,7 @@ type reviewReply struct {
 	Comments       []*github.DraftReviewComment
 	InlineFindings []reviewFinding
 	Findings       []reviewFinding
+	Advisories     []reviewFinding
 	LowSeverity    []reviewFinding
 	Cleared        []clearedFinding
 	Unverified     []string
@@ -89,13 +91,14 @@ func NewDraft(input Input) (*Draft, error) {
 		HeadSHA:    input.HeadSHA,
 		BaseSHA:    input.BaseSHA,
 		RequestID:  input.RequestID,
+		Followup:   input.Followup,
 	}}
 	reply := &draft.reply
 	if len(input.Files) == 0 {
 		reply.Missing = append(reply.Missing, "GitHub returned no changed files.")
 	}
 
-	reply.reconcileFindings(result, input.Followup, fmt.Sprintf("%s\n%d", input.Marker, reply.RequestID))
+	reply.reconcileFindings(result, fmt.Sprintf("%s\n%d", input.Marker, reply.RequestID))
 	references, err := reply.placeFindings(result.Findings, input.Files)
 	if err != nil {
 		return nil, err
@@ -164,6 +167,10 @@ func (r *reviewReply) placeFindings(findings []reviewFinding, files []*github.Co
 	for _, finding := range findings {
 		if finding.Severity == severityP3 {
 			r.LowSeverity = append(r.LowSeverity, finding)
+			continue
+		}
+		if strings.IsEmpty(finding.ID) {
+			r.Advisories = append(r.Advisories, finding)
 			continue
 		}
 		if finding.ReviewID > 0 {
