@@ -19,9 +19,9 @@ var Module = signal.Module(
 	code.Module,
 	sec.Module,
 	test.Module,
-	signal.Register(registerCommand),
+	signal.Register(registerAggregate),
 )
 
-func registerCommand(dispatcher *commands.Dispatcher, factory *workflow.Factory) error {
+func registerAggregate(dispatcher *commands.Dispatcher, factory *workflow.Factory) error {
 	return dispatcher.RegisterConcurrent(workflow.ReviewCommand, factory)
 }

@@ -3,15 +3,38 @@ package golang
 import (
 	"path"
 
+	"github.com/alexfalkowski/abgleich/internal/review/internal/sources/provider"
+	"github.com/alexfalkowski/go-service/v3/config/client"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
 	"github.com/alexfalkowski/go-service/v3/io"
 	"github.com/alexfalkowski/go-service/v3/net/http"
 	"github.com/alexfalkowski/go-service/v3/net/url"
+	"github.com/alexfalkowski/go-service/v3/os"
 	"github.com/alexfalkowski/go-service/v3/strings"
+	transporthttp "github.com/alexfalkowski/go-service/v3/transport/http"
+	"github.com/alexfalkowski/go-signal/v2"
 )
 
 const maxSourceRedirects = 10
+
+func newSource(lc signal.Lifecycle, cfg *client.Config, fs *os.FS) (source, error) {
+	opts, err := provider.ClientOptions(lc, cfg, fs)
+	if err != nil {
+		return source{}, err
+	}
+
+	connection, endpoint, err := transporthttp.NewClientFromConfig(cfg, opts...)
+	if err != nil {
+		return source{}, err
+	}
+	if err := provider.ValidateEndpoint(endpoint); err != nil {
+		return source{}, err
+	}
+	connection.CheckRedirect = sourceRedirect
+
+	return source{client: connection, endpoint: strings.TrimRight(endpoint.String(), "/")}, nil
+}
 
 type source struct {
 	client   *http.Client

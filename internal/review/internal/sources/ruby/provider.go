@@ -21,7 +21,7 @@ import (
 var guide string
 
 // NewProvider constructs credential-free RubyGems access without remote calls.
-func NewProvider(cfg *provider.Config, lifecycle signal.Lifecycle, fs *os.FS) (provider.Registration, error) {
+func NewProvider(lc signal.Lifecycle, cfg *provider.Config, fs *os.FS) (provider.Registration, error) {
 	if !cfg.IsEnabled() {
 		return provider.Registration{}, nil
 	}
@@ -32,7 +32,7 @@ func NewProvider(cfg *provider.Config, lifecycle signal.Lifecycle, fs *os.FS) (p
 		registry.Retry = &retry.Config{Attempts: 2}
 	}
 
-	opts, err := provider.ClientOptions(&registry, lifecycle, fs)
+	opts, err := provider.ClientOptions(lc, &registry, fs)
 	if err != nil {
 		return provider.Registration{}, errors.Prefix(configPath, err)
 	}

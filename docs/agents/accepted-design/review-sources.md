@@ -75,7 +75,8 @@ Keep working source, dependency and reference caches, and inspection records
 in memory for each review, without checkout or archive extraction. The
 `github.Service` caching decorator can additionally share validated trees by
 repository identity and revision, and validated blobs by repository identity
-and blob SHA. Use the configured go-service `ttlcache` backend directly.
+and blob SHA. Pass the configured go-service `ttlcache` instance to
+`github.NewService`.
 Bypass shared source caching when omitted or configured with another backend.
 Cache failures and value limits must not restrict source reads. Consent and
 mutable PR state always require current reads.

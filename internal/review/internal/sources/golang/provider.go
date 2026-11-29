@@ -7,13 +7,11 @@ import (
 
 	"github.com/alexfalkowski/abgleich/internal/ai"
 	"github.com/alexfalkowski/abgleich/internal/review/internal/sources/provider"
-	"github.com/alexfalkowski/go-service/v3/config/client"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/encoding/json"
 	"github.com/alexfalkowski/go-service/v3/errors"
 	"github.com/alexfalkowski/go-service/v3/os"
 	"github.com/alexfalkowski/go-service/v3/strings"
-	"github.com/alexfalkowski/go-service/v3/transport/http"
 	"github.com/alexfalkowski/go-signal/v2"
 )
 
@@ -21,40 +19,22 @@ import (
 var guide string
 
 // NewProvider constructs credential-free Go source access without remote calls.
-func NewProvider(cfg *provider.Config, lifecycle signal.Lifecycle, fs *os.FS) (provider.Registration, error) {
+func NewProvider(lc signal.Lifecycle, cfg *provider.Config, fs *os.FS) (provider.Registration, error) {
 	if !cfg.IsEnabled() {
 		return provider.Registration{}, nil
 	}
 
-	proxy, err := newSource(cfg.ModuleProxy, lifecycle, fs)
+	proxy, err := newSource(lc, cfg.ModuleProxy, fs)
 	if err != nil {
 		return provider.Registration{}, errors.Prefix("review.module_proxy", err)
 	}
 
-	docs, err := newSource(cfg.GoDocs, lifecycle, fs)
+	docs, err := newSource(lc, cfg.GoDocs, fs)
 	if err != nil {
 		return provider.Registration{}, errors.Prefix("review.go_docs", err)
 	}
 
 	return provider.Registration{Strategy: &Provider{proxy: proxy, docs: docs}}, nil
-}
-
-func newSource(cfg *client.Config, lifecycle signal.Lifecycle, fs *os.FS) (source, error) {
-	opts, err := provider.ClientOptions(cfg, lifecycle, fs)
-	if err != nil {
-		return source{}, err
-	}
-
-	connection, endpoint, err := http.NewClientFromConfig(cfg, opts...)
-	if err != nil {
-		return source{}, err
-	}
-	if err := provider.ValidateEndpoint(endpoint); err != nil {
-		return source{}, err
-	}
-	connection.CheckRedirect = sourceRedirect
-
-	return source{client: connection, endpoint: strings.TrimRight(endpoint.String(), "/")}, nil
 }
 
 // Provider owns Go proxy and documentation access shared by review commands.

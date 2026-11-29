@@ -7,13 +7,17 @@ import (
 )
 
 // Module registers the command and, when configured, its independent job.
-var Module = signal.Module(signal.Constructor(NewCommand), signal.Register(registerCommand, registerSchedule))
+var Module = signal.Module(signal.Constructor(NewCommand), signal.Register(RegisterCommand, RegisterJob))
 
-func registerCommand(dispatcher *commands.Dispatcher, command *Command) error {
+// RegisterCommand adds the serial /ab summarise handler before serving
+// deliveries. A nil command registers the disabled handler for rejection feedback.
+func RegisterCommand(dispatcher *commands.Dispatcher, command *Command) error {
 	return dispatcher.RegisterSerial(summaryCommand, command)
 }
 
-func registerSchedule(schedules *scheduler.Scheduler, command *Command) error {
+// RegisterJob adds the independent summary queue job before startup. A nil
+// command represents disabled summaries and leaves the schedule unmodified.
+func RegisterJob(schedules *scheduler.Scheduler, command *Command) error {
 	if command == nil {
 		return nil
 	}

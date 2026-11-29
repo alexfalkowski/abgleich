@@ -8,9 +8,10 @@ import (
 // Module registers the status comment command before startup.
 var Module = signal.Module(
 	signal.Constructor(NewCommand),
-	signal.Register(registerCommand),
+	signal.Register(RegisterCommand),
 )
 
-func registerCommand(dispatcher *commands.Dispatcher, command *Command) error {
+// RegisterCommand adds the serial /ab status handler before serving deliveries.
+func RegisterCommand(dispatcher *commands.Dispatcher, command *Command) error {
 	return dispatcher.RegisterSerial(statusCommand, command)
 }

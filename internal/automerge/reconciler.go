@@ -17,10 +17,15 @@ const (
 	repositoryEvent
 )
 
-// NewReconciler constructs owner-wide reconciliation using strategies in the
-// supplied order. Each invocation discovers fresh repositories and pull requests
-// without retaining progress between runs.
-func NewReconciler(service github.Service, cfg *Config, strategies []strategy.Strategy) *Reconciler {
+// NewReconciler constructs owner-wide reconciliation in Dependabot, label,
+// and rebase order. A nil config uses the default policy. Each invocation
+// discovers fresh repositories and pull requests.
+func NewReconciler(service github.Service, cfg *Config) *Reconciler {
+	strategies := []strategy.Strategy{
+		strategy.NewDependabot(service, cfg.GetDependabotExclusions()),
+		strategy.NewLabel(service),
+		strategy.NewRebase(service),
+	}
 	return &Reconciler{github: service, config: cfg, strategies: strategies}
 }
 
