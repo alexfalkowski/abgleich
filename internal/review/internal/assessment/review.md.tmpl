@@ -11,6 +11,9 @@
 
 {{if eq .Event "APPROVE"}}✅{{else if eq .Event "REQUEST_CHANGES"}}❗{{else}}⚠️{{end}} **Decision:** {{.Decision}}
 
+{{if .Followup.HasBlockers}}🔍 **Scope:** Verification of earlier blockers and the behavior affected by their fixes.
+
+{{end}}
 {{if or .InlineFindings .Findings}}#### Blocking findings
 
 {{with .InlineFindings}}{{range .}}- **{{.Severity.String}} · {{.Title | markdown}}** at {{.Path | markdown}}:{{.Line}}{{if eq .Side.String "LEFT"}} (old code){{end}}.
@@ -53,6 +56,13 @@ See the inline comments for details.
 
 {{range .}}- `{{.}}`
 {{end}}
+{{end}}
+{{with .Advisories}}<details>
+<summary>Advisory findings from verification</summary>
+
+{{range .}}{{template "findingLocation" .}}{{template "finding.md.tmpl" .}}
+{{end}}</details>
+
 {{end}}
 {{with .LowSeverity}}<details>
 <summary>Low-severity findings (P3)</summary>

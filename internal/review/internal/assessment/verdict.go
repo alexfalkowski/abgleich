@@ -21,6 +21,10 @@ func (r *reviewReply) assess(result *reviewResult) {
 	case len(r.Missing) > 0:
 		r.Assessment = "Review completed with limitations."
 		r.Decision = "Comment. Approval withheld because the worker recorded the limitations below."
+	case r.Followup.HasBlockers():
+		r.Event = github.ReviewApprove
+		r.Assessment = history.FixesVerified
+		r.Decision = "Approve. Earlier blockers verified as fixed."
 	case len(r.LowSeverity) > 0:
 		r.Event = github.ReviewApprove
 		r.Assessment = history.LowSeverityFindings

@@ -101,7 +101,10 @@ module Abgleich
 
     def followup_review_output(payload, mode)
       blockers = followup_blockers(payload)
-      finding = FOLLOWUP_FINDING if mode == 'review follow-up found a defect'
+      finding = case mode
+                when 'review follow-up found a defect' then FOLLOWUP_FINDING
+                when /\Areview follow-up found a defect rated (P[012])\z/ then FOLLOWUP_FINDING.merge(severity: Regexp.last_match(1))
+                end
       findings = finding ? [finding] : followup_findings(mode, blockers)
       cleared = finding || mode.end_with?('cleared') ? cleared_review_findings(blockers) : []
       { overview: 'Checked the current source after the rebase.', findings:, cleared_findings: cleared, complete: true }.to_json

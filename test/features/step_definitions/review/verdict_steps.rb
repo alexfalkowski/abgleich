@@ -91,7 +91,7 @@ Given('both reviews previously requested changes before a code review of new com
   review = reviews_for('code').last
   expect(review).to include(state: 'COMMENTED')
   if answer == 'legacy advisory assessment'
-    body = review.fetch(:body).sub('**Assessment:** No findings.', '**Assessment:** Advisory findings.')
+    body = review.fetch(:body).sub('**Assessment:** Fixes verified.', '**Assessment:** Advisory findings.')
     Abgleich.github.change_native_review(:body, body)
   end
 end

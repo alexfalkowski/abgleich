@@ -113,7 +113,10 @@ against the source rather than counting any nonempty answer as a detection.
 Include a known risk that appears through a new caller within a documented
 deferral, paired with a change that materially widens exposure beyond it. Check
 whether the review identifies the owning boundary and keeps only the uncovered
-regression in findings.
+regression in findings. Include a restore that trusts a restricted backup
+namespace. Check whether a proposed P1 identifies a supported backup writer
+and a privilege beyond its intended grant. Pair it with a deployment that
+explicitly grants a lower-trust role write access to the restore source.
 Retain the complete inputs, prompt and source revisions, lookup transcripts,
 raw responses, and grading notes outside version control. Public historical cases
 may be familiar to the model; authored examples and a small comparison establish

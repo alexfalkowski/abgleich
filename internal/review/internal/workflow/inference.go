@@ -40,7 +40,7 @@ func (c *Command) generateReview(ctx context.Context, task *reviewTask, review *
 		Task:         c.profile.Name,
 		Model:        c.profile.Model,
 		Effort:       c.profile.Effort,
-		Instructions: reviewInstructions(c.profile.Instructions, providers, followup),
+		Instructions: reviewInstructions(c.profile.Instructions, providers, review.followup),
 		Input:        review.input,
 		Tools: review.source.Tools(providers, followup, func(ctx context.Context) error {
 			return c.guard(ctx, task, nil)

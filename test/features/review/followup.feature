@@ -37,39 +37,51 @@ Feature: Carry previous blockers into a follow-up review
     Then the reviewer should recheck the file on the unchanged base
     And the fix verification should approve the corrected revision
 
-  Scenario: Keep a newly discovered defect blocking after the earlier head is gone
+  Scenario: Verify fixes after the earlier head is gone even when a new P2 is found
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And an earlier code review found blockers on the contribution
     And GitHub has dropped the previously reviewed head tree
-    When the maintainer requests a follow-up and the reviewer finds a previously missed defect
-    Then the follow-up should clear the earlier blockers and request changes for the new defect
+    When the reviewer discovers a new "P2" while verifying the fixes
+    Then the follow-up should verify the fixes and report the new "P2" as advisory
     And the reviewer should receive current source for the fix
 
-  Scenario: Keep a supported finding blocking when current text patches are unavailable
+  Scenario Outline: Keep a new serious defect blocking during fix verification
+    Given AI code reviews are configured for this repository
+    And a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And an earlier code review found blockers on the contribution
+    When the reviewer discovers a new "<severity>" while verifying the fixes
+    Then the follow-up should clear the earlier blockers and request changes for the new "<severity>"
+
+    Examples:
+      | severity |
+      | P0       |
+      | P1       |
+
+  Scenario: Leave earlier blockers unverified when current text patches are unavailable
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And an earlier code review found blockers on the contribution
     When the reviewer finds a material defect while GitHub omits the current patches
-    Then the review should disclose the missing patches and request changes
+    Then the review should disclose the missing patches and leave the blockers unverified
 
-  Scenario: Keep a newly discovered regression blocking when retrying a partial review
+  Scenario: Keep the original blockers when retrying a partial verification
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the pull request received inline findings that are "partially verified" after the rebase
-    And an earlier follow-up on the rebased contribution found a new blocker and left one previous blocker unverified
-    And GitHub redelivered the same request and the reviewer reported a different new blocker
+    And an earlier follow-up on the rebased contribution reported a new issue and left one previous blocker unverified
+    And GitHub redelivered the same request and the reviewer reported a different new issue
     When the maintainer requests another review of the same revisions
     Then the code review decision should be "APPROVED"
     And the follow-up should account for every earlier blocker once
 
-  Scenario: Review the full contribution when the first assessment was incomplete
+  Scenario: Verify the saved blockers from an incomplete first assessment
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the AI code review answer has "incomplete with findings"
     And the pull request has already received a code review
     When the maintainer retries the review and finds another material defect
-    Then the follow-up should clear the earlier blockers and request changes for the new defect
+    Then the follow-up should verify the fixes and report the new "P2" as advisory
 
   Scenario: Stop a follow-up when GitHub cannot verify the earlier review's authorship
     Given AI code reviews are configured for this repository
@@ -80,13 +92,13 @@ Feature: Carry previous blockers into a follow-up review
     Then the follow-up should report a source collection failure before sending anything to the model
     And native review history should remain unchanged
 
-  Scenario: Use a full assessment when the latest decisive review has no follow-up record
+  Scenario: Keep blockers active when the latest review has no follow-up record
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the pull request received two requests for changes but only the earlier review saved follow-up context
     When the maintainer reissues the code review request after new commits
-    Then the code review decision should be "APPROVED"
-    And the reviewer should receive the full contribution without earlier follow-up context
+    Then the worker should report the missing blocker record without starting a full review
+    And native review history should remain unchanged
 
   Scenario: Keep a partial code review's findings blocking for a security review
     Given AI code reviews are configured for this repository
@@ -124,7 +136,7 @@ Feature: Carry previous blockers into a follow-up review
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the pull request received inline findings that are "partially verified" after the rebase
-    And an earlier follow-up on the rebased contribution found a new blocker and left one previous blocker unverified
+    And an earlier follow-up on the rebased contribution reported a new issue and left one previous blocker unverified
     When the maintainer restores the originally reviewed revisions and requests a review
     Then the code review decision should be "APPROVED"
     And the follow-up should account for every earlier blocker once
@@ -135,8 +147,8 @@ Feature: Carry previous blockers into a follow-up review
     And the pull request received inline findings that are "unverified" after the rebase
     And a newer same-feature review belongs to another App
     When the maintainer requests a code review after rebasing and force pushing
-    Then the code review decision should be "COMMENTED"
-    And only the original blocker IDs should reach the model
+    Then the code review decision should be "CHANGES_REQUESTED"
+    And the follow-up should report the previous findings as "still open"
 
   Scenario: Keep genuine blockers when GitHub omits the earlier review author
     Given AI code reviews are configured for this repository

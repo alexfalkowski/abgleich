@@ -57,6 +57,37 @@ Feature: Request every configured review
     And each configured review should have exactly one result
     And exactly 2 requests should reach the AI service
 
+  Scenario: Finish verification even when GitHub dismisses a stale approval
+    Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And the code review found blockers and the security review completed
+    When the maintainer requests all reviews after fixing the blockers and after GitHub dismisses the stale approval
+    Then the aggregate should verify the fixes without reopening completed reviews
+    And exactly 3 requests should reach the AI service
+
+  Scenario Outline: Complete a fresh aggregate review when code finds blockers first
+    Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And both reviewers approved an earlier revision
+    When the maintainer requests all reviews on new changes while the security queue is "<state>"
+    Then the new revisions should receive both requested reviews
+
+    Examples:
+      | state |
+      | busy  |
+      | full  |
+
+  Scenario: Finish an aggregate retry after it shares an individual code audit
+    Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And both reviewers approved an earlier revision
+    When GitHub redelivers the fresh aggregate request after the shared code audit finds blockers
+    Then the security audit should cover the new revisions without repeating the code audit
+
+  Scenario: Accept a fresh individual audit while the aggregate reuses verification
+    Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And the code review found blockers and the security review completed
+    And the code review verified the fixes
+    When the maintainer requests all reviews and then a fresh code audit on new changes while the code reviewer is busy
+    Then the new revisions should receive a full code audit for the individual request
+
   Scenario: Keep aggregate results reusable by individual commands
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And every configured review has already completed

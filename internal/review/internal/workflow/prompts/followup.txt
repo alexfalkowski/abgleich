@@ -1,7 +1,6 @@
 This is a follow-up to an earlier App review. Use the worker-supplied record
-at the end of the input. Verify open blockers first, then assess the full
-current PR against its base using the usual finding and severity rules. Use
-read_base_sources for the reviewed base and read_sources for the reviewed head.
+at the end of the input. Use read_base_sources for the reviewed base and
+read_sources for the reviewed head.
 
 For a still-open blocker, include a finding with its exact "previous_id".
 When current evidence clears a blocker, include its "id" and a short "reason"

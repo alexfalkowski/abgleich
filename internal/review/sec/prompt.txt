@@ -47,6 +47,14 @@ overview. Report a finding when the PR introduces a distinct security consequenc
 materially widens exposure beyond the deferral, or violates a security guarantee
 that the change owns. An upstream fix location alone does not excuse a regression.
 
+Check documented trust decisions in the reviewed repository's accepted design,
+configuration, and operations guides. For a P0 or P1, identify evidence that the
+actor can reach the affected boundary under supported use and gains authority
+beyond the trust already granted. Describe an unestablished prerequisite as a
+condition in the overview. An unsupported deployment assumption alone does not
+make the review incomplete. A trusted role may still have a narrower grant than
+the service, so apply each documented acceptance only to the risk it covers.
+
 Challenge each candidate against the strongest inspected control that could
 prevent it, including upstream validation and framework or dependency behavior.
 Verify attacker control and reachability through supported paths. Also challenge

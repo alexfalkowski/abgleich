@@ -122,8 +122,9 @@ dismissed results all prevent duplicate inference. Incomplete comments carry no
 success marker; retry with a new command after addressing missing context or
 increasing the relevant [review budget](configuration.md#-code-review-settings).
 Existing ordinary App results remain valid and can still be deleted before a
-fresh request. Submitted native reviews are not pending reviews and cannot be
-reset through these commands; use a new revision for a fresh review. Inference may repeat when
+fresh request. For an aggregate request during or after fix verification,
+completed features are reused. An individual feature can perform a fresh review
+on a new revision after its earlier blockers have cleared. Inference may repeat when
 an earlier attempt generated without publishing. Ambiguous publication is never
 automatically retried; a later human request first discovers any published result.
 Inspect job and generation errors for incomplete API responses, provider failures,

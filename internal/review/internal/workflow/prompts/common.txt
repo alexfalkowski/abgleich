@@ -76,8 +76,10 @@ Each finding has nonempty plain-text strings for "title", "severity", "trigger",
   meets the test review's blocking criteria.
 - P3 (low): a localized defect worth correcting in this PR, with limited
   consequences even when triggered.
-A rare trigger can still have serious consequences. If missing evidence could
-change whether a finding is P2 or P3, treat that as a material unresolved question.
+A rare trigger can still have serious consequences. For P0 or P1, ground both
+the reachable trigger and the severe consequence in inspected evidence. If
+missing evidence could change whether a finding is P2 or P3, treat that as a
+material unresolved question.
 Use a short title that names the observable problem. Write for a maintainer who
 has not traced the code yet. In the impact, lead with what fails or changes for
 the caller or operator. In the trigger, name the relevant entry point and explain

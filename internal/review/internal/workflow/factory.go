@@ -94,11 +94,17 @@ func (f *Factory) Handle(ctx context.Context, event *github.IssueCommentEvent) (
 		return false, err
 	}
 
+	// Every feature decides reuse from the history that preceded this request's work.
+	reviews, err := f.consent.github.ListReviews(ctx, task.repository, task.request)
+	if err != nil {
+		return false, err
+	}
+
 	allAccepted := true
 
 	var failures error
 	for _, command := range f.commands {
-		accepted, err := command.enqueue(ctx, task, comments)
+		accepted, err := command.enqueueAggregate(ctx, task, comments, reviews)
 		if !accepted || err != nil {
 			allAccepted = false
 		}
@@ -108,4 +114,16 @@ func (f *Factory) Handle(ctx context.Context, event *github.IssueCommentEvent) (
 	}
 
 	return allAccepted, failures
+}
+
+func (c *Command) enqueueAggregate(ctx context.Context, task *reviewTask, comments []*github.IssueComment, reviews []*github.PullRequestReview) (bool, error) {
+	reader := c.history(task)
+	exists, view, err := reader.ReadResults(ctx, comments, reviews)
+	if err != nil || exists {
+		return exists, err
+	}
+	if reuse, err := reader.ReusesAggregateResult(ctx, view, task.comment.GetCreatedAt().Time); err != nil || reuse {
+		return reuse, err
+	}
+	return c.enqueue(ctx, task)
 }

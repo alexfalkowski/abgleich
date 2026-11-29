@@ -18,6 +18,10 @@ without auto-merge opt-in; forks are rejected.
 
 Each feature retains its own model, queue, schedule, verdict, and native review.
 The command attempts every configured review even if another declines or fails.
+During fix verification it reuses completed feature results and verifies each
+feature's remaining blockers. Reissuing it on a later commit reuses that
+verification. To request a fresh audit after verification has finished, use the
+individual review command on new head or base revisions.
 Acceptance feedback requires every review to be queued or already complete.
 Partial acceptance retains queued work; a full queue returns HTTP 503. Reissue
 `/ab review` after recovery to request the remaining reviews. Pending and
@@ -102,7 +106,10 @@ The worker selects the verdict from the structured result:
 | No blocking findings, with model-reported completion, earlier blockers accounted for, and no missing text patches or unavailable repository source | `APPROVE` |
 | No blocking findings, with incomplete investigation, unverified earlier blockers, or missing required context | `COMMENT` (approval withheld) |
 
-P0, P1, and P2 findings block in both first and follow-up reviews.
+P0, P1, and P2 findings block in a full review. In a focused follow-up,
+earlier blockers and new P0 or P1 findings can request changes. New P2
+findings are advisory. P0 and P1 require inspected evidence for both the
+trigger and the severe consequence.
 
 The model assigns severity from the consequence of a supported trigger. P3
 covers localized defects worth correcting in the current PR. P2 covers material
@@ -173,12 +180,12 @@ revision permits a new review when a newer assessment superseded its result.
 
 ## 🔁 Follow-up reviews
 
-New head or base revisions permit another review. Reissue the same review
-command after pushing fixes. Abgleich carries blockers from the latest
-authenticated App assessment for that feature, verifies them against the
-current source, and reviews the full current PR under the same severity rules.
-A supported P2 first noticed on a follow-up can request changes even if it
-predates the latest fix.
+Reissue the same review command after pushing fixes. When the latest
+authenticated result for a feature has open blockers, Abgleich verifies those
+blockers against the current head and base and checks the behavior affected by
+the fixes. A completed verification publishes **Fixes verified** with its
+scope. A new P2 appears as advice without opening an inline thread or adding
+to the saved blocker record.
 
 Consent for the review command covers sharing eligible saved finding text and
 current PR source with the provider. Follow-ups can look up regular files at
@@ -191,14 +198,12 @@ unavailable finding text leaves the blocker unverified and withholds approval.
 The worker verifies the saved text again before sending it, then refreshes
 consent and PR revisions before it contacts the provider.
 
-Incomplete requests for changes preserve new and unverified earlier blockers
-and allow a retry on the same revisions. If the blocker record cannot fit in
-the review, the request stays active and follow-ups stop while the record is
-unavailable. A maintainer can inspect and dismiss the review if appropriate
-before retrying. A dismissal ends carry-forward for that feature. Legacy
-reviews without a follow-up record can receive a full assessment. If App
-authorship cannot be verified, the review stops. Each review feature has its
-own history.
+Incomplete requests for changes preserve unresolved earlier blockers and allow
+a retry on the same revisions. A missing blocker record leaves the earlier
+request active and stops verification. A maintainer can inspect and dismiss
+that review if appropriate before requesting a fresh assessment. A dismissal
+ends carry-forward for that feature. If App authorship cannot be verified, the
+review stops. Each review feature has its own history.
 See [review recovery](operations.md#-code-review-recovery).
 
 If an accepted review's PR merges, closes, or becomes a draft, the next processing

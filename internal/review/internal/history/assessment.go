@@ -74,6 +74,9 @@ func (r Reader) snapshot(review *github.PullRequestReview) (*Snapshot, error) {
 		if isPartialMarker(marker) && state == github.ReviewChangesRequested {
 			return nil, ErrPartialBlockersUnavailable
 		}
+		if state == github.ReviewChangesRequested {
+			return nil, ErrBlockersUnavailable
+		}
 		return nil, nil
 	}
 
