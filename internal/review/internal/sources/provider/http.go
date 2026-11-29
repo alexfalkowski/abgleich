@@ -17,7 +17,7 @@ const defaultRequestTimeout = 10 * time.Second
 // ClientOptions applies the public source transport policy. It uses fs to load
 // trusted TLS roots, rejects client credentials, defaults the request timeout
 // to ten seconds, and restricts any configured retry policy to safe methods.
-func ClientOptions(cfg *client.Config, lifecycle signal.Lifecycle, fs *os.FS) ([]http.ClientOption, error) {
+func ClientOptions(lc signal.Lifecycle, cfg *client.Config, fs *os.FS) ([]http.ClientOption, error) {
 	if cfg.TLS.HasKeyMaterial() || cfg.Token != nil {
 		return nil, errors.New("public source client requires credential-free access")
 	}
@@ -28,7 +28,7 @@ func ClientOptions(cfg *client.Config, lifecycle signal.Lifecycle, fs *os.FS) ([
 	}
 
 	return []http.ClientOption{
-		http.WithClientLifecycle(lifecycle),
+		http.WithClientLifecycle(lc),
 		http.WithClientFS(fs),
 		http.WithClientTimeout(timeout),
 		http.WithClientRetry(retry.NewConfig(cfg.Retry), retry.SafeMethods),

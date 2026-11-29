@@ -16,6 +16,12 @@ Each feature module registers its own named job before startup through
 `Scheduler.Register` or `Scheduler.RegisterTriggered`. Names are unique.
 Keep the scheduler independent of the feature packages.
 
+Expose feature-owned constructors and registration functions for direct Go
+composition. DI modules call the same entry points. Register review commands
+together through `review.Register` when composing directly so they share one
+publication gate. A caller supplying a lifecycle starts the automerge
+coordinator before the scheduler and stops it after the scheduler.
+
 Jobs start immediately and then run on independent schedules with per-job
 deadlines and overlap protection. Skip scheduled starts missed during active
 work. Review queue notifications wake the existing job and share its deadline

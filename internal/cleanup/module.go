@@ -6,9 +6,11 @@ import (
 )
 
 // Module registers an independent cleanup job only when configured.
-var Module = signal.Module(signal.Constructor(NewReconciler), signal.Register(registerSchedule))
+var Module = signal.Module(signal.Constructor(NewReconciler), signal.Register(RegisterJob))
 
-func registerSchedule(schedules *scheduler.Scheduler, reconciler *Reconciler) error {
+// RegisterJob adds the independent cleanup sweep before startup. A nil
+// reconciler represents disabled cleanup and leaves the schedule unmodified.
+func RegisterJob(schedules *scheduler.Scheduler, reconciler *Reconciler) error {
 	if reconciler == nil {
 		return nil
 	}

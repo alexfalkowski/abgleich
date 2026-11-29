@@ -80,9 +80,9 @@ and verify that the reviewer finds relevant steps, hooks, manifests, and locked 
 Shared prompt rules live in `internal/review/internal/workflow/prompts`; each
 feature retains its review focus. Language/framework providers in
 `internal/review/internal/sources` own their matching rules, guides, and tools.
-Each provider's module contributes a `provider.Result` to the `review_sources` DI
-value group. Add that module to `sources.Module`; registry selection and workflow
-need no changes for another language.
+Each provider's module contributes a `provider.Registration` to the
+`review_sources` DI value group. Add a new provider to `sources.Module` and
+`sources.NewDefaultRegistry` so both DI and direct review registration use it.
 
 ## 🛡️ Security-review evaluation
 

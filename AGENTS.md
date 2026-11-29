@@ -111,8 +111,8 @@ run reconciles fresh remote state; pending summary and review requests are held 
 - Keep accepted-action logging in the service's logging decorator, separate from
   remote access and reconciliation decisions.
 - Keep the strategy interface, implementations, and shared PR eligibility helpers
-  in `internal/automerge/internal/strategy`. `automerge.Module` constructs the
-  strategies and provides their precedence order for injection into the reconciler.
+  in `internal/automerge/internal/strategy`. `automerge.NewReconciler` constructs
+  the strategies in precedence order for direct callers and `automerge.Module`.
 - `cleanup` depends on `github` and `scheduler`.
 
 ## Configuration and documentation

@@ -142,6 +142,11 @@ source providers construct their own outbound connections from their
 
 ## 🗓️ Job registration
 
+Feature modules use the same constructors and registration functions available
+to direct Go callers. Use [`review.Register`](../internal/review/register.go)
+to assemble the enabled reviews with a shared publication gate when composing
+the worker directly.
+
 Features register jobs before startup through `Scheduler.Register` or
 `Scheduler.RegisterTriggered`. They register review commands through
 `commands.Dispatcher.RegisterConcurrent` and other comment commands through

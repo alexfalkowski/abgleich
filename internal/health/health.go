@@ -9,23 +9,23 @@ import (
 
 const noopCheck = "noop"
 
-func register(name env.Name, srv *server.Server, cfg *Config) {
+// Register installs connectivity, liveness, and readiness observers for name
+// before the health server starts. Supply a validated health configuration.
+func Register(name env.Name, srv *server.Server, cfg *Config) error {
 	regs := health.Registrations{
 		server.NewRegistration(noopCheck, cfg.Duration.Duration(), checker.NewNoopChecker()),
 		server.NewOnlineRegistration(cfg.Timeout.Duration(), cfg.Duration.Duration()),
 	}
 
-	srv.Register(name.String(), regs...)
-}
+	service := name.String()
+	srv.Register(service, regs...)
 
-func httpHealthObserver(name env.Name, server *server.Server) error {
-	return server.Observe(name.String(), "healthz", "online")
-}
+	if err := srv.Observe(service, "healthz", "online"); err != nil {
+		return err
+	}
+	if err := srv.Observe(service, "livez", noopCheck); err != nil {
+		return err
+	}
 
-func httpLivenessObserver(name env.Name, server *server.Server) error {
-	return server.Observe(name.String(), "livez", noopCheck)
-}
-
-func httpReadinessObserver(name env.Name, server *server.Server) error {
-	return server.Observe(name.String(), "readyz", noopCheck)
+	return srv.Observe(service, "readyz", noopCheck)
 }

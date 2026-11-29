@@ -7,13 +7,15 @@ import (
 )
 
 // Module registers the exact command and its optional independent queue job.
-var Module = signal.Module(signal.Constructor(NewCommand), signal.Register(registerCommand, registerSchedule))
+var Module = signal.Module(signal.Constructor(NewCommand), signal.Register(Register))
 
-func registerCommand(dispatcher *commands.Dispatcher, command *Command) error {
-	return dispatcher.RegisterConcurrent(codeReviewCommand, command)
-}
-
-func registerSchedule(schedules *scheduler.Scheduler, command *Command) error {
+// Register adds the concurrent code review handler and its independent,
+// queue-triggered job before startup. A nil command only registers the
+// disabled handler for rejection feedback.
+func Register(dispatcher *commands.Dispatcher, schedules *scheduler.Scheduler, command *Command) error {
+	if err := dispatcher.RegisterConcurrent(codeReviewCommand, command); err != nil {
+		return err
+	}
 	if command == nil {
 		return nil
 	}

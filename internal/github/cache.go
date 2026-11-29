@@ -19,6 +19,7 @@ type cachedSourceFile struct {
 
 type cachingService struct {
 	Service
+	cache *cache.Cache
 }
 
 // ListSourceFiles reuses validated trees by repository identity and revision.
@@ -30,13 +31,14 @@ func (s *cachingService) ListSourceFiles(ctx context.Context, repo *Repository, 
 	}
 
 	key := strings.Concat("review-source:", repo.GetNodeID(), ":tree:", revision)
-	if entries, ok, _ := cache.Get[[]*TreeEntry](ctx, key); ok {
-		return *entries, ctx.Err()
+	var cached []*TreeEntry
+	if ok, _ := s.cache.Get(ctx, key, &cached); ok {
+		return cached, ctx.Err()
 	}
 
 	entries, err := s.Service.ListSourceFiles(ctx, repo, revision)
 	if err == nil {
-		_ = cache.Persist(ctx, key, &entries, sourceCacheTTL)
+		_ = s.cache.Persist(ctx, key, &entries, sourceCacheTTL)
 	}
 	return entries, err
 }
@@ -54,7 +56,8 @@ func (s *cachingService) ReadSourceFiles(ctx context.Context, repo *Repository, 
 
 	var missing []*TreeEntry
 	for _, file := range files {
-		source, ok, _ := cache.Get[cachedSourceFile](ctx, prefix+file.GetSHA())
+		var source cachedSourceFile
+		ok, _ := s.cache.Get(ctx, prefix+file.GetSHA(), &source)
 		if !ok {
 			missing = append(missing, file)
 			continue
@@ -79,7 +82,7 @@ func (s *cachingService) ReadSourceFiles(ctx context.Context, repo *Repository, 
 		}
 
 		// Cache failures, including oversized values, must never limit source reads.
-		_ = cache.Persist(ctx, prefix+file.GetSHA(), &cachedSourceFile{Content: content, Binary: !ok}, sourceCacheTTL)
+		_ = s.cache.Persist(ctx, prefix+file.GetSHA(), &cachedSourceFile{Content: content, Binary: !ok}, sourceCacheTTL)
 	}
 
 	return contents, ctx.Err()

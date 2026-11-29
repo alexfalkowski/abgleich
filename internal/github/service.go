@@ -1,9 +1,11 @@
 package github
 
 import (
+	"github.com/alexfalkowski/go-service/v3/cache"
 	"github.com/alexfalkowski/go-service/v3/cache/config"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/telemetry/logger"
+	"github.com/alexfalkowski/go-signal/v2"
 )
 
 const pageSize = 100
@@ -181,16 +183,38 @@ type Service interface {
 	Merge(ctx context.Context, repo *Repository, pull *PullRequest) error
 }
 
+// ServiceParams supplies GitHub access, source caching, and action logging.
+type ServiceParams struct {
+	// In marks the injected dependencies.
+	signal.In
+
+	// Config supplies the GitHub owner and App identity.
+	Config *Config
+
+	// Client provides GitHub App and installation access.
+	Client *Client
+
+	// CacheConfig selects the configured cache backend. Only ttlcache is used.
+	CacheConfig *config.Config
+
+	// SourceCache stores validated source trees and blobs when ttlcache is enabled.
+	SourceCache *cache.Cache
+
+	// Logger records outcomes of GitHub actions.
+	Logger *logger.Logger
+}
+
 // NewService constructs shared worker and webhook access through the App client.
 // Construction does not contact GitHub; each sweep discovers fresh remote state.
-// Shared source retention uses ttlcache only; other backends are bypassed.
-func NewService(cfg *Config, cacheCfg *config.Config, client *Client, log *logger.Logger) Service {
-	var remote Service = &service{config: cfg, client: client}
-	if cacheCfg.IsEnabled() && cacheCfg.Kind == cacheKind {
-		remote = &cachingService{Service: remote}
+// Shared source retention uses the supplied cache when configured for ttlcache.
+// A nil cache or any other backend leaves source retention disabled.
+func NewService(params ServiceParams) Service {
+	var remote Service = &service{config: params.Config, client: params.Client}
+	if params.SourceCache != nil && params.CacheConfig.IsEnabled() && params.CacheConfig.Kind == cacheKind {
+		remote = &cachingService{Service: remote, cache: params.SourceCache}
 	}
 
-	return &loggingService{Service: remote, logger: log}
+	return &loggingService{Service: remote, logger: params.Logger}
 }
 
 type service struct {
