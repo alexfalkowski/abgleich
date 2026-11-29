@@ -58,8 +58,8 @@ supporting repository evidence for claimed deferrals. Keep independently
 supported defects and unmet requirements in findings.
 
 Decode a structured result with an overview, a completion boolean, and findings
-with prose bodies and optional path, line, and diff side. P0 through P2
-findings request changes. With only P3 findings or none, approval requires a
+with prose bodies and optional path, line, and diff side. P0 through P2 findings
+request changes in every assessment. Approval requires a
 complete assessment, earlier blockers accounted for, and all required text
 patches and repository source available. Otherwise publish a comment without
 a success marker so a new request can retry.
@@ -69,11 +69,10 @@ missed known material regression, weakened protection for a material contract,
 a material failure of the test run, or an unverified critical safeguard with a
 concrete high-impact failure path. Use the overview for other concrete risks
 and omit routine coverage suggestions.
-Reassess earlier blockers under the same criteria and require evidence that a
-material failure remains unprotected before blocking on another test gap.
+Apply the same criteria to earlier blockers and newly discovered gaps.
 
 Publish one native review pinned to the reviewed head. Open a separate inline
-conversation for each new P0 through P2 finding that can be placed on the
+conversation for each new blocker that can be placed on the
 fetched patch. List inline blockers below the decision alongside findings
 without valid placement and still-open findings linked to their original
 reviews. Put P3 findings in an expandable section. Escape model text and
@@ -109,11 +108,14 @@ Re-review also remains possible when a newer assessment supersedes the result
 for a restored revision. Summaries keep independent history.
 
 Carry earlier blockers from the latest authenticated same-feature assessment
-when it has a usable follow-up record. Compare saved patch and source
-fingerprints with current patches and previously inspected paths at the reviewed
-head and base. Disclose unavailable comparisons and preserve current evidence
-and earlier blocker records. Incomplete requests for changes remain blocking
-and use a separate marker that permits a retry on the same revisions.
+when it has a usable follow-up record. Verify those blockers against the current
+head and base and assess the full current PR. New blockers use the same
+severity rules as the first review, including defects first noticed on a
+follow-up. A dismissal or completed assessment without a usable record ends
+carry-forward. Incomplete requests for changes preserve new and unverified
+blockers and use a separate marker that permits retrying the same revisions.
+Recheck App history and saved finding text before provider submission, then
+refresh requester consent and PR revisions after reading the saved findings.
 Failures carry no success marker. After ambiguous publication, a later
 human request checks existing results before generating another review.
 

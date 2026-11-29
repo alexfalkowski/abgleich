@@ -75,7 +75,8 @@ func (c *conversation) configureTools() error {
 		}
 
 		c.tools[tool.Name] = tool
-		definition := responses.ToolParamOfFunction(tool.Name, tool.Parameters, true)
+		const strictSchema = true
+		definition := responses.ToolParamOfFunction(tool.Name, tool.Parameters, strictSchema)
 		definition.OfFunction.Description = openai.String(tool.Description)
 
 		c.params.Tools = append(c.params.Tools, definition)

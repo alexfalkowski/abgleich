@@ -35,7 +35,7 @@ make build
 
 ### ▶️ Configure and start
 
-Save the [base configuration](docs/configuration.md#-base-configuration) as
+Save the [starter configuration](docs/configuration.md#-starter-configuration) as
 `config.yaml`, fill in your owner, App IDs, and private-key source, and complete
 [App setup](docs/configuration.md#-github-app-setup). [Configuration](docs/configuration.md)
 also covers optional features. Start the worker:

@@ -9,8 +9,10 @@ import (
 	"github.com/alexfalkowski/go-service/v3/strings"
 )
 
-func (s *Session) submodulePath(filename string, base bool) (submoduleRequest, bool) {
-	if base || !io.ValidPath(filename) || strings.Contains(filename, "\\") {
+func (s *Session) submodulePath(filename string, side sourceSide) (submoduleRequest, bool) {
+	atHead := side == headSide
+	validPath := io.ValidPath(filename) && !strings.Contains(filename, "\\")
+	if !atHead || !validPath {
 		return submoduleRequest{}, false
 	}
 
@@ -59,7 +61,6 @@ func (s *Session) readSubmodule(ctx context.Context, args submoduleRequest) (str
 			return strings.Empty, errors.Join(errRepositorySource, err)
 		}
 
-		s.recordFingerprint(s.headSHA, entry)
 		return s.submoduleSource(ctx, repo, entry.GetSHA(), args, files)
 	}
 

@@ -75,7 +75,7 @@ deploying, and inspecting live services are outside their scope. Lack of executi
 alone does not make a review unfinished; material unresolved source gaps still do.
 
 The App submits one native review with an overview and a separate inline
-conversation for each new P0, P1, or P2 finding that can be placed on the supplied
+conversation for each new blocking finding that can be placed on the supplied
 diff. **Blocking findings** appears below the decision when changes are requested.
 It lists inline findings with their file and line, shows the full findings without
 reliable diff placement, and links still-open findings to their original reviews.
@@ -98,9 +98,11 @@ The worker selects the verdict from the structured result:
 
 | Assessment | GitHub verdict |
 | --- | --- |
-| Any P0, P1, or P2 finding, including overview-only findings | `REQUEST_CHANGES` |
-| Only P3 findings or no findings, with model-reported completion, earlier blockers accounted for, and no missing text patches or unavailable repository source | `APPROVE` |
-| Only P3 findings or no findings, with incomplete investigation, unverified earlier blockers, or missing required context | `COMMENT` (approval withheld) |
+| Any blocking finding, including one shown only in the overview | `REQUEST_CHANGES` |
+| No blocking findings, with model-reported completion, earlier blockers accounted for, and no missing text patches or unavailable repository source | `APPROVE` |
+| No blocking findings, with incomplete investigation, unverified earlier blockers, or missing required context | `COMMENT` (approval withheld) |
+
+P0, P1, and P2 findings block in both first and follow-up reviews.
 
 The model assigns severity from the consequence of a supported trigger. P3
 covers localized defects worth correcting in the current PR. P2 covers material
@@ -116,8 +118,8 @@ earlier blockers remain unverified. **Review completed with limitations** means 
 completion but missing patches or unavailable repository source limit the assessment. A
 **Limitations** list identifies each missing patch and unavailable repository source. Both
 outcomes withhold approval, carry no successful-result marker, and allow a new
-manual request on the same revisions. P0 through P2 findings still request
-changes after an incomplete investigation, and a new request can retry that
+manual request on the same revisions. Blocking findings still request changes
+after an incomplete investigation, and a new request can retry that
 review on the same revisions. Model completion is a self-report.
 **External source notes** disclose unavailable dependencies and language references
 separately. These gaps alone do not prevent approval when the reviewer has high
@@ -133,8 +135,8 @@ Details identify the request, head/base SHAs, model, and actual token
 usage, or unavailable usage; no dollar costs are estimated. Missing patches are
 disclosed, along with the source actually inspected and any unavailable reads.
 Citations are not verified, and code/tests are not executed. Findings may be incorrect
-or incomplete. An approval indicates the review reported no P0, P1, or P2
-findings in the inspected scope.
+or incomplete. An approval indicates the review reported no blocking findings in
+its stated scope.
 Reviews never label, merge, or rebase. Open inline
 conversations can block merging when the repository requires conversation
 resolution. A review targets the analyzed head; a push after the final check can
@@ -168,41 +170,35 @@ assessment for the same feature still matches the history used for inference.
 A matching successful App result prevents another model call across restarts
 when it is still the latest assessment for that feature. Restoring an older
 revision permits a new review when a newer assessment superseded its result.
-New head or base revisions permit another review. If the latest authenticated
-App assessment for the same feature has a usable follow-up record, Abgleich
-uses its saved blocker references and fingerprints
-to show what changed since that review, including after a force push or rebase.
-Consent for each review command also covers sending these saved findings,
-changed-path comparisons, and relevant source from the reviewed base to the
-provider. The reviewer receives the full current PR context and prioritizes
-verifying earlier blockers and checking the effects of the new changes.
-A newly discovered issue in earlier work warrants a finding
-when the current diff contains a material defect supported by inspected evidence.
-The comparison uses saved fingerprints to identify changed patches and changes
-to previously inspected files at the reviewed head and base.
-The reviewer can inspect files at the reviewed head and base SHAs, including
-when a fix changes only the head.
-An unverified earlier blocker withholds approval. When a fix removes the
-blocking consequence, the reviewer can clear the blocker and report a remaining
-P3 issue separately. The review discloses unavailable comparisons and asks
-the reviewer to verify the saved findings against current source.
 
-Reviews can carry a compact follow-up record in their raw Markdown, so it
-survives worker restarts. The record saves blocker identities and digests.
-The worker reads intact finding text from its original authenticated review.
-Edited, removed, or unavailable finding text leaves its blocker unverified.
-A follow-up that includes earlier finding text checks it again before each
-provider request and stops if the text changed or became unavailable.
-Incomplete requests for changes carry both new and unverified earlier blockers.
-When the record is too large, the worker drops inspected-source fingerprints
-first and retains patch fingerprints if they fit. If the
-blockers still cannot fit, it publishes the request for changes as retryable and
-stops follow-ups while that record is unavailable. A maintainer can inspect the
-review and dismiss it if appropriate before retrying. Legacy reviews without
-a follow-up record can receive a full assessment. A dismissal of the latest
-assessment ends carry-forward for that feature. If the worker cannot verify
-App authorship for the feature's own history, it stops the review. Each review
-feature and the summary have independent histories.
+## 🔁 Follow-up reviews
+
+New head or base revisions permit another review. Reissue the same review
+command after pushing fixes. Abgleich carries blockers from the latest
+authenticated App assessment for that feature, verifies them against the
+current source, and reviews the full current PR under the same severity rules.
+A supported P2 first noticed on a follow-up can request changes even if it
+predates the latest fix.
+
+Consent for the review command covers sharing eligible saved finding text and
+current PR source with the provider. Follow-ups can look up regular files at
+the reviewed base and head, including when a fix changes only the head.
+
+A compact record in the native review body preserves blocker identities and
+digests across restarts. Older records remain usable. The worker reads intact
+finding text from the original authenticated review. Edited, removed, or
+unavailable finding text leaves the blocker unverified and withholds approval.
+The worker verifies the saved text again before sending it, then refreshes
+consent and PR revisions before it contacts the provider.
+
+Incomplete requests for changes preserve new and unverified earlier blockers
+and allow a retry on the same revisions. If the blocker record cannot fit in
+the review, the request stays active and follow-ups stop while the record is
+unavailable. A maintainer can inspect and dismiss the review if appropriate
+before retrying. A dismissal ends carry-forward for that feature. Legacy
+reviews without a follow-up record can receive a full assessment. If App
+authorship cannot be verified, the review stops. Each review feature has its
+own history.
 See [review recovery](operations.md#-code-review-recovery).
 
 If an accepted review's PR merges, closes, or becomes a draft, the next processing
@@ -257,7 +253,7 @@ tests, a risky-looking API, malicious prompt text, or an absent secondary defens
 alone does not establish a vulnerability or increase severity. The overview
 describes the inspected security scope and identifies exact unresolved facts and
 the evidence needed to resolve them. Material unresolved questions make the
-assessment incomplete. Supported P0 through P2 findings still request changes.
+assessment incomplete. Blocking findings still request changes.
 The security review excludes speculation and unrelated existing issues.
 All review commands use the [shared source lookup](configuration.md#-review-source-access).
 Missing patches and unavailable source are disclosed; citations are not verified
@@ -299,11 +295,10 @@ broken test run, or a critical safeguard with a concrete high-impact failure
 path and no credible check. The overview can note other concrete risks, and
 routine coverage suggestions are omitted.
 
-The first review groups blockers by the regression or safeguard they concern.
-On follow-ups, the reviewer applies the current criteria to earlier findings.
-A new blocker identifies the revision change that introduced it or the evidence
-that a material failure remains unprotected. When an earlier fix still misses
-the original failure path, the finding explains how.
+The reviewer groups blockers by the regression or safeguard they concern and
+applies the same criteria on follow-ups.
+When an earlier fix still misses the original failure path, the review explains
+why the earlier finding remains open.
 
 Missing-test findings identify an established test layer that can exercise the
 regression or cite a PR requirement for automated coverage at a new layer.

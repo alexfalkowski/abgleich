@@ -10,28 +10,25 @@ import (
 	"github.com/alexfalkowski/go-service/v3/strings"
 )
 
-func (i Input) snapshot(result *reviewResult, partial bool) *history.Snapshot {
-	snapshot := &history.Snapshot{HeadSHA: i.HeadSHA, BaseSHA: i.BaseSHA, Patches: i.Patches, Sources: i.Source.Fingerprints}
+func (i Input) snapshot(findings []reviewFinding, references map[string]history.Reference, unverified []string) *history.Snapshot {
+	snapshot := &history.Snapshot{HeadSHA: i.HeadSHA, BaseSHA: i.BaseSHA}
 	previous := make(map[string]history.Reference)
 	if i.Followup != nil {
 		for _, ref := range i.Followup.References {
 			previous[ref.ID] = ref
 		}
 	}
-	for _, finding := range result.Findings {
-		if finding.Severity != severityP3 {
+	for _, finding := range findings {
+		if !strings.IsEmpty(finding.ID) {
 			ref, carried := previous[finding.ID]
 			if !carried {
-				ref = finding.reference
+				ref = references[finding.ID]
 			}
 			snapshot.Blockers = append(snapshot.Blockers, ref)
-			delete(previous, finding.ID)
 		}
 	}
-	if partial {
-		for _, id := range slices.Sorted(maps.Keys(previous)) {
-			snapshot.Blockers = append(snapshot.Blockers, previous[id])
-		}
+	for _, id := range unverified {
+		snapshot.Blockers = append(snapshot.Blockers, previous[id])
 	}
 	return snapshot
 }
@@ -85,7 +82,6 @@ func linkPreviousFindings(result *reviewResult, previous map[string]int64, seed 
 		finding := &result.Findings[index]
 		id := finding.ID
 		finding.ID = strings.Empty
-		finding.ReviewID = 0
 
 		if finding.Severity == severityP3 {
 			continue

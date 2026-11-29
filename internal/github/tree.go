@@ -27,7 +27,8 @@ func (s *service) ListSourceFiles(ctx context.Context, repo *Repository, revisio
 		return nil, errors.New("github: source revision missing")
 	}
 
-	tree, _, err := s.client.installation.Git.GetTree(ctx, repo.GetOwner().GetLogin(), repo.GetName(), revision, true)
+	const recursive = true
+	tree, _, err := s.client.installation.Git.GetTree(ctx, repo.GetOwner().GetLogin(), repo.GetName(), revision, recursive)
 	if err != nil {
 		return nil, errors.New("github: source tree unavailable")
 	}

@@ -3,16 +3,12 @@ package assessment
 import (
 	"github.com/alexfalkowski/abgleich/internal/github"
 	"github.com/alexfalkowski/abgleich/internal/review/internal/history"
-	"github.com/alexfalkowski/go-service/v3/slices"
 )
 
 func (r *reviewReply) assess(result *reviewResult) {
-	requiresChanges := slices.ContainsFunc(result.Findings, func(finding reviewFinding) bool {
-		return finding.Severity != severityP3
-	})
 	r.Event = github.ReviewComment
 	switch {
-	case requiresChanges:
+	case len(r.Findings)+len(r.InlineFindings) > 0:
 		r.Event = github.ReviewRequestChanges
 		r.Assessment = "Findings."
 		r.Decision = "Request changes."
@@ -25,7 +21,7 @@ func (r *reviewReply) assess(result *reviewResult) {
 	case len(r.Missing) > 0:
 		r.Assessment = "Review completed with limitations."
 		r.Decision = "Comment. Approval withheld because the worker recorded the limitations below."
-	case len(result.Findings) > 0:
+	case len(r.LowSeverity) > 0:
 		r.Event = github.ReviewApprove
 		r.Assessment = history.LowSeverityFindings
 		r.Decision = "Approve. Only low-severity findings."

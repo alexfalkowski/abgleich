@@ -7,7 +7,7 @@ import (
 	"github.com/alexfalkowski/go-service/v3/strings"
 )
 
-// Previous holds the authenticated baseline for one attempt.
+// Previous holds the authenticated blocker history for one attempt.
 type Previous struct {
 	latest      *github.PullRequestReview
 	snapshot    *Snapshot
@@ -28,20 +28,20 @@ func (r Reader) ReadPrevious(ctx context.Context, view View) (Previous, error) {
 	if err != nil {
 		return Previous{}, err
 	}
+
 	return Previous{assessments: assessments, latest: latest, snapshot: snapshot}, nil
 }
 
-// ReadFollowup reads intact original finding text for a usable previous record.
-// The snapshot supplies the old fingerprints for source comparison.
-func (r Reader) ReadFollowup(ctx context.Context, previous Previous) (*Followup, *Snapshot) {
+// ReadFollowup reads intact findings from the latest authenticated record.
+func (r Reader) ReadFollowup(ctx context.Context, previous Previous) *Followup {
 	snapshot := previous.snapshot
 	if snapshot == nil {
-		return nil, nil
+		return nil
 	}
 	return &Followup{
 		HeadSHA: snapshot.HeadSHA, BaseSHA: snapshot.BaseSHA, References: snapshot.Blockers,
 		Blockers: r.blockers(ctx, snapshot.Blockers, previous.assessments),
-	}, snapshot
+	}
 }
 
 func (r Reader) authenticatedAssessments(ctx context.Context, reviews []*github.PullRequestReview) ([]*github.PullRequestReview, error) {
@@ -70,9 +70,8 @@ func (r Reader) snapshot(review *github.PullRequestReview) (*Snapshot, error) {
 
 	snapshot := decodeSnapshot(review.GetBody())
 	marker := reviewThreadMarker.FindString(review.GetBody())
-	partial := strings.Contains(marker, ":v2:partial:")
-	if !r.matchesSnapshot(review, snapshot, marker, partial) {
-		if partial && state == github.ReviewChangesRequested {
+	if !r.matchesSnapshot(review, snapshot, marker) {
+		if isPartialMarker(marker) && state == github.ReviewChangesRequested {
 			return nil, ErrPartialBlockersUnavailable
 		}
 		return nil, nil
@@ -86,9 +85,16 @@ func (r Reader) snapshot(review *github.PullRequestReview) (*Snapshot, error) {
 	return snapshot, nil
 }
 
-func (r Reader) matchesSnapshot(review *github.PullRequestReview, snapshot *Snapshot, marker string, partial bool) bool {
-	return snapshot != nil && snapshot.HeadSHA == review.GetCommitID() &&
-		(!partial || len(snapshot.Blockers) > 0) && marker == r.resultMarkerAt(snapshot.HeadSHA, snapshot.BaseSHA, partial)
+func (r Reader) matchesSnapshot(review *github.PullRequestReview, snapshot *Snapshot, marker string) bool {
+	if snapshot == nil || snapshot.HeadSHA != review.GetCommitID() {
+		return false
+	}
+
+	completeMarker := r.resultMarkerAt(snapshot.HeadSHA, snapshot.BaseSHA)
+	matchesComplete := marker == completeMarker
+	hasBlockers := len(snapshot.Blockers) > 0
+
+	return matchesComplete || (hasBlockers && marker == PartialMarker(completeMarker))
 }
 
 func (r Reader) assessmentCandidate(review *github.PullRequestReview) bool {
@@ -101,7 +107,7 @@ func (r Reader) assessmentCandidate(review *github.PullRequestReview) bool {
 	case github.ReviewDismissed, github.ReviewApproved, github.ReviewChangesRequested:
 		return true
 	case github.ReviewCommented:
-		return !strings.Contains(marker[0], ":v2:partial:")
+		return !isPartialMarker(marker[0])
 	default:
 		return false
 	}

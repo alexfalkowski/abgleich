@@ -1,6 +1,6 @@
 @manual @commands @review-results
 Feature: Ground review decisions in the inspected changes
-  Findings above low severity request changes. Approval requires a complete assessment and preserves outstanding requests for changes from other reviews.
+  Blocking findings request changes. Approval requires a complete assessment and preserves outstanding requests for changes from other reviews.
 
   Scenario Outline: Select the decision from the completed assessment
     Given AI <kind> reviews are configured for this repository
@@ -276,9 +276,10 @@ Feature: Ground review decisions in the inspected changes
     Then the security review decision should be "APPROVED"
 
     Examples:
-      | answer                |
-      | no findings           |
-      | low-severity findings |
+      | answer                     |
+      | no findings                |
+      | low-severity findings      |
+      | legacy advisory assessment |
 
   @secreview
   Scenario Outline: Ignore requests for changes from unauthenticated lookalikes

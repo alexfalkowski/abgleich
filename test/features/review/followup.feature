@@ -17,16 +17,6 @@ Feature: Carry previous blockers into a follow-up review
       | cleared    | APPROVED          |
       | unverified | COMMENTED         |
 
-  Scenario: Recheck a related file whose contents changed outside the PR patch
-    Given AI code reviews are configured for this repository
-    And a pull request from "the repository" for branch "contribution" is "waiting for checks"
-    And the reviewer needs "a related source file"
-    And the pull request has already received a code review
-    And related source is "helper changed at new head"
-    When the maintainer reissues the code review request after new commits
-    Then the code review decision should be "APPROVED"
-    And the follow-up should call out the changed related file
-
   Scenario: Verify earlier findings when a base advances and the contribution rebases
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
@@ -35,7 +25,7 @@ Feature: Carry previous blockers into a follow-up review
     When the maintainer requests follow-ups as the base advances and the contribution is rebased and fixed
     Then the follow-up should confirm the blockers without opening another thread
     And the reviewer should read the new file at the base while the contribution is behind
-    And the reviewer should see the inherited file after rebasing without any change to the pull request patch
+    And the reviewer should see the inherited file at the rebased head
     And the fix verification should approve the corrected revision
 
   Scenario: Verify a head-only fix against the same base before rebasing
@@ -47,16 +37,23 @@ Feature: Carry previous blockers into a follow-up review
     Then the reviewer should recheck the file on the unchanged base
     And the fix verification should approve the corrected revision
 
-  Scenario: Verify blockers when GitHub no longer has the superseded head tree
+  Scenario: Keep a newly discovered defect blocking after the earlier head is gone
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And an earlier code review found blockers on the contribution
     And GitHub has dropped the previously reviewed head tree
-    When the maintainer reissues the code review request after new commits
-    Then the code review decision should be "CHANGES_REQUESTED"
-    And the follow-up should carry current source and blockers without needing the superseded tree
+    When the maintainer requests a follow-up and the reviewer finds a previously missed defect
+    Then the follow-up should clear the earlier blockers and request changes for the new defect
+    And the reviewer should receive current source for the fix
 
-  Scenario: Retry a partial review on the same revisions
+  Scenario: Keep a supported finding blocking when current text patches are unavailable
+    Given AI code reviews are configured for this repository
+    And a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And an earlier code review found blockers on the contribution
+    When the reviewer finds a material defect while GitHub omits the current patches
+    Then the review should disclose the missing patches and request changes
+
+  Scenario: Keep a newly discovered regression blocking when retrying a partial review
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the pull request received inline findings that are "partially verified" after the rebase
@@ -66,6 +63,14 @@ Feature: Carry previous blockers into a follow-up review
     Then the code review decision should be "APPROVED"
     And the follow-up should account for every earlier blocker once
 
+  Scenario: Review the full contribution when the first assessment was incomplete
+    Given AI code reviews are configured for this repository
+    And a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And the AI code review answer has "incomplete with findings"
+    And the pull request has already received a code review
+    When the maintainer retries the review and finds another material defect
+    Then the follow-up should clear the earlier blockers and request changes for the new defect
+
   Scenario: Stop a follow-up when GitHub cannot verify the earlier review's authorship
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
@@ -74,15 +79,6 @@ Feature: Carry previous blockers into a follow-up review
     When the maintainer reissues the code review request after new commits
     Then the follow-up should report a source collection failure before sending anything to the model
     And native review history should remain unchanged
-
-  Scenario: Preserve earlier blockers when GitHub cannot compare previously inspected base source
-    Given AI code reviews are configured for this repository
-    And a pull request from "the repository" for branch "contribution" is "waiting for checks"
-    And an earlier review with blockers inspected a removed file
-    And the file no longer appears as removed and GitHub cannot return the base tree
-    When the maintainer reissues the code review request after new commits
-    Then the code review decision should be "COMMENTED"
-    And the follow-up should identify the unavailable comparison and the remaining blockers
 
   Scenario: Use a full assessment when the latest decisive review has no follow-up record
     Given AI code reviews are configured for this repository
@@ -103,13 +99,13 @@ Feature: Carry previous blockers into a follow-up review
     Then the security review decision should be "COMMENTED"
     And its decision should explain that the other review still requests changes
 
-  Scenario: Preserve blockers when fingerprints exceed the review body budget
+  Scenario: Carry blockers from an older review record that stored fingerprints
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
-    And the pull request received a partial review with a compact blocker record
-    When the maintainer requests another review of the same revisions
+    And the pull request received blockers in an older review record
+    When the maintainer reissues the code review request after new commits
     Then the code review decision should be "APPROVED"
-    And the follow-up should carry the original blockers and disclose the unavailable fingerprints
+    And the follow-up should clear the original blockers
 
   Scenario Outline: Preserve an active request for changes when its blocker record is too large
     Given AI code reviews are configured for this repository
@@ -167,6 +163,15 @@ Feature: Carry previous blockers into a follow-up review
     And the reviewer needs "a related source file"
     When a maintainer redacts an earlier finding while the follow-up runs
     Then the worker should stop the follow-up before sending the finding again
+    And the pull request should only have its earlier request for changes
+
+  Scenario: Stop a follow-up when consent is withdrawn while rechecking earlier findings
+    Given AI code reviews are configured for this repository
+    And a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And an earlier code review found blockers on the contribution
+    And the reviewer needs "a related source file"
+    When the requester loses write access while the worker rechecks the saved findings
+    Then only the first follow-up request should reach the AI service
     And the pull request should only have its earlier request for changes
 
   Scenario: Respect a dismissal received during a follow-up

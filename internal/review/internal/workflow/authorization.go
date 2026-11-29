@@ -108,16 +108,22 @@ func (c *Command) recheck(ctx context.Context, task *reviewTask) (*reviewTask, h
 	return current, reviews, nil
 }
 
+func (c consent) authorizeRevision(ctx context.Context, task *reviewTask) (*reviewTask, []*github.IssueComment, error) {
+	current, comments, err := c.authorize(ctx, task)
+	if err != nil {
+		return nil, nil, err
+	}
+	if current == nil || c.revisionChanged(task, current) {
+		return nil, nil, errors.New("review: authorization or revision changed")
+	}
+	return current, comments, ctx.Err()
+}
+
 func (c *Command) guard(ctx context.Context, task *reviewTask, review *reviewEvidence) error {
-	current, comments, err := c.consent.authorize(ctx, task)
+	current, comments, err := c.consent.authorizeRevision(ctx, task)
 	if err != nil {
 		return err
 	}
-
-	if current == nil || c.consent.revisionChanged(task, current) {
-		return errors.New("review: authorization or revision changed")
-	}
-
 	exists, previous, err := c.history(current).Read(ctx, comments)
 	if err != nil {
 		return err
@@ -125,8 +131,11 @@ func (c *Command) guard(ctx context.Context, task *reviewTask, review *reviewEvi
 	if exists {
 		return errReviewStopped
 	}
+	if review == nil {
+		return ctx.Err()
+	}
 
-	if review != nil && review.followup.HasBlockerEvidence() {
+	if review.followup.HasBlockerEvidence() {
 		reason, err := c.history(current).CheckPrevious(ctx, previous, review.previous, review.followup)
 		if err != nil {
 			return err
@@ -136,5 +145,7 @@ func (c *Command) guard(ctx context.Context, task *reviewTask, review *reviewEvi
 		}
 	}
 
-	return ctx.Err()
+	// History was read with App credentials. Confirm requester consent before submission.
+	_, _, err = c.consent.authorizeRevision(ctx, task)
+	return err
 }

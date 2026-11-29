@@ -13,6 +13,9 @@ const NoFindings = "No findings."
 // LowSeverityFindings denotes an approval-eligible review with only P3 findings.
 const LowSeverityFindings = "Low-severity findings."
 
+// Legacy advisory-only assessments can still clear an earlier request for changes.
+const legacyAdvisoryFindings = "Advisory findings."
+
 // AssessmentLine renders the persisted assessment line used when interpreting
 // authenticated reviews whose approval was withheld by another feature.
 func AssessmentLine(assessment string) string {
@@ -36,7 +39,7 @@ func (r Reader) OtherFeatureBlocks(ctx context.Context, view View) (bool, error)
 
 	// Resolve each feature independently, including features no longer enabled.
 	// Incomplete comments do not clear prior findings, including across revisions.
-	// A complete assessment with at most P3 findings clears its feature even if another feature blocks approval.
+	// An approval-eligible assessment clears its feature even if another feature blocks approval.
 	assessed := make(map[string]bool)
 	for _, review := range slices.Backward(reviews) {
 		name := Feature(review.GetBody())
@@ -58,5 +61,6 @@ func (r Reader) OtherFeatureBlocks(ctx context.Context, view View) (bool, error)
 
 func isApprovalAssessment(body string) bool {
 	return strings.Contains(body, "\n"+AssessmentLine(NoFindings)+"\n") ||
-		strings.Contains(body, "\n"+AssessmentLine(LowSeverityFindings)+"\n")
+		strings.Contains(body, "\n"+AssessmentLine(LowSeverityFindings)+"\n") ||
+		strings.Contains(body, "\n"+AssessmentLine(legacyAdvisoryFindings)+"\n")
 }

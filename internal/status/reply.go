@@ -46,7 +46,7 @@ func reply(assessment automerge.Assessment, pull *github.PullRequest, requestID 
 
 	var emoji string
 	switch {
-	case assessment.Unavailable:
+	case assessment.Decision == automerge.DecisionUnavailable:
 		emoji = "❓"
 	case assessment.Action.IsDefined():
 		emoji = "▶️"

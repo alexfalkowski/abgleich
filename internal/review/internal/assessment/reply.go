@@ -30,7 +30,6 @@ type reviewReply struct {
 	Missing        []string
 	External       []string
 	Binary         []string
-	Comparison     []string
 	RequestID      int64
 }
 
@@ -44,9 +43,6 @@ type Input struct {
 
 	// Followup contains previously authenticated blockers, if any.
 	Followup *history.Followup
-
-	// Patches fingerprints the patches used in this assessment.
-	Patches map[string]string
 
 	// Title labels the review feature in GitHub.
 	Title string
@@ -99,23 +95,20 @@ func NewDraft(input Input) (*Draft, error) {
 		reply.Missing = append(reply.Missing, "GitHub returned no changed files.")
 	}
 
-	if input.Followup != nil {
-		reply.Comparison = input.Followup.ComparisonUnavailable
-	}
 	reply.reconcileFindings(result, input.Followup, fmt.Sprintf("%s\n%d", input.Marker, reply.RequestID))
-	if err := reply.placeFindings(result.Findings, input.Files); err != nil {
+	references, err := reply.placeFindings(result.Findings, input.Files)
+	if err != nil {
 		return nil, err
 	}
 
 	reply.assess(result)
 
 	if reply.Event != github.ReviewComment {
-		partial := !*result.Complete || len(reply.Missing) > 0
 		reply.Marker = input.Marker
-		if partial {
+		if !*result.Complete || len(reply.Missing) > 0 {
 			reply.Marker = history.PartialMarker(reply.Marker)
 		}
-		reply.Snapshot = input.snapshot(result, partial)
+		reply.Snapshot = input.snapshot(result.Findings, references, reply.Unverified)
 	}
 
 	return draft, nil
@@ -151,11 +144,11 @@ func (r *reviewReply) body() (string, error) {
 	}
 
 	const maxReviewWithSnapshot = 60_000
-	snapshot, err := fitSnapshot(*r.Snapshot, maxReviewWithSnapshot-len(body)-1)
+	snapshot, err := r.Snapshot.Encode()
 	if err != nil {
 		return strings.Empty, err
 	}
-	if !strings.IsEmpty(snapshot) {
+	if len(body)+len(snapshot)+1 <= maxReviewWithSnapshot {
 		return strings.Concat(body, snapshot, "\n"), nil
 	}
 	if r.Event == github.ReviewRequestChanges && !strings.Contains(r.Marker, ":v2:partial:") {
@@ -166,54 +159,35 @@ func (r *reviewReply) body() (string, error) {
 	return body, nil
 }
 
-// Keep blocker references and patch comparisons ahead of source fingerprints.
-func fitSnapshot(snapshot history.Snapshot, budget int) (string, error) {
-	for {
-		encoded, err := snapshot.Encode()
-		switch {
-		case err != nil:
-			return strings.Empty, err
-		case len(encoded) <= budget:
-			return encoded, nil
-		case snapshot.Sources != nil:
-			snapshot.Sources = nil
-		case snapshot.Patches != nil:
-			snapshot.Patches = nil
-		default:
-			return strings.Empty, nil
-		}
-	}
-}
-
-func (r *reviewReply) placeFindings(findings []reviewFinding, files []*github.CommitFile) error {
-	for index := range findings {
-		finding := &findings[index]
+func (r *reviewReply) placeFindings(findings []reviewFinding, files []*github.CommitFile) (map[string]history.Reference, error) {
+	references := make(map[string]history.Reference)
+	for _, finding := range findings {
 		if finding.Severity == severityP3 {
-			r.LowSeverity = append(r.LowSeverity, *finding)
+			r.LowSeverity = append(r.LowSeverity, finding)
 			continue
 		}
 		if finding.ReviewID > 0 {
-			r.Findings = append(r.Findings, *finding)
+			r.Findings = append(r.Findings, finding)
 			continue
 		}
 
 		body, err := render("finding.md.tmpl", finding)
 		if err != nil {
-			return err
+			return nil, err
 		}
 
 		inline := finding.canPlaceInline(files)
-		finding.reference = history.Reference{ID: finding.ID, Digest: history.FindingDigest(body), Inline: inline}
+		references[finding.ID] = history.Reference{ID: finding.ID, Digest: history.FindingDigest(body), Inline: inline}
 		if !inline {
-			r.Findings = append(r.Findings, *finding)
+			r.Findings = append(r.Findings, finding)
 			continue
 		}
 
-		r.InlineFindings = append(r.InlineFindings, *finding)
+		r.InlineFindings = append(r.InlineFindings, finding)
 		r.Comments = append(r.Comments, &github.DraftReviewComment{
 			Path: new(finding.Path), Line: new(finding.Line), Side: new(finding.Side.String()),
 			Body: new(body),
 		})
 	}
-	return nil
+	return references, nil
 }

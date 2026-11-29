@@ -86,9 +86,14 @@ Given('both reviews previously requested changes before a code review of new com
   complete_review_request('code')
   complete_review_request('security')
   Abgleich.github.change_summary_state('head changed')
-  Abgleich.openai.mode = "review #{answer}"
+  Abgleich.openai.mode = answer == 'legacy advisory assessment' ? 'review no findings' : "review #{answer}"
   complete_review_request('code')
-  expect(reviews_for('code').last).to include(state: 'COMMENTED')
+  review = reviews_for('code').last
+  expect(review).to include(state: 'COMMENTED')
+  if answer == 'legacy advisory assessment'
+    body = review.fetch(:body).sub('**Assessment:** No findings.', '**Assessment:** Advisory findings.')
+    Abgleich.github.change_native_review(:body, body)
+  end
 end
 
 When('maintainers request both reviews together') do
