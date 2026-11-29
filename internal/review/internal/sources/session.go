@@ -14,34 +14,22 @@ func NewSession(service github.Service, repository *github.Repository, headSHA, 
 	return &Session{
 		github: service, repository: repository, headSHA: headSHA, baseSHA: baseSHA,
 		files: make(map[string]string), trees: make(map[string][]*github.TreeEntry),
-		fingerprints: make(map[string]string),
 	}
 }
 
 // Session reads pinned source and records the evidence supplied during one review.
 // A session belongs to a single review conversation.
 type Session struct {
-	github       github.Service
-	repository   *github.Repository
-	files        map[string]string
-	fingerprints map[string]string
-	trees        map[string][]*github.TreeEntry
-	headSHA      string
-	baseSHA      string
-	missing      []string
-	external     []string
-	inspected    []string
-	binary       []string
-}
-
-func (s *Session) recordFingerprint(revision string, entry *github.TreeEntry) {
-	var side string
-	if revision == s.headSHA {
-		side = "head:"
-	} else {
-		side = "base:"
-	}
-	s.fingerprints[side+entry.GetPath()] = sourceFingerprint(entry)
+	github     github.Service
+	repository *github.Repository
+	files      map[string]string
+	trees      map[string][]*github.TreeEntry
+	headSHA    string
+	baseSHA    string
+	missing    []string
+	external   []string
+	inspected  []string
+	binary     []string
 }
 
 func (s *Session) unavailable(label string) string {
@@ -73,7 +61,7 @@ func (s *Session) ReadFile(ctx context.Context, filename string) (string, error)
 	return s.repositoryFile(ctx, s.headSHA, filename)
 }
 
-// Inspected records only the dependency text actually supplied to the model.
+// Inspected records text actually supplied to the model.
 func (s *Session) Inspected(label string) {
 	if !slices.Contains(s.inspected, label) {
 		s.inspected = append(s.inspected, label)
@@ -82,8 +70,6 @@ func (s *Session) Inspected(label string) {
 
 // Report describes the source actually supplied and any scope limitations.
 type Report struct {
-	// Fingerprints tracks inspected paths and verified unchanged paths from the prior review.
-	Fingerprints map[string]string
 	// Inspected lists text read from the repository or external sources.
 	Inspected []string
 
@@ -98,10 +84,10 @@ type Report struct {
 }
 
 // Report returns the session's evidence after collection and tool use.
-// The returned slices and map are read-only.
+// The returned slices are read-only.
 func (s *Session) Report() Report {
 	return Report{
 		Inspected: s.inspected, Missing: s.missing, External: s.external,
-		Binary: s.binary, Fingerprints: s.fingerprints,
+		Binary: s.binary,
 	}
 }

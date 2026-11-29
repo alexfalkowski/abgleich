@@ -8,6 +8,13 @@ In Go code, use `strings.Empty` from `github.com/alexfalkowski/go-service/v3/str
 for explicit empty string values and `strings.IsEmpty` for emptiness checks.
 Use named struct types in production Go code. Anonymous structs are allowed in
 tests and GitHub GraphQL payloads.
+Prefer passing the data a Go function acts on when a boolean would only select
+what to do with that data. Use a named mode when it makes the call clearer.
+Keep boolean parameters when they express the input clearly and alternatives
+add complexity.
+Use established domain terms, including Git's `base` for branches and
+revisions. For Abgleich-specific concepts, use a role-specific name such as
+`starter configuration`.
 
 ## Accepted design
 

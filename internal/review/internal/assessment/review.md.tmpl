@@ -1,6 +1,6 @@
 {{define "findingLocation" -}}
 {{$hasLine := gt .Line 0}}{{if or .Path $hasLine .Side.IsDefined -}}
-📍 **{{if or .ReviewID (eq .Severity.String "P3")}}Reported location{{else}}Location unavailable on the diff{{end}}:** {{.Path | markdown -}}
+📍 **{{if or .ReviewID (not .ID)}}Reported location{{else}}Location unavailable on the diff{{end}}:** {{.Path | markdown -}}
 {{if $hasLine}}{{if .Path}}:{{else}}line {{end}}{{.Line}}{{end -}}
 {{if .Side.IsDefined}}{{if or .Path $hasLine}} ({{.Side.String | markdown}}){{else}}{{.Side.String | markdown}}{{end}}{{end}}.
 
@@ -36,11 +36,6 @@ See the inline comments for details.
 {{end}}
 {{end}}
 {{with .Binary}}⏭️ **Excluded binary files:** These files are outside the text review scope and do not prevent approval.
-{{range .}}
-- {{. | markdown}}
-{{end}}
-{{end}}
-{{with .Comparison}}ℹ️ **Follow-up comparison limitations:**
 {{range .}}
 - {{. | markdown}}
 {{end}}
@@ -83,7 +78,7 @@ See the inline comments for details.
 {{else}}📊 **Tokens:** Unavailable.
 {{end}}
 
-🔍 **Scope:** Pull request metadata, all available changed-file patches, complete changed-file text where available, and source retrieved through read-only lookups. Binary files are excluded from the text review. Missing text patches and unavailable repository source limit the review. External source gaps are disclosed separately and do not by themselves prevent approval. Code and tests were not executed. Approval indicates the review reported no P0, P1, or P2 findings in the inspected scope. A review does not certify security or constitute a complete audit.
+🔍 **Scope:** Evidence includes pull request metadata, available changed-file patches, available changed-file text, and source retrieved through read-only lookups. Binary files are excluded from the text review. Missing text patches and unavailable repository source limit the review. External source gaps are disclosed separately and do not by themselves prevent approval. Code and tests were not executed. A review does not certify security or constitute a complete audit.
 
 {{with .Sources}}📚 **Inspected source:**
 {{range .}}

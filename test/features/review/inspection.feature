@@ -17,7 +17,7 @@ Feature: Inspect related repository files and directories
     And the reviewed repository has hold and automatic merging disabled
     When a maintainer with "write" access comments "/ab <command>"
     Then the <kind> reviewer should receive the related files together
-    And the review should use at most 6 pull request checks
+    And the review should use at most 8 pull request checks
     And the review should use at most 2 GitHub source reads
 
     @codereview

@@ -48,7 +48,7 @@ func (c *Command) process(ctx context.Context, task *reviewTask) error {
 
 	draft, err := assessment.NewDraft(assessment.Input{
 		Completion: completion, Source: review.source.Report(), Followup: review.followup,
-		Files: review.Files, Patches: review.patches,
+		Files: review.Files,
 		Title: c.profile.Title, HeadSHA: review.HeadSHA, BaseSHA: review.BaseSHA,
 		Marker: c.history(task).ResultMarker(), RequestID: task.comment.GetID(),
 	})

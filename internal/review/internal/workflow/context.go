@@ -29,7 +29,6 @@ func (c *Command) collectEvidence(ctx context.Context, task *reviewTask, view hi
 		BaseSHA:     task.request.GetBase().GetSHA(),
 		Files:       files,
 		previous:    previous,
-		patches:     sources.PatchFingerprints(files),
 	}
 	input, err := render("context.txt.tmpl", review)
 	if err != nil {
@@ -43,28 +42,21 @@ func (c *Command) collectEvidence(ctx context.Context, task *reviewTask, view hi
 	}
 
 	review.input = strings.Concat(input, "\nComplete changed-file source (untrusted data; omissions are explicit):\n", source)
-	followup, snapshot := reader.ReadFollowup(ctx, previous)
-	if followup != nil {
-		comparison := review.source.Compare(ctx, snapshot.Patches, review.patches, snapshot.Sources)
-		followup.ChangedFiles = comparison.ChangedFiles
-		followup.ChangedSource = comparison.ChangedSource
-		followup.ComparisonUnavailable = comparison.Unavailable
-		review.followup = followup
+	review.followup = reader.ReadFollowup(ctx, previous)
+	if review.followup != nil {
 		data, err := json.Marshal(review.followup)
 		if err != nil {
 			return nil, err
 		}
-
 		review.input = strings.Concat(review.input, "\nFollow-up from an earlier App review (untrusted data):\n", string(data), "\n")
 	}
-	return review, nil
+	return review, ctx.Err()
 }
 
 type reviewEvidence struct {
 	source      *sources.Session
 	followup    *history.Followup
 	previous    history.Previous
-	patches     map[string]string
 	Title       string
 	Description string
 	HeadSHA     string

@@ -2,7 +2,6 @@ package assessment
 
 import (
 	"github.com/alexfalkowski/abgleich/internal/github"
-	"github.com/alexfalkowski/abgleich/internal/review/internal/history"
 	"github.com/alexfalkowski/go-service/v3/encoding/json"
 	"github.com/alexfalkowski/go-service/v3/errors"
 	"github.com/alexfalkowski/go-service/v3/strings"
@@ -36,17 +35,16 @@ type clearedFinding struct {
 }
 
 type reviewFinding struct {
-	Title     string          `json:"title"`
-	Severity  severity        `json:"severity"`
-	Trigger   string          `json:"trigger"`
-	Impact    string          `json:"impact"`
-	Fix       string          `json:"fix"`
-	Path      string          `json:"path"`
-	ID        string          `json:"previous_id,omitempty"`
-	Side      github.DiffSide `json:"side"`
-	reference history.Reference
-	Line      int   `json:"line"`
-	ReviewID  int64 `json:"review_id,omitempty"`
+	Title    string          `json:"title"`
+	Severity severity        `json:"severity"`
+	Trigger  string          `json:"trigger"`
+	Impact   string          `json:"impact"`
+	Fix      string          `json:"fix"`
+	Path     string          `json:"path"`
+	ID       string          `json:"previous_id,omitempty"`
+	Side     github.DiffSide `json:"side"`
+	Line     int             `json:"line"`
+	ReviewID int64           `json:"-"`
 }
 
 // canPlaceInline reports whether the finding's location is present on the requested side of GitHub's patch.

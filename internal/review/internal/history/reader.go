@@ -104,10 +104,10 @@ func containsResult(reviews []*github.PullRequestReview, marker string) bool {
 
 // ResultMarker identifies a completed result for the reader's reviewed revisions.
 func (r Reader) ResultMarker() string {
-	return r.resultMarkerAt(r.pull.GetHead().GetSHA(), r.pull.GetBase().GetSHA(), false)
+	return r.resultMarkerAt(r.pull.GetHead().GetSHA(), r.pull.GetBase().GetSHA())
 }
 
-func (r Reader) resultMarkerAt(headSHA, baseSHA string, partial bool) string {
+func (r Reader) resultMarkerAt(headSHA, baseSHA string) string {
 	identity := strings.Join("\n",
 		r.feature,
 		strings.ToLower(r.repository.GetFullName()),
@@ -116,14 +116,14 @@ func (r Reader) resultMarkerAt(headSHA, baseSHA string, partial bool) string {
 		headSHA,
 		baseSHA,
 	)
-	var kind string
-	if partial {
-		kind = "partial:"
-	}
-	return fmt.Sprintf("<!-- abgleich:%s:v2:%s%x -->", r.feature, kind, sha256.Sum256(strings.Bytes(identity)))
+	return fmt.Sprintf("<!-- abgleich:%s:v2:%x -->", r.feature, sha256.Sum256(strings.Bytes(identity)))
 }
 
 // PartialMarker records a result that still blocks changes and permits a retry.
 func PartialMarker(marker string) string {
 	return strings.ReplaceAll(marker, ":v2:", ":v2:partial:")
+}
+
+func isPartialMarker(marker string) bool {
+	return strings.Contains(marker, ":v2:partial:")
 }

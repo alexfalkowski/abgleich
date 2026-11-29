@@ -46,7 +46,6 @@ func (c *Command) generateReview(ctx context.Context, task *reviewTask, review *
 			return c.guard(ctx, task, nil)
 		}),
 		BeforeRequest: func(ctx context.Context) error {
-			// Each model request can resend the original finding text.
 			return c.guard(ctx, task, review)
 		},
 		Timeout: inferenceTimeout,

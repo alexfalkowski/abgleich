@@ -41,6 +41,8 @@ module Abgleich
       )
     }.freeze
 
+    FOLLOWUP_FINDING = REVIEW_FINDING.merge(title: 'Reject invalid results', path: 'worker.go', line: 3, side: 'RIGHT').freeze
+
     LOW_SEVERITY_FINDING = {
       title: 'Clarify the status label', severity: 'P3', trigger: 'When work succeeds.',
       impact: 'The label is ambiguous, but the result remains visible.', fix: 'Name the completed action.',
@@ -99,8 +101,9 @@ module Abgleich
 
     def followup_review_output(payload, mode)
       blockers = followup_blockers(payload)
-      findings = followup_findings(mode, blockers)
-      cleared = mode.end_with?('cleared') ? cleared_review_findings(blockers) : []
+      finding = FOLLOWUP_FINDING if mode == 'review follow-up found a defect'
+      findings = finding ? [finding] : followup_findings(mode, blockers)
+      cleared = finding || mode.end_with?('cleared') ? cleared_review_findings(blockers) : []
       { overview: 'Checked the current source after the rebase.', findings:, cleared_findings: cleared, complete: true }.to_json
     end
 

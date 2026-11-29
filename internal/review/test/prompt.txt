@@ -91,12 +91,10 @@ questions; set complete to false when those questions prevent a confident review
 Before finalizing the first review, revisit the highest-risk changed behaviors
 and report all supported blockers together. Group related test weaknesses by
 the regression or safeguard they leave unprotected.
-In a follow-up, apply the blocking criteria again to earlier findings. For a new
-blocker, identify the revision change that introduced it or the specific
-evidence that establishes a material failure still unprotected. When the gap
-concerns an earlier fix, explain how the revised test still misses the original
-failure path. A different fixture or assertion for the same protected behavior
-does not warrant a new blocker.
+In a follow-up, apply the same blocking criteria to the current PR and earlier
+findings. When a revised test still misses the original failure path, explain
+why the earlier finding remains open. A different fixture or assertion for the
+same protected behavior does not warrant a new blocker.
 
 Return an empty findings array when the changed behaviors are adequately
 protected. Report incomplete work when source or time prevents a decision

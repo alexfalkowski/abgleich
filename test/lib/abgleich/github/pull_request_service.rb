@@ -40,6 +40,9 @@ module Abgleich
       review = Abgleich.github.native_reviews.find { |item| item[:id] == id && item[:pull_request_url] == url }
       halt 404 unless review
 
+      if Abgleich.github.failure == 'withdraw consent during saved finding lookup'
+        Abgleich.github.fail_with('final authorization:revoked write access')
+      end
       review.fetch(:comments).map.with_index do |comment, index|
         comment.merge(id: index + 1, pull_request_review_id: id, pull_request_url: url, user: review.fetch(:user))
       end.to_json

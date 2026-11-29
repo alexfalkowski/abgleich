@@ -2,11 +2,13 @@
 
 [← Back to README](../README.md)
 
-Start with the base configuration and merge optional blocks into the same file.
+Merge optional blocks into the starter configuration.
 Feature sections explain safeguards; [Operations](operations.md#-operations) covers monitoring
 and recovery.
 
-## 📄 Base configuration
+<a name="-base-configuration"></a>
+
+## 📄 Starter configuration
 
 Save as `config.yaml`, replacing the owner, App IDs, and private-key source.
 `github` and `health` are required. `health.duration` sets sampling frequency and

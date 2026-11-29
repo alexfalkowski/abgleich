@@ -10,6 +10,13 @@ import (
 	"github.com/alexfalkowski/go-service/v3/strings"
 )
 
+type reconcileTrigger uint8
+
+const (
+	scheduledSweep reconcileTrigger = iota
+	repositoryEvent
+)
+
 // NewReconciler constructs owner-wide reconciliation using strategies in the
 // supplied order. Each invocation discovers fresh repositories and pull requests
 // without retaining progress between runs.
@@ -41,7 +48,7 @@ func (r *Reconciler) Reconcile(ctx context.Context) error {
 			return errors.Join(failures, context.Cause(ctx))
 		}
 
-		if err := r.reconcileRepository(ctx, repository, false); err != nil {
+		if err := r.reconcileRepository(ctx, repository, scheduledSweep); err != nil {
 			failures = errors.Join(failures, errors.Prefix(strings.Concat("automerge: repository ", repository.GetFullName()), err))
 
 			if github.IsRateLimited(err) || ctx.Err() != nil {
@@ -63,10 +70,10 @@ func (r *Reconciler) ReconcileRepository(ctx context.Context, name string) error
 		return err
 	}
 
-	return r.reconcileRepository(ctx, repository, true)
+	return r.reconcileRepository(ctx, repository, repositoryEvent)
 }
 
-func (r *Reconciler) reconcileRepository(ctx context.Context, repository *github.Repository, waitForCI bool) error {
+func (r *Reconciler) reconcileRepository(ctx context.Context, repository *github.Repository, trigger reconcileTrigger) error {
 	repository, err := r.github.GetRepository(ctx, repository)
 	if err != nil {
 		return err
@@ -91,7 +98,7 @@ func (r *Reconciler) reconcileRepository(ctx context.Context, repository *github
 			continue
 		}
 
-		if err := r.reconcilePullRequest(ctx, repository, pull.GetNumber(), waitForCI); err != nil {
+		if err := r.reconcilePullRequest(ctx, repository, pull.GetNumber(), trigger); err != nil {
 			failures = errors.Join(failures, errors.Prefix(strings.Concat("automerge: pull request #", strconv.Itoa(pull.GetNumber())), err))
 
 			if github.IsRateLimited(err) || ctx.Err() != nil {
@@ -103,7 +110,7 @@ func (r *Reconciler) reconcileRepository(ctx context.Context, repository *github
 	return failures
 }
 
-func (r *Reconciler) reconcilePullRequest(ctx context.Context, repository *github.Repository, number int, waitForCI bool) error {
+func (r *Reconciler) reconcilePullRequest(ctx context.Context, repository *github.Repository, number int, trigger reconcileTrigger) error {
 	pull, err := r.github.GetPullRequest(ctx, repository, number)
 	if err != nil {
 		return err
@@ -118,7 +125,7 @@ func (r *Reconciler) reconcilePullRequest(ctx context.Context, repository *githu
 		return err
 	}
 
-	if rebase, ok := selected.(*strategy.Rebase); ok && waitForCI {
+	if rebase, ok := selected.(*strategy.Rebase); ok && trigger == repositoryEvent {
 		return rebase.ReconcileAfterChecks(ctx, repository, pull, r.config.GetCompletionCheck())
 	}
 

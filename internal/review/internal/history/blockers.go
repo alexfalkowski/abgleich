@@ -32,7 +32,7 @@ type Blocker struct {
 	ReviewID int64 `json:"-"`
 }
 
-// HasBlockerEvidence reports whether a follow-up will send prior finding text.
+// HasBlockerEvidence reports whether the follow-up includes earlier finding text.
 func (f *Followup) HasBlockerEvidence() bool {
 	return f != nil && slices.ContainsFunc(f.Blockers, func(blocker Blocker) bool {
 		return !strings.IsEmpty(blocker.Evidence)

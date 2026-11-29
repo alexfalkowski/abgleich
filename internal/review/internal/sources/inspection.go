@@ -10,6 +10,13 @@ import (
 	"github.com/alexfalkowski/go-service/v3/strings"
 )
 
+type sourceSide uint8
+
+const (
+	headSide sourceSide = iota
+	baseSide
+)
+
 func (s *Session) list(ctx context.Context, filter string) ([]string, error) {
 	files, err := s.treeEntries(ctx, s.headSHA)
 	if err != nil {
@@ -29,9 +36,9 @@ func (s *Session) list(ctx context.Context, filter string) ([]string, error) {
 	return paths, nil
 }
 
-func (s *Session) read(ctx context.Context, filenames []string, base bool) (string, error) {
+func (s *Session) read(ctx context.Context, filenames []string, side sourceSide) (string, error) {
 	revision := s.headSHA
-	if base {
+	if side == baseSide {
 		revision = s.baseSHA
 	}
 	paths, err := s.treeFiles(ctx, revision)
@@ -59,7 +66,7 @@ func (s *Session) read(ctx context.Context, filenames []string, base bool) (stri
 			return strings.Empty, err
 		}
 
-		if request, found := s.submodulePath(filename, base); found {
+		if request, found := s.submodulePath(filename, side); found {
 			content, err := s.readSubmodule(ctx, request)
 			if err != nil {
 				return strings.Empty, err

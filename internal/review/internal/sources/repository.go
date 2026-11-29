@@ -34,7 +34,6 @@ func (s *Session) repositoryFiles(ctx context.Context, revision string, filename
 		key := revision + ":" + filename
 		if content, ok := current[filename]; ok {
 			s.inspected = append(s.inspected, key)
-			s.recordFingerprint(revision, file)
 			s.files[key] = content
 			contents[filename] = content
 			continue
