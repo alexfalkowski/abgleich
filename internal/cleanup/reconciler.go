@@ -39,8 +39,8 @@ func (r *Reconciler) Reconcile(ctx context.Context) error {
 	cutoff := time.Now().Add(-r.config.GetInactiveAfter().Duration())
 	var failures error
 	for _, repository := range repositories {
-		if ctx.Err() != nil {
-			return errors.Join(failures, context.Cause(ctx))
+		if cause := context.Cause(ctx); cause != nil {
+			return errors.Join(failures, cause)
 		}
 
 		if err := r.reconcileRepository(ctx, repository, cutoff); err != nil {
@@ -72,8 +72,8 @@ func (r *Reconciler) reconcileRepository(ctx context.Context, repository *github
 
 	var failures error
 	for _, branch := range branches {
-		if ctx.Err() != nil {
-			return errors.Join(failures, context.Cause(ctx))
+		if cause := context.Cause(ctx); cause != nil {
+			return errors.Join(failures, cause)
 		}
 
 		if err := r.reconcileBranch(ctx, repository, branch, cutoff); err != nil {

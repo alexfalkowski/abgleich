@@ -49,8 +49,8 @@ func (r *Reconciler) Reconcile(ctx context.Context) error {
 
 	var failures error
 	for _, repository := range repositories {
-		if ctx.Err() != nil {
-			return errors.Join(failures, context.Cause(ctx))
+		if cause := context.Cause(ctx); cause != nil {
+			return errors.Join(failures, cause)
 		}
 
 		if err := r.reconcileRepository(ctx, repository, scheduledSweep); err != nil {
@@ -95,8 +95,8 @@ func (r *Reconciler) reconcileRepository(ctx context.Context, repository *github
 
 	var failures error
 	for _, pull := range pulls {
-		if ctx.Err() != nil {
-			return errors.Join(failures, context.Cause(ctx))
+		if cause := context.Cause(ctx); cause != nil {
+			return errors.Join(failures, cause)
 		}
 
 		if r.matchingStrategy(repository, pull) == nil {
