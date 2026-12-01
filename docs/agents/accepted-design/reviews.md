@@ -18,11 +18,16 @@ accepted work in each feature's queue and keep inference independent of the
 webhook.
 
 `/ab review` requests every enabled review constructed by `workflow.Factory`.
-Keep the original aggregate comment as consent at every recheck. Preserve
-per-feature queues, jobs, results, and deduplication across aggregate and
-individual requests. Attempt every enabled feature and retain accepted work
-when another fails. Report overall acceptance only when at least one feature
-is enabled and all enabled features accept.
+Keep the original aggregate comment as consent at every recheck. If a requested
+feature is queued or running for the same PR, decline a new command in full,
+even after a revision change. Name a busy feature on the PR and ask the
+maintainer to retry after it finishes. Redelivery of the original comment on
+the same revisions can reuse its pending work. Check and enqueue the requested
+features atomically with respect to competing deliveries. Independent review
+types and other PRs can still queue work. Keep completed results reusable across
+commands. If a feature fails or its queue is full with other PRs, retain work
+accepted by the other features. Overall acceptance requires at least one enabled
+feature and acceptance by every requested feature.
 
 [Review factory](../../../internal/review/internal/workflow/factory.go) ·
 [Authorization scenarios](../../../test/features/review/authorization.feature) ·
@@ -118,6 +123,16 @@ current head and base, including behavior affected by the fixes. Record
 successful verification as Fixes verified. A missing blocker record leaves
 the earlier request active. A dismissal ends carry-forward. Incomplete requests
 preserve unresolved blockers and can be retried on the same revisions.
+
+An authorized 👎 on the original inline finding dismisses that blocker from
+follow-up evidence and carry-forward. Require current repository write access
+and recheck the dismissal before inference and publication. For a matching
+request for changes with saved blockers, queue the same-revision check for
+both individual and aggregate commands. Read original finding comments,
+reactions, and reactor permissions in the job. Reuse the existing result
+without inference if no dismissal qualifies. Keep the
+verification scope when all saved blockers were dismissed and record a
+completed verification as Blockers dismissed for aggregate reuse.
 
 During a verification cycle, reuse completed feature assessments for aggregate
 requests, including later revisions after the fixes are verified. An individual

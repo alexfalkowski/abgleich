@@ -18,6 +18,20 @@ module Abgleich
       event
     end
 
+    def request_competing_review(command)
+      @competing_review = Abgleich.github.add_comment('contribution', body: command)
+      expect(Abgleich.deliver_comment(@competing_review).code).to eq(503)
+    end
+
+    def expect_busy_review(kind)
+      comment = @competing_review.fetch(:comment)
+      id = comment.fetch('id')
+      expect(Abgleich.github.comment_reactions(id)).to eq(%w[eyes confused])
+      message = a_string_including("#{kind.capitalize} review is already queued or running",
+                                   "Retry `#{comment.fetch('body')}`", "#issuecomment-#{id}")
+      expect(Abgleich.github.replies).to include(a_hash_including(body: message))
+    end
+
     def queue_branch_review(kind, branch)
       Abgleich.github.add_pull(branch, auto_merge: false, current: true)
       queue_review(kind, branch:)

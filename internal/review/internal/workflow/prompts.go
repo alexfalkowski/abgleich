@@ -26,7 +26,7 @@ func reviewInstructions(feature string, providers []provider.Strategy, followup 
 	for _, strategy := range providers {
 		parts = append(parts, strategy.Guide())
 	}
-	if followup.HasBlockers() {
+	if followup.IsVerification() {
 		parts = append(parts, verificationInstructions)
 	}
 

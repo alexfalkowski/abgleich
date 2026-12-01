@@ -134,13 +134,25 @@ Given(/^a (code|security) review request was interrupted by restart$/) do |kind|
 end
 
 When(/^two maintainers request (code|security) review while a review is being prepared$/) do |kind|
-  Abgleich.openai.mode = 'slow'
-  @comment_event = Abgleich.github.add_comment('contribution', body: "/ab #{review_command(kind)}")
-  Nonnative.start
-  expect(Abgleich.deliver_comment(@comment_event).code).to eq(204)
+  Abgleich.openai.pause_responses
+  @comment_event = queue_review(kind)
   wait_for { Abgleich.openai.requests.length }.to eq(1)
-  event = Abgleich.github.add_comment('contribution', body: "/ab #{review_command(kind)}")
-  expect(Abgleich.deliver_comment(event).code).to eq(204)
+  request_competing_review("/ab #{review_command(kind)}")
+ensure
+  Abgleich.openai.resume_responses
+end
+
+When('another maintainer requests {string} on the same pull request') do |command|
+  request_competing_review(command)
+end
+
+Then(/^the competing request should identify the busy (code|security|test) review and explain how to retry$/) do |kind|
+  expect_busy_review(kind)
+end
+
+Then('the queued security review should finish for the original request') do
+  Abgleich.openai.resume_responses
+  wait_for_requested_review('security', @comment_event)
 end
 
 When(/^GitHub delivers the same (code|security) review request twice$/) do |kind|

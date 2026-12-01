@@ -54,42 +54,22 @@ type Command struct {
 	provider    ai.Provider
 	sources     *sources.Registry
 	publication *sync.Worker
-	queue       *commands.Queue
+	queue       *commands.Queue[reviewKey]
+	admission   *admission
 	consent     consent
 	threads     threads.Reconciler
 	profile     ReviewProfile
 }
 
 // Handle refreshes human consent and queues one revision-specific review.
-// A full queue returns [commands.ErrCommandInProgress].
+// A conflicting request or a full queue returns [commands.ErrCommandInProgress].
 // A nil Command represents a disabled feature and declines the request.
 func (c *Command) Handle(ctx context.Context, event *github.IssueCommentEvent) (bool, error) {
 	if c == nil {
 		return false, nil
 	}
 
-	task, comments, err := c.consent.authorize(ctx, newReviewTask(event, c.profile.Name))
-	if err != nil || task == nil {
-		return false, err
-	}
-
-	reader := c.history(task)
-	if exists, _, err := reader.Read(ctx, comments); err != nil || exists {
-		return exists, err
-	}
-	return c.enqueue(ctx, task)
-}
-
-func (c *Command) enqueue(ctx context.Context, task *reviewTask) (bool, error) {
-	if err := ctx.Err(); err != nil {
-		return false, err
-	}
-
-	err := c.queue.Enqueue(c.history(task).ResultMarker(), func(ctx context.Context) error {
-		return c.process(ctx, task)
-	})
-
-	return err == nil, err
+	return c.admission.handle(ctx, event, c.profile.Name, []*Command{c})
 }
 
 func (c *Command) history(task *reviewTask) history.Reader {

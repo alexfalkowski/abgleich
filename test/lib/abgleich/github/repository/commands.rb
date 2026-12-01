@@ -49,7 +49,9 @@ module Abgleich
         @mutex.synchronize { JSON.parse(@state[:comments].fetch(id).fetch(:comment).to_json) }
       end
 
-      def comment_permission
+      def comment_permission(user)
+        return { permission: 'read', user: { id: 78, login: user } } if user == 'reader'
+
         sleep 0.8 if failure == 'slow review authorization'
         @mutex.synchronize do
           entry = @state[:comments].values.rfind { |comment| comment[:permission] }

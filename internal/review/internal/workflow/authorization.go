@@ -135,7 +135,7 @@ func (c *Command) guard(ctx context.Context, task *reviewTask, review *reviewEvi
 		return ctx.Err()
 	}
 
-	if review.followup.HasBlockerEvidence() {
+	if review.followup.IsVerification() {
 		reason, err := c.history(current).CheckPrevious(ctx, previous, review.previous, review.followup)
 		if err != nil {
 			return err

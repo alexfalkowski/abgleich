@@ -29,6 +29,9 @@ type PullRequest = github.PullRequest
 // PullRequestReview aliases [github.PullRequestReview] for native review history.
 type PullRequestReview = github.PullRequestReview
 
+// PullRequestComment is an inline comment on a pull request review.
+type PullRequestComment = github.PullRequestComment
+
 // PullRequestReviewRequest aliases [github.PullRequestReviewRequest] for review publication.
 type PullRequestReviewRequest = github.PullRequestReviewRequest
 

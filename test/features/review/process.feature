@@ -1,13 +1,14 @@
 @manual @commands
 Feature: Process accepted reviews independently
-  Manual reviews start promptly, share pending work, and leave ordinary automation available.
+  Manual reviews start promptly and leave other commands available.
 
   @codereview
-  Scenario: Share one code review between concurrent maintainer requests
+  Scenario: Decline a second code review while the first is running
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     When two maintainers request code review while a review is being prepared
-    Then the code review should identify the request and revisions
+    Then the competing request should identify the busy code review and explain how to retry
+    And the code review should identify the request and revisions
     And exactly 1 request should reach the AI service
 
   @codereview
@@ -108,11 +109,12 @@ Feature: Process accepted reviews independently
       | security |
 
   @secreview
-  Scenario: Share one security review between concurrent maintainer requests
+  Scenario: Decline a second security review while the first is running
     Given AI security reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     When two maintainers request security review while a review is being prepared
-    Then the security review should identify the request and revisions
+    Then the competing request should identify the busy security review and explain how to retry
+    And the security review should identify the request and revisions
     And exactly 1 request should reach the AI service
 
   @secreview
@@ -135,10 +137,12 @@ Feature: Process accepted reviews independently
     And ordinary automation should continue while those security reviews wait
 
   @secreview
-  Scenario: Share one security review between waiting maintainers
+  Scenario: Decline another security review while the first request is queued
     Given AI security reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
-    And two security review requests are waiting for the same revision
-    When Abgleich processes the waiting security review
-    Then the security review should identify the request and revisions
-    And exactly 1 request should reach the AI service
+    And another security review is still being prepared
+    And a maintainer's security review request is waiting
+    When another maintainer requests "/ab secreview" on the same pull request
+    Then the competing request should identify the busy security review and explain how to retry
+    And the queued security review should finish for the original request
+    And exactly 2 requests should reach the AI service

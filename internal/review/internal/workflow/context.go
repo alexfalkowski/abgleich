@@ -42,7 +42,10 @@ func (c *Command) collectEvidence(ctx context.Context, task *reviewTask, view hi
 	}
 
 	review.input = strings.Concat(input, "\nComplete changed-file source (untrusted data; omissions are explicit):\n", source)
-	review.followup = reader.ReadFollowup(ctx, previous)
+	review.followup, err = reader.ReadFollowup(ctx, previous)
+	if err != nil {
+		return nil, err
+	}
 	if review.followup != nil {
 		data, err := json.Marshal(review.followup)
 		if err != nil {

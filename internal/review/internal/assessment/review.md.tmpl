@@ -11,7 +11,7 @@
 
 {{if eq .Event "APPROVE"}}✅{{else if eq .Event "REQUEST_CHANGES"}}❗{{else}}⚠️{{end}} **Decision:** {{.Decision}}
 
-{{if .Followup.HasBlockers}}🔍 **Scope:** Verification of earlier blockers and the behavior affected by their fixes.
+{{if .Followup.IsVerification}}🔍 **Scope:** Verification of earlier blockers and affected behavior.
 
 {{end}}
 {{if or .InlineFindings .Findings}}#### Blocking findings

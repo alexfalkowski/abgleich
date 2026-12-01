@@ -4,17 +4,6 @@ Given('GitHub cannot retrieve the complete security review discussion') do
   Abgleich.github.fail_with('summary comments page:2')
 end
 
-Given('two security review requests are waiting for the same revision') do
-  Abgleich.use_config('secreview_waiting')
-  Nonnative.start
-  wait_for { Abgleich.job_logs('secreview') }.not_to be_empty
-  2.times do
-    event = Abgleich.github.add_comment('contribution', body: '/ab secreview')
-    @comment_event ||= event
-    expect(Abgleich.deliver_comment(event).code).to eq(204)
-  end
-end
-
 Given('a security review previously failed at the provider') do
   Abgleich.openai.mode = 'refusal'
   @comment_event = Abgleich.github.add_comment('contribution', body: '/ab secreview')

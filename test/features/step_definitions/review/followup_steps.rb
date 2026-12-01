@@ -117,6 +117,76 @@ Given('an earlier code review found blockers on the contribution') do
   record_original_blockers
 end
 
+Given('a maintainer reacted with thumbs down to the first finding') do
+  Abgleich.github.react_to_review_comment(@original_review.fetch(:id), 0, 'maintainer')
+end
+
+Given('a second maintainer reacted with thumbs down to the first finding') do
+  Abgleich.github.set_collaborator('reviewer', id: 79, permission: 'write')
+  Abgleich.github.react_to_review_comment(@original_review.fetch(:id), 0, 'reviewer')
+end
+
+Given(/^a (maintainer|reader) reacted with thumbs down to the second finding$/) do |reactor|
+  Abgleich.github.react_to_review_comment(@original_review.fetch(:id), 1, reactor)
+end
+
+Given('GitHub could not read the original inline findings when the maintainer requested a follow-up') do
+  Abgleich.github.fail_with('saved review comments unavailable')
+  @comment_event = Abgleich.github.add_comment('contribution', body: '/ab codereview')
+  expect(Abgleich.deliver_comment(@comment_event).code).to eq(204), 'expected the follow-up to enter the review queue'
+  wait_for { Abgleich.job_logs('codereview') }.to include(a_hash_including('level' => 'error', 'error' => a_string_including('503')))
+  expect(Abgleich.openai.requests.length).to eq(@completed_review_requests), 'expected no follow-up inference during the outage'
+end
+
+When("a maintainer requests {string} while GitHub delays the reader's permission check") do |command|
+  @comment_event = Abgleich.github.add_comment('contribution', body: command)
+  Abgleich.github.with_paused_requests([:permission, 'reader']) do
+    response = Abgleich.deliver_comment(@comment_event)
+    expect(response.code).to eq(204), 'expected the command to return while permission lookup is paused'
+    Abgleich.github.wait_for_paused_request(:permission, 'reader')
+    paths = Abgleich.github.request_paths_for(response.headers.fetch(:request_id))
+    expect(paths.grep(%r{/reviews/\d+/comments|/pulls/comments/\d+/reactions|/collaborators/reader/permission})).to be_empty
+  end
+end
+
+When('GitHub redelivers the follow-up after the findings become available') do
+  Abgleich.github.fail_with(nil)
+  Abgleich.openai.mode = 'review follow-up still open'
+  expect(Abgleich.deliver_comment(@comment_event).code).to eq(204)
+end
+
+When('GitHub redelivers the original review request and the reviewer finds a new serious defect') do
+  Abgleich.openai.mode = 'review follow-up found a defect rated P1'
+  expect(Abgleich.deliver_comment(@comment_event).code).to eq(204)
+end
+
+When('the maintainer requests a follow-up without pushing changes') do
+  Abgleich.openai.mode = 'review follow-up still open'
+  @comment_event = queue_review('code')
+end
+
+Then('the follow-up should carry forward {string}') do |remaining|
+  expected_ids = remaining == 'the second finding' ? [@original_finding_ids.last] : []
+  review = wait_for_requested_review('code', @comment_event)
+  expect(review).to include(commit_id: @original_review.fetch(:commit_id), comments: [])
+  expect(review.fetch(:body)).not_to include("`#{@original_finding_ids.first}`", '**Cleared findings**')
+  expect(review.fetch(:body)).to include(*expected_ids) unless expected_ids.empty?
+  expect(followup_input).not_to include(@original_finding_ids.first, @original_review.fetch(:comments).first.fetch(:body))
+  expect(Array(followup_record.fetch('open_blockers')).map { |finding| finding.fetch('previous_id') }).to eq(expected_ids)
+  expect(Abgleich.openai.requests.last.fetch('instructions')).to include('This request verifies earlier blockers.')
+end
+
+Then('the new defect should request changes with its own finding ID') do
+  wait_for { Abgleich.github.native_reviews.last.fetch(:id) }.to be > @original_review.fetch(:id)
+  review = Abgleich.github.native_reviews.last
+  expect(review).to include(state: 'CHANGES_REQUESTED', commit_id: @original_review.fetch(:commit_id))
+  body = review.fetch(:body)
+  expect(body).to include('P1 · Reject invalid results', "](#issuecomment-#{@comment_event.fetch(:comment).fetch('id')})")
+  finding_id = body[/Finding `(F-[a-f0-9]+)`/, 1]
+  expect(finding_id).not_to be_nil, 'expected the new blocker to display its finding ID'
+  expect(@original_finding_ids).not_to include(finding_id), 'expected a fresh ID for the new defect'
+end
+
 When('the maintainer requests follow-ups as the base advances and the contribution is rebased and fixed') do
   request_followup_on_moved_base
 
@@ -364,6 +434,43 @@ end
 
 Then('the pull request should only have its earlier request for changes') do
   expect(Abgleich.github.native_reviews.map { |review| review.fetch(:state) }).to eq(['CHANGES_REQUESTED'])
+end
+
+When('a maintainer dismisses the remaining finding and requests another code review during verification') do
+  Abgleich.openai.mode = 'review follow-up still open'
+  Abgleich.openai.pause_responses
+  @comment_event = queue_review('code')
+  wait_for { Abgleich.openai.requests.length }.to eq(@completed_review_requests + 1)
+  Abgleich.github.react_to_review_comment(@original_review.fetch(:id), 1, 'maintainer')
+  request_competing_review('/ab codereview')
+ensure
+  Abgleich.openai.resume_responses
+end
+
+Then('a fresh request after the stale verification finishes should approve the dismissed findings') do
+  expect_review_history_reply('Earlier finding dismissals changed.')
+  expect_review_check('code')
+  expect(Abgleich.github.native_reviews.map { |review| review.fetch(:state) }).to eq(['CHANGES_REQUESTED'])
+  complete_review_request('code')
+  expect(reviews_for('code').last.fetch(:state)).to eq('APPROVED')
+  expect(@existing_review_body).to include('**Assessment:** Blockers dismissed.')
+end
+
+When('the second maintainer removes the reaction while the follow-up runs') do
+  Abgleich.openai.mode = 'review follow-up still open'
+  Abgleich.openai.on_request = -> { Abgleich.github.remove_review_comment_reaction(@original_review.fetch(:id), 0) }
+  @comment_event = queue_review('code')
+end
+
+When('the second maintainer loses write access while the follow-up runs') do
+  Abgleich.openai.mode = 'review follow-up still open'
+  Abgleich.openai.on_request = -> { Abgleich.github.set_collaborator('reviewer', id: 79, permission: 'read') }
+  @comment_event = queue_review('code')
+end
+
+Then('the worker should discard the result because a finding dismissal changed') do
+  expect_review_history_reply('Earlier finding dismissals changed.')
+  expect(followup_record.fetch('open_blockers')).to be_empty
 end
 
 def redact_earlier_finding

@@ -32,18 +32,6 @@ func (r Reader) ReadPrevious(ctx context.Context, view View) (Previous, error) {
 	return Previous{assessments: assessments, latest: latest, snapshot: snapshot}, nil
 }
 
-// ReadFollowup reads intact findings from the latest authenticated record.
-func (r Reader) ReadFollowup(ctx context.Context, previous Previous) *Followup {
-	snapshot := previous.snapshot
-	if snapshot == nil {
-		return nil
-	}
-	return &Followup{
-		HeadSHA: snapshot.HeadSHA, BaseSHA: snapshot.BaseSHA, References: snapshot.Blockers,
-		Blockers: r.blockers(ctx, snapshot.Blockers, previous.assessments),
-	}
-}
-
 func (r Reader) authenticatedAssessments(ctx context.Context, reviews []*github.PullRequestReview) ([]*github.PullRequestReview, error) {
 	var candidates []*github.PullRequestReview
 	for _, review := range reviews {
@@ -116,7 +104,7 @@ func (r Reader) assessmentCandidate(review *github.PullRequestReview) bool {
 	}
 }
 
-// CheckPrevious compares the current authenticated history and finding text
+// CheckPrevious compares the current authenticated history, dismissals, and finding text
 // with the evidence already collected for this attempt. A reason ends the attempt.
 func (r Reader) CheckPrevious(ctx context.Context, view View, previous Previous, followup *Followup) (string, error) {
 	authored, err := r.assessments(ctx, view)
@@ -126,12 +114,19 @@ func (r Reader) CheckPrevious(ctx context.Context, view View, previous Previous,
 	if !sameAssessment(previous.latest, latestAssessment(authored)) {
 		return "The App review history changed. Findings from this attempt were discarded.", nil
 	}
-	if followup == nil || len(followup.References) == 0 {
+	if !followup.IsVerification() {
 		return strings.Empty, nil
 	}
 
-	current := r.blockers(ctx, followup.References, authored)
-	if !slices.Equal(current, followup.Blockers) {
+	previous.assessments = authored
+	current, err := r.ReadFollowup(ctx, previous)
+	if err != nil {
+		return strings.Empty, err
+	}
+	if !slices.Equal(current.References, followup.References) {
+		return "Earlier finding dismissals changed. Findings from this attempt were discarded.", nil
+	}
+	if !slices.Equal(current.Blockers, followup.Blockers) {
 		return "Earlier finding text changed or became unavailable. Findings from this attempt were discarded.", nil
 	}
 	return strings.Empty, nil

@@ -33,6 +33,13 @@ Feature: Request every configured review
     Then every requested review should be published
     And exactly 9 requests should reach the AI service
 
+  Scenario: Accept only one of two simultaneous aggregate requests for the same PR
+    Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And all three review commands are enabled
+    When two maintainers request all reviews at the same time on the contribution
+    Then all three reviews should identify the same accepted request
+    And exactly 3 requests should reach the AI service
+
   Scenario: Keep status available when review requests are at capacity
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And all three review commands are enabled
@@ -64,6 +71,15 @@ Feature: Request every configured review
     Then the aggregate should verify the fixes without reopening completed reviews
     And exactly 3 requests should reach the AI service
 
+  Scenario: Reuse completed reviews on a new commit after every blocker was dismissed
+    Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And the code review found blockers and the security review completed
+    And a follow-up approved the contribution after a maintainer dismissed every code finding
+    When the maintainer requests all reviews on a new commit
+    Then the command comment should show "receipt and acceptance" feedback
+    And native review history should remain unchanged
+    And exactly 3 requests should reach the AI service
+
   Scenario Outline: Complete a fresh aggregate review when code finds blockers first
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And both reviewers approved an earlier revision
@@ -75,10 +91,19 @@ Feature: Request every configured review
       | busy  |
       | full  |
 
-  Scenario: Finish an aggregate retry after it shares an individual code audit
+  Scenario: Decline the whole aggregate on a new commit while a test review is running
+    Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And all three review commands are enabled
+    And a test review of the contribution is running
+    When a maintainer pushes a commit and requests all reviews followed by a security review
+    Then the competing request should identify the busy test review and explain how to retry
+    And only the separate security review should be published for the new commit
+    And exactly 2 requests should reach the AI service
+
+  Scenario: Retry an aggregate after an individual code audit finds blockers
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And both reviewers approved an earlier revision
-    When GitHub redelivers the fresh aggregate request after the shared code audit finds blockers
+    When GitHub redelivers the declined aggregate after the individual code audit finds blockers
     Then the security audit should cover the new revisions without repeating the code audit
 
   Scenario: Accept a fresh individual audit while the aggregate reuses verification

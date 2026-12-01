@@ -57,7 +57,7 @@ module Abgleich
 
     get '/repos/:owner/:repository/collaborators/:user/permission' do
       halt 503 if Abgleich.github.failure&.delete_prefix('final authorization:') == 'unavailable contributor permissions'
-      permission = Abgleich.github.comment_permission
+      permission = Abgleich.github.read_permission(params.fetch('user'))
       permission[:permission] = 'read' if Abgleich.github.failure == 'final authorization:revoked write access'
       permission.to_json
     end
@@ -157,7 +157,7 @@ module Abgleich
       end
       repository = "#{params.fetch('owner')}/#{params.fetch('repository')}"
       url = "http://localhost:11001/github/repos/#{repository}/pulls/#{params.fetch('number')}"
-      reviews = Abgleich.github.native_reviews.select { |review| review[:pull_request_url] == url }
+      reviews = Abgleich.github.read_reviews(url)
       headers 'Link' => "<#{url}/reviews?page=#{page + 1}&per_page=#{per_page}>; rel=\"next\"" if page * per_page < reviews.length
       reviews.slice((page - 1) * per_page, per_page).to_a.to_json
     end

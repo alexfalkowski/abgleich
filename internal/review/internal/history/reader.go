@@ -40,9 +40,10 @@ func Feature(body string) string {
 
 // View holds the native history and any assessments authenticated during one read.
 type View struct {
-	reviews       []*github.PullRequestReview
-	authenticated []*github.PullRequestReview
-	authChecked   bool
+	matchingBlockers *Snapshot
+	reviews          []*github.PullRequestReview
+	authenticated    []*github.PullRequestReview
+	authChecked      bool
 }
 
 // Read looks for a reusable result using fresh native reviews and the caller's
@@ -52,10 +53,24 @@ func (r Reader) Read(ctx context.Context, comments []*github.IssueComment) (bool
 	if err != nil {
 		return false, View{}, err
 	}
-	return r.ReadResults(ctx, comments, reviews)
+	reuse, view, err := r.ReadResults(ctx, comments, reviews)
+	if err != nil || view.matchingBlockers == nil {
+		return reuse, view, err
+	}
+
+	previous := Previous{latest: latestAssessment(view.authenticated), snapshot: view.matchingBlockers, assessments: view.authenticated}
+	inline, readErr := r.readInlineComments(ctx, previous)
+	followup, err := r.followup(ctx, previous, inline)
+	if err != nil || followup.hasDismissals {
+		return false, view, err
+	}
+
+	// Reuse requires knowing that none of the original findings was dismissed.
+	return readErr == nil, view, readErr
 }
 
-// ReadResults looks for this feature's result in a shared native history snapshot.
+// ReadResults checks reuse at admission using shared review history. A matching
+// request for changes with saved blockers goes to the worker to check dismissals.
 func (r Reader) ReadResults(ctx context.Context, comments []*github.IssueComment, reviews []*github.PullRequestReview) (bool, View, error) {
 	marker := r.ResultMarker()
 	legacy := r.latestMatchingComment(comments, marker)
@@ -76,7 +91,17 @@ func (r Reader) ReadResults(ctx context.Context, comments []*github.IssueComment
 	if legacy != nil && (latest == nil || latest.GetSubmittedAt().Before(legacy.GetCreatedAt().Time)) {
 		return true, history, nil
 	}
-	return strings.Contains(latest.GetBody(), "\n"+marker), history, nil
+	if !strings.Contains(latest.GetBody(), "\n"+marker) {
+		return false, history, nil
+	}
+	if github.ReviewState(latest.GetState()) != github.ReviewChangesRequested {
+		return true, history, nil
+	}
+
+	// An authorized dismissal can change the result without a revision change.
+	// Reviews without a usable blocker record keep their existing reuse behavior.
+	history.matchingBlockers, _ = r.snapshot(latest)
+	return history.matchingBlockers == nil, history, nil
 }
 
 func (r Reader) latestMatchingComment(comments []*github.IssueComment, marker string) *github.IssueComment {

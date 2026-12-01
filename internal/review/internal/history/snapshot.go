@@ -41,12 +41,20 @@ type Followup struct {
 	BaseSHA string `json:"previous_base"`
 	// Blockers contains the earlier findings and any intact evidence.
 	Blockers []Blocker `json:"open_blockers"`
-	// References records the original finding identities for the final recheck.
+	// References records the unresolved finding identities for carry-forward.
 	References []Reference `json:"-"`
+	// ReviewID identifies the authenticated assessment so a retry can assign fresh finding IDs.
+	ReviewID      int64 `json:"-"`
+	hasDismissals bool
 }
 
-// HasBlockers reports whether the earlier assessment recorded blockers to verify.
+// HasBlockers reports whether the follow-up has unresolved blockers to verify.
 func (f *Followup) HasBlockers() bool { return f != nil && len(f.References) > 0 }
+
+// IsVerification reports whether the earlier assessment recorded blockers.
+func (f *Followup) IsVerification() bool {
+	return f != nil && (f.HasBlockers() || f.hasDismissals)
+}
 
 func decodeSnapshot(body string) *Snapshot {
 	_, tail, found := strings.Cut(body, "\n"+snapshotPrefix)

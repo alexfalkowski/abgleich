@@ -17,6 +17,9 @@ const LowSeverityFindings = "Low-severity findings."
 // FixesVerified denotes a complete verification of previously saved blockers.
 const FixesVerified = "Fixes verified."
 
+// BlockersDismissed denotes a complete verification after maintainers dismissed every earlier blocker.
+const BlockersDismissed = "Blockers dismissed."
+
 // Legacy advisory-only assessments can still clear an earlier request for changes.
 const legacyAdvisoryFindings = "Advisory findings."
 
@@ -52,7 +55,7 @@ func (r Reader) ReusesAggregateResult(ctx context.Context, view View, requestedA
 	if !completeAssessment(latest) || !submittedBefore(latest, requestedAt) {
 		return false, nil
 	}
-	if fixesVerified(latest) {
+	if isVerificationAssessment(latest.GetBody()) {
 		return true, nil
 	}
 
@@ -66,7 +69,7 @@ func (r Reader) ReusesAggregateResult(ctx context.Context, view View, requestedA
 		return false, err
 	}
 	for _, review := range assessments {
-		if github.ReviewState(review.GetState()) == github.ReviewChangesRequested || fixesVerified(review) {
+		if github.ReviewState(review.GetState()) == github.ReviewChangesRequested || isVerificationAssessment(review.GetBody()) {
 			return true, nil
 		}
 	}
@@ -122,12 +125,11 @@ func completeAssessment(review *github.PullRequestReview) bool {
 func isApprovalAssessment(body string) bool {
 	return strings.Contains(body, "\n"+AssessmentLine(NoFindings)+"\n") ||
 		strings.Contains(body, "\n"+AssessmentLine(LowSeverityFindings)+"\n") ||
-		strings.Contains(body, "\n"+AssessmentLine(FixesVerified)+"\n") ||
+		isVerificationAssessment(body) ||
 		strings.Contains(body, "\n"+AssessmentLine(legacyAdvisoryFindings)+"\n")
 }
 
-func fixesVerified(review *github.PullRequestReview) bool {
-	state := github.ReviewState(review.GetState())
-	return (state == github.ReviewApproved || state == github.ReviewCommented || state == github.ReviewDismissed) &&
-		strings.Contains(review.GetBody(), "\n"+AssessmentLine(FixesVerified)+"\n")
+func isVerificationAssessment(body string) bool {
+	return strings.Contains(body, "\n"+AssessmentLine(FixesVerified)+"\n") ||
+		strings.Contains(body, "\n"+AssessmentLine(BlockersDismissed)+"\n")
 }

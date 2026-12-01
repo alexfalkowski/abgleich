@@ -24,7 +24,11 @@ func (r *reviewReply) assess(result *reviewResult) {
 	case r.Followup.HasBlockers():
 		r.Event = github.ReviewApprove
 		r.Assessment = history.FixesVerified
-		r.Decision = "Approve. Earlier blockers verified as fixed."
+		r.Decision = "Approve. Remaining blockers verified as fixed."
+	case r.Followup.IsVerification():
+		r.Event = github.ReviewApprove
+		r.Assessment = history.BlockersDismissed
+		r.Decision = "Approve. All earlier blockers were dismissed."
 	case len(r.LowSeverity) > 0:
 		r.Event = github.ReviewApprove
 		r.Assessment = history.LowSeverityFindings

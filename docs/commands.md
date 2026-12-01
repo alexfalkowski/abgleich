@@ -70,9 +70,12 @@ run inference in the background.
 The four review commands share two webhook delivery slots per process. A
 review delivery returns HTTP 503 before calling GitHub when both slots are in
 use. Review deliveries check authorization independently and run inference in
-the background. A review that needs a new queue entry also returns HTTP 503
-when its feature's queue is full. Automerge, status, and summary retain their
-own delivery slots when both review slots are in use.
+the background. If a new command overlaps a review already queued or running
+on this PR, it returns HTTP 503 and a PR comment asks the maintainer to retry.
+For `/ab review`, one overlapping type declines the whole command. An individual
+command checks only its own type. A full feature queue also returns HTTP 503.
+Automerge, status, and summary retain their own delivery slots when both review
+slots are in use.
 
 Authenticated API requests run independently, so a slow background request does
 not block command processing. Token acquisition is serialized, and the delivery

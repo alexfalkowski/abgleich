@@ -104,8 +104,9 @@ ambiguous responses. Inference can repeat if generation finishes without publica
 ### 🔬 Code-review recovery
 
 Post a new `/ab codereview` after a restart loses pending work or an attempt fails.
-Use `/ab review` to request all configured reviews again; each feature reuses
-its successful results and queues only missing work.
+If the worker names a busy review on the PR, wait for it to finish before
+posting the command again. Use `/ab review` to request all configured reviews
+again. Each feature reuses its successful results and queues only missing work.
 Failures, including malformed model result JSON or a missing or null `complete`
 field, carry no successful-result marker and use ordinary failure comments. These
 show an emoji summary, a safe reason, and recovery advice. Collapsed **Failure details**
@@ -118,7 +119,10 @@ results; human or other-App lookalikes do not count. Deduplication includes task
 target repository, PR identity, head, and base. A matching result reuses its
 original usage; new head or base revisions permit another manual review.
 Submitted approvals, requests for changes, comments with success markers, and
-dismissed results all prevent duplicate inference. Incomplete comments carry no
+dismissed results prevent duplicate inference. A maintainer can request
+verification on the same revisions after [dismissing an inline blocker](reviews.md#-follow-up-reviews).
+If the review job cannot determine whether a finding was dismissed, the job
+logs the GitHub error. Reissue the command after GitHub recovers. Incomplete comments carry no
 success marker; retry with a new command after addressing missing context or
 increasing the relevant [review budget](configuration.md#-code-review-settings).
 Existing ordinary App results remain valid and can still be deleted before a

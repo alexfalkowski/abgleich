@@ -33,6 +33,17 @@ Given('the code review verified the fixes') do
   backdate_review(@comment_event)
 end
 
+Given('a follow-up approved the contribution after a maintainer dismissed every code finding') do
+  review = reviews_for('code').last
+  review.fetch(:comments).each_index { |index| Abgleich.github.react_to_review_comment(review.fetch(:id), index, 'maintainer') }
+  Abgleich.openai.mode = 'review follow-up found a defect'
+  complete_review_request('code')
+  expect(reviews_for('code').last.fetch(:state)).to eq('APPROVED')
+  expect(@existing_review_body).to include('**Assessment:** Blockers dismissed.', 'Advisory findings from verification')
+  backdate_review(@comment_event)
+  @native_review_history = Abgleich.github.native_reviews
+end
+
 Given('the code review queue is full while both reviews are enabled') do
   Abgleich.openai.pause_responses
   4.times { |index| queue_branch_review('code', "code-review-queued-#{index}") }
@@ -73,6 +84,14 @@ When('the maintainer requests all reviews after fixing the blockers and after Gi
   expect(Abgleich.deliver_comment(@comment_event).code).to eq(204)
 end
 
+When('the maintainer requests all reviews on a new commit') do
+  Abgleich.github.change_summary_state('head changed')
+  @comment_event = Abgleich.github.add_comment('contribution', body: '/ab review')
+  @comment_response = Abgleich.deliver_comment(@comment_event)
+  expect(@comment_response.code).to eq(204)
+  %w[code security].each { |kind| expect_review_check(kind) }
+end
+
 When('the maintainer requests all reviews on new changes while the security queue is {string}') do |state|
   release = Queue.new
   Abgleich.openai.on_request = lambda do
@@ -102,19 +121,40 @@ ensure
   release.close unless release.closed?
 end
 
-When('GitHub redelivers the fresh aggregate request after the shared code audit finds blockers') do
+Given('a test review of the contribution is running') do
   Abgleich.openai.pause_responses
-  pending = Array.new(4) { |index| queue_branch_review('security', "queued-security-review-#{index}") }
+  queue_review('test')
+  wait_for { Abgleich.openai.requests.length }.to eq(1)
+end
+
+When('a maintainer pushes a commit and requests all reviews followed by a security review') do
+  Abgleich.github.change_summary_state('head changed')
+  request_competing_review('/ab review')
+  @comment_event = queue_review('security')
+ensure
+  Abgleich.openai.resume_responses
+end
+
+Then('only the separate security review should be published for the new commit') do
+  review = wait_for_requested_review('security', @comment_event)
+  expect(review.fetch(:commit_id)).to eq(Abgleich.github.pull_state('contribution').dig(:head, :sha))
+  %w[code test].each { |kind| expect_review_check(kind) }
+  expect(Abgleich.github.native_reviews).to contain_exactly(a_hash_including(id: review.fetch(:id)))
+end
+
+When('GitHub redelivers the declined aggregate after the individual code audit finds blockers') do
+  Abgleich.openai.pause_responses
   Abgleich.github.change_summary_state('head changed', revision: 'c' * 40)
   Abgleich.openai.mode = 'review inline findings'
   code_event = queue_review('code')
-  @comment_event = Abgleich.github.add_comment('contribution', body: '/ab review')
-  expect(Abgleich.deliver_comment(@comment_event).code).to eq(503), 'expected security to have no room on the first delivery'
+  request_competing_review('/ab review')
+  expect_busy_review('code')
+  @comment_event = @competing_review
 
   Abgleich.openai.resume_responses
   code = wait_for_requested_review('code', code_event)
   expect(code.fetch(:state)).to eq('CHANGES_REQUESTED')
-  wait_for_requested_review('security', pending.last)
+  expect(reviews_for('security').length).to eq(1), 'expected only the security review of the earlier revision'
   expect(Abgleich.deliver_comment(@comment_event).code).to eq(204), 'expected redelivery to accept the missing security review'
 ensure
   Abgleich.openai.resume_responses
@@ -160,6 +200,29 @@ When('maintainers request reviews while status and another review request are in
 
   expect(Abgleich.github.comment_reactions(status.fetch(:comment).fetch('id'))).to eq(%w[eyes +1])
   @review_deliveries.unshift(['contribution', %w[code security test], first_review])
+end
+
+When('two maintainers request all reviews at the same time on the contribution') do
+  Nonnative.start
+  Abgleich.openai.pause_responses
+  requests = Array.new(2) { Abgleich.github.add_comment('contribution', body: '/ab review') }
+  deliveries = []
+  Abgleich.github.with_paused_requests([:reviews]) do
+    deliveries = requests.map { |event| Thread.new { Abgleich.deliver_comment(event) } }
+    requests.each { Abgleich.github.wait_for_paused_request(:reviews) }
+  end
+  responses = deliveries.map { |delivery| delivery.value.code }
+  expect(responses).to contain_exactly(204, 503)
+  @comment_event = requests.fetch(responses.index(204))
+  rejected = requests.fetch(responses.index(503)).fetch(:comment).fetch('id')
+  expect(Abgleich.github.comment_reactions(rejected)).to eq(%w[eyes confused])
+ensure
+  Abgleich.openai.resume_responses
+  deliveries&.each(&:join)
+end
+
+Then('all three reviews should identify the same accepted request') do
+  %w[code security test].each { |kind| wait_for_requested_review(kind, @comment_event) }
 end
 
 When('two review requests are waiting for GitHub and maintainers submit more commands') do
