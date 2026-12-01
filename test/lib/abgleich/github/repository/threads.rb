@@ -4,6 +4,26 @@ module Abgleich
   class GitHubRepository
     # Existing native review conversations maintained independently of inference.
     module Threads
+      def review_comment_id(review_id, index)
+        (review_id * 1000) + index + 1
+      end
+
+      def react_to_review_comment(review_id, index, user)
+        id = review_comment_id(review_id, index)
+        reactor = read_permission(user).fetch(:user).merge(type: 'User')
+        reaction = { id:, content: '-1', user: reactor }
+        @mutex.synchronize { (@state[:review_comment_reactions] ||= {})[id] = [reaction] }
+      end
+
+      def review_comment_reactions(id)
+        @mutex.synchronize { @state.fetch(:review_comment_reactions, {}).fetch(id, []) }
+      end
+
+      def remove_review_comment_reaction(review_id, index)
+        id = review_comment_id(review_id, index)
+        @mutex.synchronize { @state.fetch(:review_comment_reactions).delete(id) }
+      end
+
       # Thread state persists across worker restarts, like the remote GitHub discussion.
       def seed_review_thread(name, kind: 'code', state: 'outdated')
         @mutex.synchronize do

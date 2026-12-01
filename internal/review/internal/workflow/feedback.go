@@ -3,8 +3,10 @@ package workflow
 import (
 	"fmt"
 
+	"github.com/alexfalkowski/abgleich/internal/commands"
 	"github.com/alexfalkowski/abgleich/internal/github"
 	"github.com/alexfalkowski/go-service/v3/context"
+	"github.com/alexfalkowski/go-service/v3/errors"
 	"github.com/alexfalkowski/go-service/v3/strings"
 )
 
@@ -104,4 +106,17 @@ func (c *Command) cancellationMessage(task *reviewTask) string {
 	}
 
 	return fmt.Sprintf("⏹️ %s canceled because %s. Request: [original request](#issuecomment-%d).", c.profile.Title, reason, task.comment.GetID())
+}
+
+// reportBusy replies using the task and discussion from a fresh consent check.
+func (c *Command) reportBusy(ctx context.Context, task *reviewTask, comments []*github.IssueComment) error {
+	body := fmt.Sprintf("⏳ %s is already queued or running for this pull request. Retry `/ab %s` after it finishes. [Request](#issuecomment-%d).",
+		c.profile.Title, task.command, task.comment.GetID())
+	for _, comment := range comments {
+		if c.github.IsAppComment(comment) && comment.GetBody() == body {
+			return commands.ErrCommandInProgress
+		}
+	}
+	err := c.github.AddComment(ctx, task.repository, task.request.GetNumber(), body)
+	return errors.Join(commands.ErrCommandInProgress, err)
 }

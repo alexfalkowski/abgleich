@@ -10,4 +10,5 @@ previous_id. A new P2 is advisory. A new P0 or P1 still blocks and requires
 direct evidence of both a reachable trigger and the stated impact. Set
 complete to true only when the saved blockers are accounted for and the
 relevant behavior has been checked. Uncertainty outside this scope does not
-make verification incomplete.
+make verification incomplete. If no open blockers remain, complete the
+verification within this scope.

@@ -102,9 +102,24 @@ module Abgleich
       comment(id)
     end
 
+    def set_collaborator(login, id:, permission:)
+      @mutex.synchronize { (@state[:collaborators] ||= {})[login] = { permission:, user: { id:, login: } } }
+    end
+
+    def read_permission(login)
+      pause_request(:permission, login)
+      collaborator = @mutex.synchronize { @state.dig(:collaborators, login)&.dup }
+      collaborator || comment_permission(login)
+    end
+
     def read_discussion(repository, number)
       pause_request(:discussion, number)
       issue_comments(repository, number)
+    end
+
+    def read_reviews(pull_url)
+      pause_request(:reviews)
+      native_reviews.select { |review| review[:pull_request_url] == pull_url }
     end
 
     def apply_requested_labels(repository, number, labels)

@@ -17,15 +17,21 @@ source access and publication, using the safeguards below. Review requests remai
 without auto-merge opt-in; forks are rejected.
 
 Each feature retains its own model, queue, schedule, verdict, and native review.
-The command attempts every configured review even if another declines or fails.
-During fix verification it reuses completed feature results and verifies each
+If any requested review is queued or running for this PR, the worker declines
+the whole new command and names a busy review in a PR comment. Wait for that
+review to finish, then post the command again. This also applies after a push.
+An individual command checks only its own review type. For example, you can
+request a code review while a security review runs on the same PR.
+Redelivering the original comment on the same revisions reuses its pending work.
+
+During fix verification, `/ab review` reuses completed feature results and verifies each
 feature's remaining blockers. Reissuing it on a later commit reuses that
 verification. To request a fresh audit after verification has finished, use the
 individual review command on new head or base revisions.
 Acceptance feedback requires every review to be queued or already complete.
-Partial acceptance retains queued work; a full queue returns HTTP 503. Reissue
-`/ab review` after recovery to request the remaining reviews. Pending and
-successful results are reused independently, including results requested through
+If one queue is full with other PRs, the command returns HTTP 503 and keeps
+work accepted by the other features. Reissue `/ab review` after they finish
+to request the remaining reviews. It reuses completed results requested through
 `/ab codereview`, `/ab secreview`, or `/ab testreview`. Individual commands also reuse results
 from `/ab review`. [Restart and failure recovery](operations.md#-code-review-recovery)
 still applies per feature. Summaries are requested separately with `/ab summarise`.
@@ -44,8 +50,8 @@ No topic, auto-merge setting, label, or removal of `hold` is needed.
 Approve provider data handling and billing before enabling reviews.
 
 The independent `codereview` job processes at most four queued requests serially;
-a full queue returns HTTP 503. Accepted requests wake the job immediately; requests
-received during active work wait for it to finish. These queue runs process only
+a full queue returns HTTP 503. Accepted requests wake the job immediately.
+Requests from other PRs can wait in the queue. These queue runs process only
 manual requests; repository-wide thread maintenance retains its configured interval.
 The complete source-lookup conversation uses
 half the remaining job budget, reserving time for final checks and publication.
@@ -175,8 +181,9 @@ results and require a new request; already transmitted source cannot be recalled
 Before publication, the worker also checks that the latest authenticated
 assessment for the same feature still matches the history used for inference.
 A matching successful App result prevents another model call across restarts
-when it is still the latest assessment for that feature. Restoring an older
-revision permits a new review when a newer assessment superseded its result.
+when it is still the latest assessment for that feature, unless a maintainer
+has since dismissed one of its inline blockers. Restoring an older revision
+permits a new review when a newer assessment superseded its result.
 
 ## 🔁 Follow-up reviews
 
@@ -186,6 +193,17 @@ blockers against the current head and base and checks the behavior affected by
 the fixes. A completed verification publishes **Fixes verified** with its
 scope. A new P2 appears as advice without opening an inline thread or adding
 to the saved blocker record.
+
+To dismiss a single inline blocker, react with 👎 on its original Abgleich
+comment and request the same review again. On the same revisions, the command
+queues the check for saved blockers. The review job reads the reactions and
+checks each reactor's current write access. If no dismissal qualifies, the job
+keeps the existing result without calling the model. Otherwise the follow-up
+skips the dismissed blockers. When every blocker was dismissed,
+a completed verification reports **Blockers dismissed**. A later `/ab review`
+reuses that verification. Withdrawing a dismissal while verification is running
+can stop publication of the result. GitHub's **Resolve conversation** button
+controls whether the thread itself is open.
 
 Consent for the review command covers sharing eligible saved finding text and
 current PR source with the provider. Follow-ups can look up regular files at

@@ -37,7 +37,7 @@ func NewFactory(params FactoryParams) *Factory {
 	return &Factory{
 		providers:   params.Providers,
 		sources:     params.Sources,
-		consent:     consent{github: params.GitHub, authorizer: params.Authorizer},
+		admission:   admission{consent: consent{github: params.GitHub, authorizer: params.Authorizer}},
 		publication: sync.NewWorker(1),
 	}
 }
@@ -48,7 +48,7 @@ func NewFactory(params FactoryParams) *Factory {
 type Factory struct {
 	providers   *ai.Registry
 	sources     *sources.Registry
-	consent     consent
+	admission   admission
 	publication *sync.Worker
 	commands    []*Command
 }
@@ -63,14 +63,15 @@ func (f *Factory) NewCommand(profile ReviewProfile) (*Command, error) {
 	}
 
 	command := &Command{
-		github:      f.consent.github,
+		github:      f.admission.consent.github,
 		provider:    provider,
 		sources:     f.sources,
 		publication: f.publication,
-		queue:       commands.NewQueue(),
-		consent:     f.consent,
+		queue:       commands.NewQueue[reviewKey](),
+		admission:   &f.admission,
+		consent:     f.admission.consent,
 		profile:     profile,
-		threads:     threads.NewReconciler(f.consent.github, profile.Name),
+		threads:     threads.NewReconciler(f.admission.consent.github, profile.Name),
 	}
 	f.commands = append(f.commands, command)
 	return command, nil
@@ -79,51 +80,7 @@ func (f *Factory) NewCommand(profile ReviewProfile) (*Command, error) {
 // Handle queues every configured review using the original comment as consent.
 // Initial consent and PR eligibility are shared within this delivery; each job
 // independently rechecks them before source access and publication.
-// It attempts every command and preserves their errors. Acceptance requires at
-// least one configured command and acceptance by all of them; accepted work is
-// retained when another command declines or fails.
+// A pending review requested by a different comment declines the entire request.
 func (f *Factory) Handle(ctx context.Context, event *github.IssueCommentEvent) (bool, error) {
-	if len(f.commands) == 0 {
-		return false, nil
-	}
-
-	// Every command uses the same GitHub service, authorizer, and aggregate consent.
-	// Repeating these remote reads per feature can exhaust the webhook deadline.
-	task, comments, err := f.consent.authorize(ctx, newReviewTask(event, ReviewCommand))
-	if err != nil || task == nil {
-		return false, err
-	}
-
-	// Every feature decides reuse from the history that preceded this request's work.
-	reviews, err := f.consent.github.ListReviews(ctx, task.repository, task.request)
-	if err != nil {
-		return false, err
-	}
-
-	allAccepted := true
-
-	var failures error
-	for _, command := range f.commands {
-		accepted, err := command.enqueueAggregate(ctx, task, comments, reviews)
-		if !accepted || err != nil {
-			allAccepted = false
-		}
-		if err != nil {
-			failures = errors.Join(failures, errors.Prefix(command.profile.Name, err))
-		}
-	}
-
-	return allAccepted, failures
-}
-
-func (c *Command) enqueueAggregate(ctx context.Context, task *reviewTask, comments []*github.IssueComment, reviews []*github.PullRequestReview) (bool, error) {
-	reader := c.history(task)
-	exists, view, err := reader.ReadResults(ctx, comments, reviews)
-	if err != nil || exists {
-		return exists, err
-	}
-	if reuse, err := reader.ReusesAggregateResult(ctx, view, task.comment.GetCreatedAt().Time); err != nil || reuse {
-		return reuse, err
-	}
-	return c.enqueue(ctx, task)
+	return f.admission.handle(ctx, event, ReviewCommand, f.commands)
 }

@@ -50,7 +50,7 @@ func NewCommand(params CommandParams) (*Command, error) {
 		config:     params.Config,
 		github:     params.GitHub,
 		provider:   provider,
-		queue:      commands.NewQueue(),
+		queue:      commands.NewQueue[string](),
 		authorizer: params.Authorizer,
 	}, nil
 }
@@ -62,7 +62,7 @@ type Command struct {
 	config     *Config
 	github     github.Service
 	provider   ai.Provider
-	queue      *commands.Queue
+	queue      *commands.Queue[string]
 	authorizer *commands.Authorizer
 }
 

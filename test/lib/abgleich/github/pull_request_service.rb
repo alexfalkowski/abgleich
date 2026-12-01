@@ -39,13 +39,21 @@ module Abgleich
       id = params.fetch('review_id').to_i
       review = Abgleich.github.native_reviews.find { |item| item[:id] == id && item[:pull_request_url] == url }
       halt 404 unless review
+      halt 503 if Abgleich.github.failure == 'saved review comments unavailable'
 
       if Abgleich.github.failure == 'withdraw consent during saved finding lookup'
         Abgleich.github.fail_with('final authorization:revoked write access')
       end
       review.fetch(:comments).map.with_index do |comment, index|
-        comment.merge(id: index + 1, pull_request_review_id: id, pull_request_url: url, user: review.fetch(:user))
+        comment_id = Abgleich.github.review_comment_id(id, index)
+        reactions = Abgleich.github.review_comment_reactions(comment_id)
+        comment.merge(id: comment_id, pull_request_review_id: id, pull_request_url: url, user: review.fetch(:user),
+                      reactions: { '-1': reactions.length })
       end.to_json
+    end
+
+    get '/repos/:owner/:repository/pulls/comments/:id/reactions' do
+      Abgleich.github.review_comment_reactions(params.fetch('id').to_i).to_json
     end
 
     private

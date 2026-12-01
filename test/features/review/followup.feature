@@ -17,6 +17,54 @@ Feature: Carry previous blockers into a follow-up review
       | cleared    | APPROVED          |
       | unverified | COMMENTED         |
 
+  Scenario Outline: Exclude inline findings dismissed by a maintainer without a new push
+    Given AI code reviews are configured for this repository
+    And a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And an earlier code review found blockers on the contribution
+    And a maintainer reacted with thumbs down to the first finding
+    And a <reactor> reacted with thumbs down to the second finding
+    When the maintainer requests a follow-up without pushing changes
+    Then the code review decision should be "<decision>"
+    And the follow-up should carry forward "<remaining>"
+
+    Examples:
+      | reactor    | decision          | remaining          |
+      | reader     | CHANGES_REQUESTED | the second finding |
+      | maintainer | APPROVED          | no findings        |
+
+  Scenario Outline: Accept a follow-up while GitHub is slow to check a reader's reaction
+    Given AI code reviews are configured for this repository
+    And a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And an earlier code review found blockers on the contribution
+    And a reader reacted with thumbs down to the second finding
+    When a maintainer requests "<command>" while GitHub delays the reader's permission check
+    Then the command comment should show "receipt and acceptance" feedback
+    And the original code review should remain without another model call
+
+    Examples:
+      | command        |
+      | /ab codereview |
+      | /ab review     |
+
+  Scenario: Retry a follow-up after GitHub cannot read the original inline findings
+    Given AI code reviews are configured for this repository
+    And a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And an earlier code review found blockers on the contribution
+    And a maintainer reacted with thumbs down to the first finding
+    And GitHub could not read the original inline findings when the maintainer requested a follow-up
+    When GitHub redelivers the follow-up after the findings become available
+    Then the code review decision should be "CHANGES_REQUESTED"
+    And the follow-up should carry forward "the second finding"
+
+  Scenario: Give a new blocker its own identity when GitHub redelivers the original review request
+    Given AI code reviews are configured for this repository
+    And a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And an earlier code review found blockers on the contribution
+    And a maintainer reacted with thumbs down to the first finding
+    And a maintainer reacted with thumbs down to the second finding
+    When GitHub redelivers the original review request and the reviewer finds a new serious defect
+    Then the new defect should request changes with its own finding ID
+
   Scenario: Verify earlier findings when a base advances and the contribution rebases
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
@@ -201,3 +249,27 @@ Feature: Carry previous blockers into a follow-up review
     When the partial review becomes visible while the maintainer's retry runs
     Then the worker should discard the result because the App review history changed
     And the pull request should only have its earlier request for changes
+
+  Scenario: Retry a follow-up after a new dismissal arrives during verification
+    Given AI code reviews are configured for this repository
+    And a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And an earlier code review found blockers on the contribution
+    And a maintainer reacted with thumbs down to the first finding
+    When a maintainer dismisses the remaining finding and requests another code review during verification
+    Then the competing request should identify the busy code review and explain how to retry
+    And a fresh request after the stale verification finishes should approve the dismissed findings
+
+  Scenario Outline: Withdraw a dismissal while a follow-up is running
+    Given AI code reviews are configured for this repository
+    And a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And an earlier code review found blockers on the contribution
+    And a second maintainer reacted with thumbs down to the first finding
+    And a maintainer reacted with thumbs down to the second finding
+    When the second maintainer <change> while the follow-up runs
+    Then the worker should discard the result because a finding dismissal changed
+    And the pull request should only have its earlier request for changes
+
+    Examples:
+      | change                |
+      | removes the reaction  |
+      | loses write access    |

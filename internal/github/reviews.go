@@ -158,9 +158,9 @@ func (s *service) validateReview(repo *Repository, pull *PullRequest, review *Pu
 	return nil
 }
 
-// ListReviewCommentBodies reads the complete inline discussion for a previously
+// ListAppReviewComments reads the complete inline discussion for a previously
 // authenticated App review. Replies and comments from other authors are excluded.
-func (s *service) ListReviewCommentBodies(ctx context.Context, repo *Repository, pull *PullRequest, review *PullRequestReview) ([]string, error) {
+func (s *service) ListAppReviewComments(ctx context.Context, repo *Repository, pull *PullRequest, review *PullRequestReview) ([]*PullRequestComment, error) {
 	if err := s.validateReview(repo, pull, review); err != nil {
 		return nil, err
 	}
@@ -170,7 +170,7 @@ func (s *service) ListReviewCommentBodies(ctx context.Context, repo *Repository,
 	name := repo.GetName()
 	number := pull.GetNumber()
 	reviewID := review.GetID()
-	var bodies []string
+	var comments []*PullRequestComment
 	opts := &github.ListOptions{PerPage: pageSize}
 
 	for {
@@ -183,17 +183,17 @@ func (s *service) ListReviewCommentBodies(ctx context.Context, repo *Repository,
 		}
 
 		for _, comment := range page {
-			body, err := appReviewCommentBody(review, comment)
+			root, err := isAppReviewRoot(review, comment)
 			if err != nil {
 				return nil, err
 			}
-			if !strings.IsEmpty(body) {
-				bodies = append(bodies, body)
+			if root {
+				comments = append(comments, comment)
 			}
 		}
 
 		if response.NextPage == 0 {
-			return bodies, nil
+			return comments, nil
 		}
 		if response.NextPage <= opts.Page {
 			return nil, errors.New("github: review comments have invalid pagination")
@@ -202,20 +202,17 @@ func (s *service) ListReviewCommentBodies(ctx context.Context, repo *Repository,
 	}
 }
 
-func appReviewCommentBody(review *PullRequestReview, comment *github.PullRequestComment) (string, error) {
+func isAppReviewRoot(review *PullRequestReview, comment *PullRequestComment) (bool, error) {
 	commentID := comment.GetID()
 	parentID := comment.GetPullRequestReviewID()
 	commentURL := strings.ToLower(comment.GetPullRequestURL())
 	reviewURL := strings.ToLower(review.GetPullRequestURL())
 	if commentID <= 0 || parentID != review.GetID() || commentURL != reviewURL {
-		return strings.Empty, errors.New("github: review comment returned an incomplete or mismatched identity")
+		return false, errors.New("github: review comment returned an incomplete or mismatched identity")
 	}
 
 	author := comment.GetUser()
 	reviewAuthorID := review.GetUser().GetID()
 	sameApp := reviewAuthorID > 0 && author.GetID() == reviewAuthorID && author.GetType() == UserBot
-	if comment.GetInReplyTo() != 0 || !sameApp {
-		return strings.Empty, nil
-	}
-	return comment.GetBody(), nil
+	return comment.GetInReplyTo() == 0 && sameApp && !strings.IsEmpty(comment.GetBody()), nil
 }

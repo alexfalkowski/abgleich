@@ -35,7 +35,9 @@ func (i Input) snapshot(findings []reviewFinding, references map[string]history.
 
 func (r *reviewReply) reconcileFindings(result *reviewResult, seed string) {
 	previous := make(map[string]int64)
-	if r.Followup.HasBlockers() {
+	if r.Followup != nil {
+		// A redelivered request must assign new findings fresh IDs after each assessment.
+		seed = fmt.Sprintf("%s\n%d", seed, r.Followup.ReviewID)
 		for _, blocker := range r.Followup.Blockers {
 			previous[blocker.ID] = blocker.ReviewID
 		}
@@ -93,14 +95,13 @@ func (r *reviewReply) linkPreviousFindings(result *reviewResult, previous map[st
 			delete(previous, id)
 			continue
 		}
-		if !r.Followup.HasBlockers() || finding.Severity != severityP2 {
+		if !r.Followup.IsVerification() || finding.Severity != severityP2 {
 			finding.ID = newFindingID(seed, index, used)
 		}
 	}
 	return references
 }
 
-// A redelivered request can reuse the seed, so reserve every previous ID.
 func newFindingID(seed string, index int, used map[string]bool) string {
 	for attempt := 0; ; attempt++ {
 		digest := sha256.Sum256(fmt.Appendf(nil, "%s\n%d\n%d", seed, index, attempt))
