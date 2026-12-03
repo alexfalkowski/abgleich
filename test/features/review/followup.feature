@@ -24,8 +24,8 @@ Feature: Carry previous blockers into a follow-up review
     And a maintainer reacted with thumbs down to the first finding
     And a <reactor> reacted with thumbs down to the second finding
     When the maintainer requests a follow-up without pushing changes
-    Then the code review decision should be "<decision>"
-    And the follow-up should carry forward "<remaining>"
+    Then the follow-up should carry forward "<remaining>"
+    And the code review decision should be "<decision>"
 
     Examples:
       | reactor    | decision          | remaining          |
@@ -53,8 +53,8 @@ Feature: Carry previous blockers into a follow-up review
     And a maintainer reacted with thumbs down to the first finding
     And GitHub could not read the original inline findings when the maintainer requested a follow-up
     When GitHub redelivers the follow-up after the findings become available
-    Then the code review decision should be "CHANGES_REQUESTED"
-    And the follow-up should carry forward "the second finding"
+    Then the follow-up should carry forward "the second finding"
+    And the code review decision should be "CHANGES_REQUESTED"
 
   Scenario: Give a new blocker its own identity when GitHub redelivers the original review request
     Given AI code reviews are configured for this repository
