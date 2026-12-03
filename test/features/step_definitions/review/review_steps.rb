@@ -297,7 +297,7 @@ end
 
 Then(/^the original (code|security|test) review should remain without another model call$/) do |kind|
   expect_review_check(kind)
-  expect(Abgleich.openai.requests.length).to eq(1), 'expected the authenticated revision-specific result to prevent another model call'
+  expect(Abgleich.openai.requests.length).to eq(@completed_review_requests), 'expected the original review to prevent another model call'
   expect(Abgleich.github.review_results.map { |reply| reply[:body] }).to eq([@existing_review_body])
 end
 

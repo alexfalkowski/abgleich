@@ -11,6 +11,8 @@ servers:
     log: reports/api.log
 processes:
   - name: server
+    environment:
+      GORACE: "atexit_sleep_ms=0"
     go:
       output: reports
       executable: ../abgleich
