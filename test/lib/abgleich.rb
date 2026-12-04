@@ -51,12 +51,7 @@ module Abgleich
     def deliver_event(kind, event, signature: nil)
       payload = event.is_a?(String) ? event : JSON.generate(event)
       signature ||= "sha256=#{OpenSSL::HMAC.hexdigest('SHA256', WEBHOOK_SECRET, payload)}"
-      RestClient::Request.execute(method: :post, url: 'http://localhost:11000/webhooks/github', payload:,
-                                  headers: { content_type: :json, user_agent: 'GitHub-Hookshot/nonnative',
-                                             'X-GitHub-Event' => kind, 'X-Hub-Signature-256' => signature },
-                                  timeout: 5)
-    rescue RestClient::ExceptionWithResponse => e
-      e.response
+      WebhookClient.new('http://localhost:11000').deliver(kind, payload, signature:)
     end
 
     def github
@@ -102,6 +97,14 @@ module Abgleich
 
     def user_agent
       @user_agent ||= Nonnative::Header.grpc_user_agent('Abgleich-ruby-client/1.0 gRPC/1.0')
+    end
+  end
+
+  class WebhookClient < Nonnative::HTTPClient
+    def deliver(kind, payload, signature:)
+      headers = { content_type: 'application/json', user_agent: 'GitHub-Hookshot/nonnative',
+                  'X-GitHub-Event' => kind, 'X-Hub-Signature-256' => signature }
+      post('/webhooks/github', payload, headers:, open_timeout: 5, read_timeout: 5)
     end
   end
 
