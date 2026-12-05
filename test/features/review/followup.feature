@@ -1,4 +1,4 @@
-@manual @commands @codereview @review-results
+@manual @commands @codereview @review-results @review-history
 Feature: Carry previous blockers into a follow-up review
   Maintainers can verify findings after rewriting a PR and restarting the worker.
 

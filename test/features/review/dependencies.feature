@@ -1,4 +1,4 @@
-@manual @commands @review-results
+@manual @commands @review-results @review-dependencies
 Feature: Inspect verified public dependency source
   Dependency lookups share only verified source without credentials and disclose unavailable external context.
 

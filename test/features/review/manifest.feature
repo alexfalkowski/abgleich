@@ -1,4 +1,4 @@
-@manual @commands @review-results
+@manual @commands @review-results @review-dependencies
 Feature: Resolve dependencies from reviewed Go manifests
   Reviewed requirements, replacements, checksums, workspaces, and vendoring determine which dependency source is eligible.
 

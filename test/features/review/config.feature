@@ -1,4 +1,4 @@
-@manual @commands @review-results
+@manual @commands @review-results @review-dependencies
 Feature: Keep source configuration independent of review consent
   Configuring source access does not enable optional review commands.
 

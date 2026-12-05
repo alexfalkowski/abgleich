@@ -1,4 +1,4 @@
-@manual @commands
+@manual @commands @review-history
 Feature: Reuse authenticated results for the reviewed revisions
   Maintainers reuse completed App reviews while new revisions and independent AI tasks remain reviewable.
 
