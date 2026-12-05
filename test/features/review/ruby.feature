@@ -1,4 +1,4 @@
-@manual @commands @review-results
+@manual @commands @review-results @review-dependencies
 Feature: Review Ruby with relevant guidance and pinned dependency source
   Reviews select the repository's language guidance and inspect verified public gems without executing Ruby.
 

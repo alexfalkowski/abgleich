@@ -1,4 +1,4 @@
-@manual @commands
+@manual @commands @review-requests
 Feature: Keep review source and results authorized
   Consent, current permissions, pull request eligibility, and revisions remain valid at every review boundary.
 

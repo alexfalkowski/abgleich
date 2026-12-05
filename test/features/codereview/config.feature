@@ -1,4 +1,4 @@
-@manual @commands @codereview
+@manual @commands @codereview @review-requests
 Feature: Choose whether maintainers can request code reviews
   Code reviews are separately enabled and require a configured model and provider.
 

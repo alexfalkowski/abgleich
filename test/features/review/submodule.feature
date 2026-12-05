@@ -1,4 +1,4 @@
-@manual @commands @review-results
+@manual @commands @review-results @review-dependencies
 Feature: Inspect shared tooling pinned by a submodule
   Reviewers can inspect accessible public same-owner submodules at the version used by the pull request.
 

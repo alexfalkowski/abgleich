@@ -85,166 +85,29 @@ jobs:
           paths:
             - ~/.cache/go-build
     resource_class: arm.large
-  features-dependabot:
+  features:
+    parameters:
+      group:
+        type: string
     executor: go
     working_directory: ~/abgleich
     steps:
       - prepare-service
-      - run: make features-dependabot
+      - run: make features-<< parameters.group >>
+      - when:
+          condition:
+            equal: [worker, << parameters.group >>]
+          steps:
+            - run: make analyse
       - store_test_results:
           path: test/reports
       - store_artifacts:
           path: test/reports
-      - run: make coverage-workspace-stage partition=dependabot
+      - run: make coverage-workspace-stage partition=<< parameters.group >>
       - persist_to_workspace:
           root: /tmp/abgleich-reports
           paths:
-            - dependabot
-    resource_class: arm.large
-  features-labels:
-    executor: go
-    working_directory: ~/abgleich
-    steps:
-      - prepare-service
-      - run: make features-labels
-      - store_test_results:
-          path: test/reports
-      - store_artifacts:
-          path: test/reports
-      - run: make coverage-workspace-stage partition=labels
-      - persist_to_workspace:
-          root: /tmp/abgleich-reports
-          paths:
-            - labels
-    resource_class: arm.large
-  features-commands:
-    executor: go
-    working_directory: ~/abgleich
-    steps:
-      - prepare-service
-      - run: make features-commands
-      - store_test_results:
-          path: test/reports
-      - store_artifacts:
-          path: test/reports
-      - run: make coverage-workspace-stage partition=commands
-      - persist_to_workspace:
-          root: /tmp/abgleich-reports
-          paths:
-            - commands
-    resource_class: arm.large
-  features-codereview-results:
-    executor: go
-    working_directory: ~/abgleich
-    steps:
-      - prepare-service
-      - run: make features-codereview-results
-      - store_test_results:
-          path: test/reports
-      - store_artifacts:
-          path: test/reports
-      - run: make coverage-workspace-stage partition=codereview-results
-      - persist_to_workspace:
-          root: /tmp/abgleich-reports
-          paths:
-            - codereview-results
-    resource_class: arm.large
-  features-codereview-workflow:
-    executor: go
-    working_directory: ~/abgleich
-    steps:
-      - prepare-service
-      - run: make features-codereview-workflow
-      - store_test_results:
-          path: test/reports
-      - store_artifacts:
-          path: test/reports
-      - run: make coverage-workspace-stage partition=codereview-workflow
-      - persist_to_workspace:
-          root: /tmp/abgleich-reports
-          paths:
-            - codereview-workflow
-    resource_class: arm.large
-  features-secreview:
-    executor: go
-    working_directory: ~/abgleich
-    steps:
-      - prepare-service
-      - run: make features-secreview
-      - store_test_results:
-          path: test/reports
-      - store_artifacts:
-          path: test/reports
-      - run: make coverage-workspace-stage partition=secreview
-      - persist_to_workspace:
-          root: /tmp/abgleich-reports
-          paths:
-            - secreview
-    resource_class: arm.large
-  features-testreview:
-    executor: go
-    working_directory: ~/abgleich
-    steps:
-      - prepare-service
-      - run: make features-testreview
-      - store_test_results:
-          path: test/reports
-      - store_artifacts:
-          path: test/reports
-      - run: make coverage-workspace-stage partition=testreview
-      - persist_to_workspace:
-          root: /tmp/abgleich-reports
-          paths:
-            - testreview
-    resource_class: arm.large
-  features-summaries:
-    executor: go
-    working_directory: ~/abgleich
-    steps:
-      - prepare-service
-      - run: make features-summaries
-      - store_test_results:
-          path: test/reports
-      - store_artifacts:
-          path: test/reports
-      - run: make coverage-workspace-stage partition=summaries
-      - persist_to_workspace:
-          root: /tmp/abgleich-reports
-          paths:
-            - summaries
-    resource_class: arm.large
-  features-reconciliation:
-    executor: go
-    working_directory: ~/abgleich
-    steps:
-      - prepare-service
-      - run: make features-reconciliation
-      - store_test_results:
-          path: test/reports
-      - store_artifacts:
-          path: test/reports
-      - run: make coverage-workspace-stage partition=reconciliation
-      - persist_to_workspace:
-          root: /tmp/abgleich-reports
-          paths:
-            - reconciliation
-    resource_class: arm.large
-  features-worker:
-    executor: go
-    working_directory: ~/abgleich
-    steps:
-      - prepare-service
-      - run: make features-worker
-      - run: make analyse
-      - store_test_results:
-          path: test/reports
-      - store_artifacts:
-          path: test/reports
-      - run: make coverage-workspace-stage partition=worker
-      - persist_to_workspace:
-          root: /tmp/abgleich-reports
-          paths:
-            - worker
+            - << parameters.group >>
     resource_class: arm.large
   coverage:
     executor: go
@@ -379,49 +242,32 @@ workflows:
     jobs:
       - build-service
       - build-features
-      - features-dependabot:
-          requires:
-            - build-features
-      - features-labels:
-          requires:
-            - build-features
-      - features-commands:
-          requires:
-            - build-features
-      - features-codereview-results:
-          requires:
-            - build-features
-      - features-codereview-workflow:
-          requires:
-            - build-features
-      - features-secreview:
-          requires:
-            - build-features
-      - features-testreview:
-          requires:
-            - build-features
-      - features-summaries:
-          requires:
-            - build-features
-      - features-reconciliation:
-          requires:
-            - build-features
-      - features-worker:
+      - features:
+          name: features-<< matrix.group >>
+          matrix:
+            parameters:
+              group:
+                - dependabot
+                - labels
+                - commands
+                - codereview-dependencies
+                - codereview-followups
+                - codereview-findings
+                - codereview-requests
+                - codereview-processing
+                - secreview-results
+                - secreview-workflow
+                - testreview
+                - summaries
+                - reconciliation-events
+                - reconciliation-sweeps
+                - worker
           requires:
             - build-features
       - coverage:
           requires:
             - build-service
-            - features-dependabot
-            - features-labels
-            - features-commands
-            - features-codereview-results
-            - features-codereview-workflow
-            - features-secreview
-            - features-testreview
-            - features-summaries
-            - features-reconciliation
-            - features-worker
+            - features
       - test-docker-amd64:
           filters:
             branches:
@@ -487,16 +333,7 @@ workflows:
       - wait-all:
           requires:
             - coverage
-            - features-dependabot
-            - features-labels
-            - features-commands
-            - features-codereview-results
-            - features-codereview-workflow
-            - features-secreview
-            - features-testreview
-            - features-summaries
-            - features-reconciliation
-            - features-worker
+            - features
             - sync
             - test-docker-amd64
             - test-docker-arm64

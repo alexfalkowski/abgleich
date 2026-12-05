@@ -1,4 +1,4 @@
-@manual @commands @review-results
+@manual @commands @review-results @review-dependencies
 Feature: Inspect selected dependency source lines
   Reviewers receive the requested lines while inspection records reflect only the source actually supplied.
 

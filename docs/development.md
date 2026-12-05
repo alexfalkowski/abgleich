@@ -24,10 +24,11 @@ Use `make help` for commands and CI feature groups, such as
 `make features-testreview` select separate scenarios
 and example groups, including their cases in the shared `features/review` files.
 Cases exercising multiple review commands belong to one group so they run once across CI.
-CI splits code review between `make features-codereview-results` for source access,
-finding placement, and verdicts, and `make features-codereview-workflow` for the
-remaining command and lifecycle cases. The `@review-results` tag selects the first
-group; `make features-codereview` still runs both groups locally.
+CI runs named groups in separate jobs. For a smaller local run, use the same
+targets, such as `make features-codereview-followups`,
+`make features-secreview-results`, or `make features-reconciliation-events`.
+The broader targets, including `make features-codereview-results` and
+`make features-reconciliation`, run their full groups locally.
 Shared review scenarios are grouped by domain in
 [`test/features/review`](../test/features/review). Names such as
 `authorization.feature`, `inspection.feature`, `manifest.feature`, and

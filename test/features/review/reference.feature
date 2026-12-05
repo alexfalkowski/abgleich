@@ -1,4 +1,4 @@
-@manual @commands @review-results @codereview
+@manual @commands @review-results @codereview @review-dependencies
 Feature: Consult the declared Go language reference
   Language references match the reviewed manifest and remain best effort when external documentation is unavailable.
 

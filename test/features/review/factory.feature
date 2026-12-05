@@ -1,4 +1,4 @@
-@manual @commands @codereview
+@manual @commands @codereview @review-requests
 Feature: Request every configured review
   Maintainers can use one comment to request every enabled review.
   Each review retains its own consent checks, queue, and revision-specific result.

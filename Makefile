@@ -32,9 +32,37 @@ features-codereview-results:
 features-codereview-workflow:
 	@$(MAKE) features tags="@codereview and not @review-results"
 
+# Run code-review dependency source and guidance features.
+features-codereview-dependencies:
+	@$(MAKE) features tags="@codereview and @review-results and @review-dependencies"
+
+# Run code-review result history and follow-up features.
+features-codereview-followups:
+	@$(MAKE) features tags="@codereview and @review-results and @review-history"
+
+# Run code-review source inspection, finding, and verdict features.
+features-codereview-findings:
+	@$(MAKE) features tags="@codereview and @review-results and not (@review-dependencies or @review-history)"
+
+# Run code-review request and authorization features.
+features-codereview-requests:
+	@$(MAKE) features tags="@codereview and not @review-results and @review-requests"
+
+# Run the remaining code-review processing and lifecycle features.
+features-codereview-processing:
+	@$(MAKE) features tags="@codereview and not (@review-results or @review-requests)"
+
 # Run security-review and shared review workflow features, including source access.
 features-secreview:
 	@$(MAKE) features tags="@secreview"
+
+# Run security-review source, finding, and verdict features.
+features-secreview-results:
+	@$(MAKE) features tags="@secreview and @review-results"
+
+# Run security-review command and lifecycle features.
+features-secreview-workflow:
+	@$(MAKE) features tags="@secreview and not @review-results"
 
 # Run test-quality review and shared review workflow features.
 features-testreview:
@@ -47,6 +75,14 @@ features-summaries:
 # Run reconciliation, recovery, scheduling, and shared installation features.
 features-reconciliation:
 	@$(MAKE) features tags="@reconciliation"
+
+# Run event-triggered reconciliation and CI completion features.
+features-reconciliation-events:
+	@$(MAKE) features tags="@reconciliation and @reconciliation-events"
+
+# Run scheduled reconciliation, recovery, and shared installation features.
+features-reconciliation-sweeps:
+	@$(MAKE) features tags="@reconciliation and not @reconciliation-events"
 
 # Run the remaining worker, configuration, and health features.
 features-worker:
