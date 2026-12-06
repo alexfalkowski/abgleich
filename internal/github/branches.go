@@ -2,7 +2,12 @@ package github
 
 import (
 	"github.com/alexfalkowski/go-service/v3/context"
+	"github.com/alexfalkowski/go-service/v3/encoding/codec"
+	"github.com/alexfalkowski/go-service/v3/encoding/json"
 	"github.com/alexfalkowski/go-service/v3/errors"
+	"github.com/alexfalkowski/go-service/v3/net/http"
+	"github.com/alexfalkowski/go-service/v3/net/http/body"
+	"github.com/alexfalkowski/go-service/v3/net/url"
 	"github.com/alexfalkowski/go-service/v3/strings"
 	"github.com/google/go-github/v93/github"
 )
@@ -54,16 +59,33 @@ func (s *service) ListBranches(ctx context.Context, repo *Repository) ([]*Branch
 
 // GetBranch rejects redirected or mismatched branches rather than following a rename.
 func (s *service) GetBranch(ctx context.Context, repo *Repository, name string) (*Branch, error) {
-	// go-github's GetBranch calls RoundTrip directly, bypassing http.Client.Timeout.
 	ctx, cancel := context.WithTimeout(ctx, s.config.GetTimeout())
 	defer cancel()
 
-	branch, _, err := s.client.installation.Repositories.GetBranch(ctx, repo.GetOwner().GetLogin(), repo.GetName(), name, 0)
+	path := strings.Concat("repos/", url.PathEscape(repo.GetOwner().GetLogin()), "/", url.PathEscape(repo.GetName()), "/branches/", url.PathEscape(name))
+	request, err := s.client.installation.NewRequest(ctx, http.MethodGet, path, nil)
 	if err != nil {
 		return nil, errors.Prefix("github: get branch", err)
 	}
 
-	if err := validateBranch(branch); err != nil {
+	// Read one response without following a rename. The SDK's GetBranch discards
+	// the error body that distinguishes a secondary limit from a permission denial.
+	response, err := s.client.installation.Client().Transport.RoundTrip(request)
+	if err != nil {
+		return nil, errors.Prefix("github: get branch", err)
+	}
+	defer body.Close(response.Body)
+
+	if response.StatusCode != http.StatusOK {
+		return nil, errors.Prefix("github: get branch", branchResponseError(response))
+	}
+
+	var branch Branch
+	if err := json.NewEncoder().Decode(response.Body, &branch, codec.WithDiscardUnknown()); err != nil {
+		return nil, errors.Prefix("github: get branch", err)
+	}
+
+	if err := validateBranch(&branch); err != nil {
 		return nil, err
 	}
 
@@ -71,14 +93,14 @@ func (s *service) GetBranch(ctx context.Context, repo *Repository, name string) 
 		return nil, errors.New("github: branch returned a different name")
 	}
 
-	return branch, nil
+	return &branch, nil
 }
 
 // ListBranchPullRequests reads all states so an open PR blocks merged/inactive cleanup.
 func (s *service) ListBranchPullRequests(ctx context.Context, repo *Repository, branch string) ([]*PullRequest, error) {
 	opts := &github.PullRequestListOptions{
 		State:     "all",
-		Head:      repo.GetOwner().GetLogin() + ":" + branch,
+		Head:      branchPullRequestHead(repo, branch),
 		Sort:      "created",
 		Direction: "asc",
 		PerPage:   pageSize,
@@ -123,6 +145,19 @@ func (s *service) validateBranchPullRequest(repo *Repository, branch string, pul
 	}
 
 	return nil
+}
+
+func branchResponseError(response *http.Response) error {
+	err := github.CheckResponse(response)
+	if err == nil {
+		return errors.New(strings.Concat("unexpected status code: ", response.Status))
+	}
+
+	if IsRateLimited(err) || (response.StatusCode == http.StatusForbidden && !strings.IsEmpty(response.Header.Get(http.RetryAfterKey))) {
+		return errors.Join(err, ErrRateLimited)
+	}
+
+	return err
 }
 
 func validateBranch(branch *Branch) error {

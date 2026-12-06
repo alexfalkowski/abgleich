@@ -9,6 +9,7 @@ module Abgleich
         page = params.fetch('page', '1').to_i
         pulls, more = list_pull_requests(repository, page)
         failure = Abgleich.github.failure(repository)
+        failure = 'secondary rate limit without metadata' if failure == "throttled PR check:#{params['base']}"
         if failure == 'temporary list'
           Abgleich.github.fail_with(nil)
           halt 503
@@ -20,8 +21,6 @@ module Abgleich
           headers rate_headers
           halt code, payload.to_json
         end
-
-        halt 403, { message: 'You have exceeded a secondary rate limit' }.to_json if failure == 'secondary rate limit without metadata'
 
         halt 403, { message: 'Resource not accessible by integration' }.to_json if failure == 'permission'
         halt 200, '{' if failure == 'malformed response'
@@ -79,10 +78,20 @@ module Abgleich
     def list_pull_requests(repository, page)
       check_cleanup_pull_listing
       options = { sort: 'created', direction: 'desc', state: 'open' }
-      options.merge!(params.to_h.slice('sort', 'direction', 'state', 'head').transform_keys(&:to_sym))
+      options.merge!(params.to_h.slice('sort', 'direction', 'state', 'head', 'base').transform_keys(&:to_sym))
+      change_cleanup_pull_filters(options) if options[:state] == 'open' && (options[:base] || options[:head])
       pulls, more = Abgleich.github.list(page, repository, **options)
       Abgleich.github.wait_for_pull_listing
       [cleanup_pull_snapshots(pulls), more]
+    end
+
+    def change_cleanup_pull_filters(options)
+      case Abgleich.github.cleanup_mode
+      when 'null PR recheck' then halt 200, 'null'
+      when 'ignored state filter' then options[:state] = 'all'
+      when 'ignored base filter' then options.delete(:base)
+      when 'ignored head filter' then options.delete(:head)
+      end
     end
 
     def check_cleanup_pull_listing

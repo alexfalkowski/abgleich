@@ -76,6 +76,10 @@ module Abgleich
       @mutex.synchronize { @state[:request_paths].fetch(request_id, []).dup }
     end
 
+    def requested_path?(path)
+      @mutex.synchronize { @state[:request_paths].each_value.any? { |paths| paths.include?(path) } }
+    end
+
     def record_request_path(request_id, path)
       return unless request_id
 

@@ -25,11 +25,27 @@ Feature: Preserve work during branch cleanup
       | the complete branch listing       |
       | the current branch's protection   |
       | the current branch's identity     |
+      | a readable current branch         |
+      | a complete current branch reply   |
       | current pull requests             |
       | new pull requests before deletion |
+      | the final open pull request page  |
       | a new contribution's revision     |
       | a contribution's history revision |
       | a contribution's history branch   |
+
+  Scenario Outline: Reject pull requests that do not match the final branch check
+    Given GitHub ignores the "<filter>" filter when checking for open pull requests before deletion
+    When the worker runs branch cleanup
+    Then cleanup should preserve exactly "old"
+    And cleanup should make no deletion request
+    And the cleanup check should fail
+
+    Examples:
+      | filter |
+      | state  |
+      | base   |
+      | head   |
 
   Scenario Outline: Preserve work when an active contribution cannot be identified
     Given GitHub has cleanup branches:
@@ -77,11 +93,26 @@ Feature: Preserve work during branch cleanup
       | the recorded merge      |
       | the merged contribution |
 
-  Scenario: Preserve a branch when a pull request opens during cleanup
+  Scenario: Preserve a branch when an author opens a pull request from it
     Given a new pull request opens while cleanup is running
     When the worker runs branch cleanup
     Then cleanup should preserve exactly "old"
     And cleanup should make no deletion request
+
+  Scenario: Preserve a pull request's base when an unrelated pull request closes
+    Given a pull request starts targeting branch "old" as an unrelated pull request closes during cleanup
+    When the worker runs branch cleanup
+    Then cleanup should preserve exactly "old"
+    And cleanup should make no deletion request
+    And the cleanup check should succeed
+    And the pull request targeting "old" should stay open after the unrelated pull request closes
+
+  Scenario: Preserve a branch that a draft from a fork starts targeting
+    Given a draft from a fork starts targeting branch "old" during cleanup
+    When the worker runs branch cleanup
+    Then cleanup should preserve exactly "old"
+    And cleanup should make no deletion request
+    And the cleanup check should succeed
 
   Scenario: Preserve new work pushed during cleanup
     Given an author pushes new work while cleanup is running
@@ -121,6 +152,34 @@ Feature: Preserve work during branch cleanup
     Then cleanup should preserve exactly "old"
     And cleanup should make no deletion request
     And the cleanup check should report a branch request timeout
+    And the worker should remain healthy
+
+  Scenario Outline: Stop checking branches when GitHub throttles a recheck
+    Given GitHub has cleanup branches:
+      | branch | commit age in days | pull request |
+      | z-old  | 31                 | none         |
+    And GitHub rejects the recheck of branch "old" because "<reason>"
+    When the worker runs branch cleanup
+    Then cleanup should preserve exactly "old, z-old"
+    And cleanup should make no deletion request
+    And cleanup should report throttling at "old" and leave "z-old" unchecked
+    And the worker should remain healthy
+
+    Examples:
+      | reason                                        |
+      | there are too many requests                   |
+      | its primary limit is exhausted                |
+      | its secondary limit was hit                   |
+      | only the response message warns of throttling |
+
+  Scenario: Keep checking branches when GitHub refuses access to one branch
+    Given GitHub has cleanup branches:
+      | branch | commit age in days | pull request |
+      | z-old  | 31                 | none         |
+    And GitHub rejects the recheck of branch "old" because "the branch is inaccessible"
+    When the worker runs branch cleanup
+    Then cleanup should delete exactly "z-old"
+    And cleanup should preserve exactly "old"
     And the worker should remain healthy
 
   Scenario Outline: Clean other branches when one branch cannot be deleted

@@ -43,7 +43,7 @@ module Abgleich
       def list(page, repository = DEFAULT_REPOSITORY, **options)
         @mutex.synchronize do
           @state[:scans] += 1 if page == 1
-          pulls = filtered_pulls(repository, options)
+          pulls = filtered_pulls(repository, page, options)
           more = @state[:pagination] && page < pulls.length
           @state[:listed][repository] = !more
           [@state[:pagination] ? pulls.slice(page - 1, 1).to_a : pulls, more]
@@ -79,17 +79,18 @@ module Abgleich
 
       private
 
-      def filtered_pulls(repository, options)
-        pulls = listed_pulls(repository, options.fetch(:sort, 'created'), options.fetch(:direction, 'desc'))
-        state, head = options.values_at(:state, :head)
-        state ||= 'open'
+      def filtered_pulls(repository, page, options)
+        state = options.fetch(:state, 'open')
+        pulls = listed_pulls(cleanup_pull_snapshot(page, state), repository, **options)
+        head, base = options.values_at(:head, :base)
         pulls.select! { |pull| pull[:state] == state } unless state == 'all'
         pulls.select! { |pull| "#{pull.dig(:head, :repo, :owner, :login)}:#{pull.dig(:head, :ref)}" == head } if head
+        pulls.select! { |pull| pull.dig(:base, :ref) == base } if base
         pulls
       end
 
-      def listed_pulls(repository, sort, direction)
-        pulls = @state[:pulls].select { |(name, _number), _pull| name == repository }.values
+      def listed_pulls(source, repository, sort: 'created', direction: 'desc', **)
+        pulls = source.select { |(name, _number), _pull| name == repository }.values
         pulls.sort_by! { |pull| pull.fetch(:"#{sort}_at") }
         pulls.reverse! if direction == 'desc'
         pulls.insert(1, pulls.first) if @state[:overlapping_pages] && !pulls.empty?

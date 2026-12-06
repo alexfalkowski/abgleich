@@ -8,7 +8,7 @@ import (
 	"github.com/google/go-github/v93/github"
 )
 
-// ErrRateLimited identifies a rate-limit error in a GraphQL HTTP-success payload.
+// ErrRateLimited marks throttling reported by a GitHub REST or GraphQL response.
 var ErrRateLimited = errors.New("github: rate limit reached")
 
 // IsRateLimited recognizes throttling so reconciliation stops the current sweep

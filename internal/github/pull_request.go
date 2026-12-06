@@ -82,6 +82,38 @@ func (s *service) ListOpenPullRequests(ctx context.Context, repo *Repository) ([
 	return pulls, nil
 }
 
+// HasOpenBranchPullRequest uses separate base and head filters so unrelated PR
+// changes cannot move a matching PR across pages during a deletion recheck.
+func (s *service) HasOpenBranchPullRequest(ctx context.Context, repo *Repository, branch string) (bool, error) {
+	filters := []github.PullRequestListOptions{
+		{State: PullOpen, Base: branch, PerPage: 1},
+		{State: PullOpen, Head: branchPullRequestHead(repo, branch), PerPage: 1},
+	}
+
+	for _, opts := range filters {
+		pulls, response, err := s.client.installation.PullRequests.List(ctx, repo.GetOwner().GetLogin(), repo.GetName(), &opts)
+		if err != nil {
+			return false, errors.Prefix("github: check open branch pull requests", err)
+		}
+
+		if pulls == nil || (len(pulls) == 0 && response.NextPage != 0) {
+			return false, errors.New("github: open branch pull requests returned an incomplete page")
+		}
+
+		for _, pull := range pulls {
+			if err := s.validateOpenBranchPullRequest(repo, pull, &opts); err != nil {
+				return false, err
+			}
+		}
+
+		if len(pulls) != 0 {
+			return true, nil
+		}
+	}
+
+	return false, nil
+}
+
 // GetPullRequest reads a fresh pull request snapshot by number from repo,
 // including its current auto-merge and branch state.
 func (s *service) GetPullRequest(ctx context.Context, repo *Repository, number int) (*PullRequest, error) {
@@ -91,4 +123,33 @@ func (s *service) GetPullRequest(ctx context.Context, repo *Repository, number i
 	}
 
 	return pull, nil
+}
+
+func (s *service) validateOpenBranchPullRequest(repo *Repository, pull *PullRequest, filter *github.PullRequestListOptions) error {
+	if err := ValidatePullRequestMetadata(pull); err != nil {
+		return err
+	}
+
+	if pull.GetState() != PullOpen || !s.IsBaseRepository(repo, pull) {
+		return errors.New("github: open branch pull request returned mismatched metadata")
+	}
+
+	if !strings.IsEmpty(filter.Base) && pull.GetBase().GetRef() != filter.Base {
+		return errors.New("github: open pull request returned a different base branch")
+	}
+
+	// The head filter identifies an owner and ref. A fork owned by the same
+	// account can also match that filter, so require the repository as well.
+	checksHead := !strings.IsEmpty(filter.Head)
+	sameRepository := s.IsSameRepository(repo, pull)
+	sameHead := branchPullRequestHead(repo, pull.GetHead().GetRef()) == filter.Head
+	if checksHead && (!sameRepository || !sameHead) {
+		return errors.New("github: open pull request returned a different head branch")
+	}
+
+	return nil
+}
+
+func branchPullRequestHead(repo *Repository, branch string) string {
+	return repo.GetOwner().GetLogin() + ":" + branch
 }

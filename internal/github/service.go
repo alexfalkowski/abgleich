@@ -47,6 +47,10 @@ type Service interface {
 	// ListBranchPullRequests collects complete head-branch history, including open PRs.
 	ListBranchPullRequests(ctx context.Context, repo *Repository, branch string) ([]*PullRequest, error)
 
+	// HasOpenBranchPullRequest checks whether an open PR uses branch as its base or same-repository head.
+	// An unavailable or inconsistent response returns an error.
+	HasOpenBranchPullRequest(ctx context.Context, repo *Repository, branch string) (bool, error)
+
 	// DeleteBranch deletes a branch only while its expected SHA still matches.
 	// GraphQL failures and unconfirmed responses fail without mutation retries.
 	DeleteBranch(ctx context.Context, repo *Repository, branch *Branch) error
