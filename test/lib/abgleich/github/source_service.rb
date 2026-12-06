@@ -60,6 +60,7 @@ module Abgleich
       paths << 'go.work' if Abgleich.github.failure == 'source managed by a Go workspace'
       paths << 'vendor/modules.txt' if Abgleich.github.failure == 'source vendored in the repository'
       paths.concat(source_workspace_paths)
+      paths.push('tools/app/go.mod', 'tools/app/go.sum') if Abgleich.github.failure&.start_with?('shared Go dependency with ')
       paths << 'helpers/empty' if Abgleich.github.failure == 'source an empty directory'
       { sha: 'source-tree', truncated: Abgleich.github.failure == 'source missing part of the repository listing',
         tree: paths.map do |path|
@@ -194,7 +195,7 @@ module Abgleich
       case filename
       when 'image.png', 'helpers/favicon.png' then "\x00binary-asset-context"
       when 'go.mod', 'tools/app/go.mod' then source_manifest
-      when 'go.sum', 'tools/app/go.sum' then source_checksum
+      when 'go.sum', 'tools/app/go.sum' then source_checksum(filename, Abgleich.github.failure)
       when 'helpers/guard.go', 'helpers/defaults.go' then source_helper(filename, revision)
       else source_project_content(filename, revision)
       end
@@ -228,10 +229,11 @@ module Abgleich
       "package worker\n// directory-context for #{filename}\n// #{marker}\n"
     end
 
-    def source_checksum
-      return "example.com/library v1.0.0 h1:invalid\n" if Abgleich.github.failure == 'source unverified against the dependency checksum'
+    def source_checksum(filename, failure)
+      conflict = filename == 'tools/app/go.sum' && failure == 'shared Go dependency with conflicting checksums'
+      return File.read('fixtures/library.sum') unless conflict || failure == 'source unverified against the dependency checksum'
 
-      File.read('fixtures/library.sum')
+      "example.com/library v1.0.0 h1:#{Digest::SHA256.base64digest('different archive')}\n"
     end
 
     def source_manifest

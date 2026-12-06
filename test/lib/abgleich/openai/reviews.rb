@@ -50,6 +50,11 @@ module Abgleich
         return %w[read_sources read_base_sources].map { |tool| [tool, { paths: }] }
       end
 
+      if mode == 'review source a shared Go dependency'
+        path = 'query.go'
+        return %w[go.mod tools/app/go.mod].map { |manifest| ['read_go_dependency', { manifest:, module: 'example.com/library', path: }] }
+      end
+
       ruby_source_calls(mode) || source_review_calls(mode)
     end
 

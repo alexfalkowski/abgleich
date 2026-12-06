@@ -15,6 +15,11 @@ Given('the Go module proxy is configured to retry') do
   Abgleich.use_config('review_module_proxy_retry')
 end
 
+Given(/^two reviewed Go modules declare (matching|conflicting) checksums for a shared dependency$/) do |checksums|
+  Abgleich.github.fail_with("shared Go dependency with #{checksums} checksums")
+  Abgleich.openai.mode = 'review source a shared Go dependency'
+end
+
 Given('the contribution changes more than one hundred source files') do
   Abgleich.github.file_mode = 'large review'
 end
@@ -99,6 +104,22 @@ end
 
 Then('public dependency access should omit credentials') do
   expect(Abgleich.github.module_requests).to eq([nil]), 'expected one credential-free checksum-verified module download'
+end
+
+Then('both dependency lookups should return verified source') do
+  wait_for_review('code')
+  results = review_source_results
+  expect(results.length).to eq(2), 'expected a dependency result for each reviewed Go module'
+  expect(results).to all(include('Source: example.com/library@v1.0.0/query.go (reviewed go.sum verified)', 'dependency-query-context'))
+end
+
+Then('only the first dependency lookup should return verified source') do
+  wait_for_review('code')
+  results = review_source_results
+  expect(results.length).to eq(2), 'expected a dependency result for each reviewed Go module'
+  expect(results.first).to include('Source: example.com/library@v1.0.0/query.go (reviewed go.sum verified)', 'dependency-query-context')
+  expect(results.last).to include('checksum mismatch')
+  expect(results.last).not_to include('dependency-query-context')
 end
 
 Then('the reviewer should receive the complete related file') do
