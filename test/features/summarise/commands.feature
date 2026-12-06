@@ -41,12 +41,20 @@ Feature: Maintainer-requested summaries
     When a maintainer with "write" access comments "/ab summarise"
     Then the original summary should be kept without another AI request
 
+  Scenario: Summarise a new revision while an earlier request is waiting
+    Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    When a maintainer requests a summary and asks again after a new commit arrives
+    Then the request should be accepted
+    And the worker should report the earlier summary request as stale
+    And the summary should identify the request and the pull request revision
+    And exactly 1 request should reach the AI service
+
   Scenario: Share one summary between maintainers who ask at the same time
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the AI service is slow to answer
     When two maintainers request a summary before either receives it
     Then the summary should identify the request and the pull request revision
-    And exactly 1 request should reach the AI service
+    And the requests should share one completed summary and one AI call
 
   Scenario: Keep a posted summary when GitHub reports a publication error
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
@@ -70,12 +78,18 @@ Feature: Maintainer-requested summaries
     Then the existing App summary should remain the only summary
     And exactly 1 request should reach the AI service
 
-  Scenario: Decline a new request while four maintainers are already waiting
+  Scenario Outline: Decline a new request while four maintainers are already waiting
     Given four maintainers are waiting for their summaries
-    And a pull request from "the repository" for branch "contribution" is "waiting for checks"
-    When a maintainer with "write" access comments "/ab summarise"
+    And GitHub redelivered one of those summary requests
+    And a pull request from "the repository" for branch "another-contribution" is "waiting for checks"
+    When a maintainer requests a summary for branch "<branch>"
     Then the request should be temporarily declined
     And ordinary automation should continue while those requests wait
+
+    Examples:
+      | branch               |
+      | contribution         |
+      | another-contribution |
 
   Scenario Outline: Request a summary regardless of repository topics
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"

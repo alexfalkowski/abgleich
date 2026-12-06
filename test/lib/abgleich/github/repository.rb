@@ -121,6 +121,11 @@ module Abgleich
       issue_comments(repository, number)
     end
 
+    def read_changed_files
+      pause_request(:changed_files)
+      summary_files
+    end
+
     def read_reviews(pull_url)
       pause_request(:reviews)
       native_reviews.select { |review| review[:pull_request_url] == pull_url }
