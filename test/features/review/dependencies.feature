@@ -39,6 +39,20 @@ Feature: Inspect verified public dependency source
       | command   | kind     |
       | secreview | security |
 
+  @codereview
+  Scenario: Reuse a verified dependency shared by two Go modules
+    Given two reviewed Go modules declare matching checksums for a shared dependency
+    When a maintainer with "write" access comments "/ab codereview"
+    Then both dependency lookups should return verified source
+    And public dependency access should omit credentials
+
+  @codereview
+  Scenario: Withhold cached dependency source when the second Go module declares a different checksum
+    Given two reviewed Go modules declare conflicting checksums for a shared dependency
+    When a maintainer with "write" access comments "/ab codereview"
+    Then only the first dependency lookup should return verified source
+    And the code review should disclose external source note "checksum mismatch"
+
   Scenario Outline: Complete a confident review when external dependency source is unavailable
     Given related source is "<problem>"
     When a maintainer with "write" access comments "/ab <command>"

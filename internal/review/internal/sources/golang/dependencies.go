@@ -27,18 +27,17 @@ func (s *session) dependency(ctx context.Context, args dependencyRequest) (strin
 		return strings.Empty, err
 	}
 
-	key := ref.module.String()
-	archive := s.archives[key]
+	archive := s.archives[*ref]
 	if archive == nil {
 		archive, err = s.provider.archive(ctx, ref.module.Path, ref.module.Version, ref.checksum)
 		if err != nil {
 			return strings.Empty, errors.New("review: public dependency source unavailable or checksum mismatch")
 		}
 
-		s.archives[key] = archive
+		s.archives[*ref] = archive
 	}
 
-	return s.dependencySource(archive, key, args.Path, args.Range), nil
+	return s.dependencySource(archive, ref.module.String(), args.Path, args.Range), nil
 }
 
 func (s *session) dependencySource(archive *zip.Reader, key, requested string, lines provider.Range) string {

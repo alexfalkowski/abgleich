@@ -59,7 +59,7 @@ func (*Provider) Guide() string { return guide }
 
 // Tools binds Go lookups and independent archive/reference caches to one review.
 func (p *Provider) Tools(repository provider.Repository) []ai.Tool {
-	s := &session{provider: p, repository: repository, archives: make(map[string]*zip.Reader), files: make(map[string]string)}
+	s := &session{provider: p, repository: repository, archives: make(map[dependencyRef]*zip.Reader), files: make(map[string]string)}
 	return []ai.Tool{
 		{
 			Name: "read_go_reference", Parameters: provider.Schema("manifest"), Call: s.referenceTool,
@@ -81,7 +81,7 @@ func (p *Provider) Tools(repository provider.Repository) []ai.Tool {
 type session struct {
 	provider   *Provider
 	repository provider.Repository
-	archives   map[string]*zip.Reader
+	archives   map[dependencyRef]*zip.Reader
 	files      map[string]string
 }
 
