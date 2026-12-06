@@ -82,6 +82,7 @@ module Abgleich
         when 'protection recheck' then current[:protected] = true
         when 'branch push' then current[:commit][:sha] = 'e' * 40
         when 'new open PR', 'missing PR recheck revision' then @state[:pulls].values.last[:state] = 'open'
+        when 'open PR pagination churn' then change_cleanup_pull_requests
         when 'PR recheck unavailable' then @state[:failure] = 'list'
         end
       end

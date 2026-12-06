@@ -177,13 +177,6 @@ module Abgleich
 
     private
 
-    def branch_deletion_response(input)
-      branch = input.fetch('refUpdates').first.fetch('name').delete_prefix('refs/heads/')
-      halt 503 if Abgleich.github.cleanup_mode == "delete HTTP:#{branch}"
-
-      Abgleich.github.delete_branch(input)
-    end
-
     def wait_for_token_renewal(failure)
       return unless failure&.start_with?('installation token renewal') && Abgleich.github.progress.fetch(:scans) == 1
 
@@ -227,6 +220,8 @@ module Abgleich
         [403, { message: 'API rate limit exceeded' }, primary_limit_headers]
       when 'secondary rate limit'
         [403, { message: 'Secondary rate limit', documentation_url: SECONDARY_LIMIT_URL }, { 'Retry-After' => '1' }]
+      when 'secondary rate limit without metadata'
+        [403, { message: 'You have exceeded a secondary rate limit' }, {}]
       end
     end
 

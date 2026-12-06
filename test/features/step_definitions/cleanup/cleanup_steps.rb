@@ -64,6 +64,10 @@ Given('GitHub cannot list branches in repository {string}') do |repository|
   Abgleich.github.fail_repository(repository, 'branch list')
 end
 
+Given('GitHub throttles the final pull request check for branch {string} in repository {string}') do |branch, repository|
+  Abgleich.github.fail_repository(repository, "throttled PR check:#{branch}")
+end
+
 Given('GitHub cannot finish discovering the cleanup repositories') do
   Abgleich.github.paginate_repositories
   Abgleich.github.fail_with('discovery page')
@@ -74,7 +78,9 @@ Given('GitHub cannot confirm {string} during cleanup') do |information|
             'a branch\'s pull request history' => 'null history', 'the repository\'s identity' => 'missing repository identity',
             'the complete branch listing' => 'null branches', 'the current branch\'s protection' => 'missing current protection',
             'the current branch\'s identity' => 'wrong current branch', 'current pull requests' => 'open PR unavailable',
+            'a readable current branch' => 'malformed branch', 'a complete current branch reply' => 'no branch content',
             'new pull requests before deletion' => 'PR recheck unavailable',
+            'the final open pull request page' => 'null PR recheck',
             'a new contribution\'s revision' => 'missing PR recheck revision',
             'a contribution\'s history revision' => 'missing PR history revision',
             'a contribution\'s history branch' => 'wrong PR history branch',
@@ -82,6 +88,11 @@ Given('GitHub cannot confirm {string} during cleanup') do |information|
             'an active contribution\'s repository' => 'wrong PR repository',
             'the recorded merge' => 'unconfirmed merge', 'the merged contribution' => 'merged PR unavailable' }
   Abgleich.github.cleanup_mode = modes.fetch(information)
+end
+
+Given('GitHub ignores the {string} filter when checking for open pull requests before deletion') do |filter|
+  Abgleich.github.cleanup_pull('unrelated', 'open')
+  Abgleich.github.cleanup_mode = "ignored #{filter} filter"
 end
 
 Given('a maintainer {string} while cleanup is running') do |change|
@@ -116,7 +127,26 @@ Given('GitHub takes longer than the request timeout to recheck a branch') do
   Abgleich.github.cleanup_mode = 'slow branch'
 end
 
+Given('GitHub rejects the recheck of branch {string} because {string}') do |branch, reason|
+  failures = { 'there are too many requests' => 'rate limit', 'its primary limit is exhausted' => 'primary rate limit',
+               'its secondary limit was hit' => 'secondary rate limit', 'the branch is inaccessible' => 'permission',
+               'only the response message warns of throttling' => 'secondary rate limit without metadata' }
+  Abgleich.github.cleanup_mode = "branch recheck:#{branch}:#{failures.fetch(reason)}"
+end
+
 Given('a new pull request opens while cleanup is running') do
+  Abgleich.github.cleanup_mode = 'new open PR'
+end
+
+Given('a pull request starts targeting branch {string} as an unrelated pull request closes during cleanup') do |branch|
+  Abgleich.github.cleanup_pull('unrelated', 'open')
+  Abgleich.github.cleanup_pull('target', 'closed', base: branch)
+  Abgleich.github.paginate
+  Abgleich.github.cleanup_mode = 'open PR pagination churn'
+end
+
+Given('a draft from a fork starts targeting branch {string} during cleanup') do |branch|
+  Abgleich.github.cleanup_pull('draft', 'closed', base: branch, draft: true, fork: true)
   Abgleich.github.cleanup_mode = 'new open PR'
 end
 
@@ -176,14 +206,48 @@ Then('the cleanup check should succeed') do
   expect_successful_check('cleanup')
 end
 
+Then('the cleanup check should fail') do
+  expect_failed_check('cleanup')
+end
+
+Then('the pull request targeting {string} should stay open after the unrelated pull request closes') do |branch|
+  target = Abgleich.github.pull_state('target')
+  expect(target).to include(state: 'open', base: a_hash_including(ref: branch))
+  expect(Abgleich.github.pull_state('unrelated')).to include(state: 'closed')
+end
+
 Then('the cleanup check should report a branch request timeout') do
   expect_failed_check('cleanup')
   expect(Abgleich.job_logs('cleanup').last).to include('error' => a_string_including('github: get branch', 'context deadline exceeded'))
 end
 
+Then('cleanup should report throttling at {string} and leave {string} unchecked') do |throttled_branch, unchecked_branch|
+  expect_failed_check('cleanup')
+  expect(Abgleich.job_logs('cleanup').last).to include(
+    'error' => a_string_including("cleanup: branch #{throttled_branch}", 'github: rate limit reached')
+  )
+  path = "/repos/#{Abgleich::GitHubRepository::DEFAULT_REPOSITORY}/branches"
+  throttled_path = "#{path}/#{throttled_branch}"
+  unchecked_path = "#{path}/#{unchecked_branch}"
+  expect(Abgleich.github.requested_path?(throttled_path)).to be(true), "expected a recheck of #{throttled_branch}"
+  expect(Abgleich.github.requested_path?(unchecked_path)).to be(false), "expected no recheck of #{unchecked_branch} after throttling"
+end
+
 Then('cleanup should make no deletion request') do
   expect(Abgleich::GitHubService.request_counts.fetch(:mutation_requests)).to eq(0), 'expected no branch deletion requests'
   expect(Abgleich.logs).not_to include(a_hash_including('msg' => 'deleted branch'))
+end
+
+Then('cleanup should report the permission denial at {string} and throttling at {string}') do |denied, throttled|
+  expect_failed_check('cleanup')
+  expect(Abgleich.job_logs('cleanup').last.fetch('error')).to include(
+    "cleanup: branch #{denied}", 'Resource not accessible by integration',
+    "cleanup: branch #{throttled}", 'github: check open branch pull requests', 'secondary rate limit'
+  )
+end
+
+Then('cleanup should leave the branches of repository {string} unchecked') do |repository|
+  expect(Abgleich.github.requested_path?("/repos/#{repository}/branches")).to be(false), "expected no branch listing for #{repository}"
 end
 
 Then('no cleanup job should run') do

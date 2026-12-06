@@ -111,7 +111,8 @@ follow the inactivity policy. Fork heads outside the repository are untouched.
 Discovery completes before deletion. The worker rechecks opt-in, protection, and
 open PRs, and guards deletion with GraphQL `updateRefs.beforeOid` against concurrent
 pushes. Settings or PR changes after the final read can still race deletion.
-Failed branches do not block others. See [cleanup recovery](operations.md#-cleanup-recovery).
+A GitHub rate limit ends the current cleanup sweep. Cleanup continues after
+ordinary branch errors. See [cleanup recovery](operations.md#-cleanup-recovery).
 
 ## 🚀 Server
 

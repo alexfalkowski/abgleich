@@ -12,8 +12,8 @@ module Abgleich
         @mutex.synchronize { @state[:cleanup_mode] }
       end
 
-      def cleanup_pull(branch, state, base: 'master', repository: DEFAULT_REPOSITORY)
-        add_pull(branch, state: state == 'open' ? 'open' : 'closed', auto_merge: false, repository:)
+      def cleanup_pull(branch, state, base: 'master', **)
+        add_pull(branch, state: state == 'open' ? 'open' : 'closed', auto_merge: false, **)
         @mutex.synchronize do
           pull = @state[:pulls].values.last
           pull[:base][:ref] = base
@@ -45,6 +45,21 @@ module Abgleich
       end
 
       private
+
+      def change_cleanup_pull_requests
+        pulls = @state[:pulls]
+        pulls.values.last[:state] = 'open'
+        @state[:pulls_before_closure] ||= pulls.dup
+        key, unrelated = pulls.find { |_identity, pull| pull.dig(:head, :ref) == 'unrelated' }
+        pulls[key] = unrelated.merge(state: 'closed')
+      end
+
+      # Each open listing sees the same first page even when the auto-merge and cleanup jobs overlap.
+      def cleanup_pull_snapshot(page, state)
+        return @state[:pulls_before_closure] if page == 1 && state == 'open' && @state[:pulls_before_closure]
+
+        @state[:pulls]
+      end
 
       def finish_cleanup_deletion(input, key)
         @state[:branches].delete(key)

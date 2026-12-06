@@ -79,8 +79,14 @@ func (r *Reconciler) reconcileRepository(ctx context.Context, repository *github
 		if err := r.reconcileBranch(ctx, repository, branch, cutoff); err != nil {
 			failures = errors.Join(failures, errors.Prefix(strings.Concat("cleanup: branch ", branch.GetName()), err))
 
-			if github.IsRateLimited(err) || ctx.Err() != nil {
+			if errors.Is(err, github.ErrRateLimited) {
 				return failures
+			}
+
+			// An earlier permission error can have the same SDK type as this
+			// throttle. Preserve the classification for the repository loop.
+			if github.IsRateLimited(err) {
+				return errors.Join(failures, github.ErrRateLimited)
 			}
 		}
 	}
@@ -176,17 +182,9 @@ func (r *Reconciler) deleteBranch(ctx context.Context, repository *github.Reposi
 		return errors.New("cleanup: branch changed before deletion")
 	}
 
-	open, err := r.github.ListOpenPullRequests(ctx, currentRepo)
-	if err != nil {
+	used, err := r.github.HasOpenBranchPullRequest(ctx, currentRepo, current.GetName())
+	if err != nil || used {
 		return err
-	}
-
-	if err := r.validateOpenPullRequests(currentRepo, open); err != nil {
-		return err
-	}
-
-	if r.usedByOpenPullRequest(currentRepo, current, open) {
-		return nil
 	}
 
 	return r.github.DeleteBranch(ctx, currentRepo, current)
