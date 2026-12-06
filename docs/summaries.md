@@ -9,8 +9,10 @@ No repository topic, auto-merge setting, or label is required.
 
 The independent job processes at most four queued requests serially. Inference
 uses at most one minute and half the remaining job budget, leaving other commands
-available. A full queue returns HTTP 503. Acceptance means queued or already
-summarized; the later reply identifies the analyzed head SHA and request.
+available. Each distinct request comment can queue its own work, and redelivery
+of a queued comment reuses its slot. A full queue returns HTTP 503 for a new
+request that needs a slot. Acceptance means queued or already summarized. The
+summary identifies the analyzed head SHA and request comment.
 **An existing App summary prevents another model call or summary comment, even
 after restart or new commits.** See [summary recovery](operations.md#-summary-recovery).
 

@@ -213,12 +213,34 @@ Given('four maintainers are waiting for their summaries') do
   Abgleich.use_config('summarise_queue')
   Nonnative.start
   wait_for { Abgleich.job_logs('summarise') }.not_to be_empty
-  4.times do |index|
-    branch = "queued-#{index}"
+  @queued_summary_comments = %w[contribution dependency-update docs-update follow-up].map do |branch|
     Abgleich.github.add_pull(branch, auto_merge: false, current: true)
     event = Abgleich.github.add_comment(branch, body: '/ab summarise')
     expect(Abgleich.deliver_comment(event).code).to eq(204), "expected the summary for #{branch} to be accepted"
+    event
   end
+end
+
+Given('GitHub redelivered one of those summary requests') do
+  response = Abgleich.deliver_comment(@queued_summary_comments.first)
+  expect(response.code).to eq(204), 'expected a redelivery to be accepted even while four requests are pending'
+end
+
+When('a maintainer requests a summary and asks again after a new commit arrives') do
+  Nonnative.start
+  Abgleich.github.with_paused_requests([:changed_files]) do
+    earlier_comment = Abgleich.github.add_comment('contribution', body: '/ab summarise')
+    expect(Abgleich.deliver_comment(earlier_comment).code).to eq(204), 'expected the earlier summary request to be accepted'
+    Abgleich.github.wait_for_paused_request(:changed_files)
+    Abgleich.github.change_summary_state('head changed')
+    @comment_event = Abgleich.github.add_comment('contribution', body: '/ab summarise')
+    @comment_response = Abgleich.deliver_comment(@comment_event)
+  end
+end
+
+When('a maintainer requests a summary for branch {string}') do |branch|
+  event = Abgleich.github.add_comment(branch, body: '/ab summarise')
+  @comment_response = Abgleich.deliver_comment(event)
 end
 
 When('two maintainers request a summary before either receives it') do
@@ -266,6 +288,10 @@ When('Abgleich processes the waiting request') do
   expect_summary_check
 end
 
+Then('the worker should report the earlier summary request as stale') do
+  wait_for { Abgleich.github.replies }.to include(a_hash_including(body: a_string_including('revision changed')))
+end
+
 Then('the summary should identify the request and the pull request revision') do
   summary = wait_for_summary
   expect(summaries.length).to eq(1), 'expected one App summary'
@@ -276,6 +302,12 @@ Then('the summary should identify the request and the pull request revision') do
   expect(body).to include('🔎 **Where to look**', summary_file_location('test.go')), 'expected a linked file above its reading instruction'
   expect(body).to include('📝 **What changes**', '- Requests wait in a background queue.'), 'expected scannable behaviour changes'
   expect(Abgleich.openai.requests.last.fetch('input')).to include('File: test.go'), 'expected all changed files to be considered'
+end
+
+Then('the requests should share one completed summary and one AI call') do
+  expect_summary_check
+  expect(summaries.length).to eq(1), 'expected overlapping requests to produce one App summary'
+  expect(Abgleich.openai.requests.length).to eq(1), 'expected overlapping requests to use the AI service once'
 end
 
 Then(/^the request should be (accepted|temporarily declined|refused without write access)$/) do |outcome|

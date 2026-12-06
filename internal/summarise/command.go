@@ -1,8 +1,6 @@
 package summarise
 
 import (
-	"strconv"
-
 	"github.com/alexfalkowski/abgleich/internal/ai"
 	"github.com/alexfalkowski/abgleich/internal/commands"
 	"github.com/alexfalkowski/abgleich/internal/github"
@@ -16,6 +14,12 @@ const (
 	summaryCommand = "summarise"
 	summaryHeading = "### 🤖 Abgleich summary\n"
 )
+
+type summaryKey struct {
+	repository string
+	pullNumber int
+	commentID  int64
+}
 
 // CommandParams supplies summary configuration and command-processing dependencies.
 type CommandParams struct {
@@ -50,7 +54,7 @@ func NewCommand(params CommandParams) (*Command, error) {
 		config:     params.Config,
 		github:     params.GitHub,
 		provider:   provider,
-		queue:      commands.NewQueue[string](),
+		queue:      commands.NewQueue[summaryKey](),
 		authorizer: params.Authorizer,
 	}, nil
 }
@@ -62,13 +66,14 @@ type Command struct {
 	config     *Config
 	github     github.Service
 	provider   ai.Provider
-	queue      *commands.Queue[string]
+	queue      *commands.Queue[summaryKey]
 	authorizer *commands.Authorizer
 }
 
-// Handle authorizes the current comment and queues a summary. Existing summaries
-// and queued requests are acknowledged without another provider call. A nil
-// receiver declines disabled summaries while preserving command reaction feedback.
+// Handle authorizes the current comment and queues a summary. An existing
+// summary or a redelivery of a queued comment is acknowledged without queuing
+// more work. A nil receiver declines disabled summaries while preserving
+// command reaction feedback.
 func (c *Command) Handle(ctx context.Context, event *github.IssueCommentEvent) (bool, error) {
 	if c == nil {
 		return false, nil
@@ -93,7 +98,11 @@ func (c *Command) Handle(ctx context.Context, event *github.IssueCommentEvent) (
 		return false, err
 	}
 
-	key := strings.ToLower(current.repository.GetFullName()) + "#" + strconv.Itoa(current.pullRequest.GetNumber())
+	key := summaryKey{
+		repository: strings.ToLower(current.repository.GetFullName()),
+		pullNumber: current.pullRequest.GetNumber(),
+		commentID:  current.commandComment.GetID(),
+	}
 	err = c.queue.Enqueue(key, func(ctx context.Context) error {
 		return c.process(ctx, current)
 	})
