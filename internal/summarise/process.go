@@ -1,6 +1,8 @@
 package summarise
 
 import (
+	"fmt"
+
 	"github.com/alexfalkowski/abgleich/internal/ai"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
@@ -23,16 +25,16 @@ const (
 func (c *Command) process(ctx context.Context, task *summaryTask) error {
 	current, err := c.recheck(ctx, task)
 	if err != nil || current == nil {
-		return err
+		return task.processingError("request recheck", err)
 	}
 
 	input, files, err := c.context(ctx, current)
 	if err != nil {
-		return c.reportFailure(ctx, task, err)
+		return task.processingError("source collection", c.reportFailure(ctx, task, err))
 	}
 
 	if current, err := c.recheck(ctx, task); err != nil || current == nil {
-		return err
+		return task.processingError("request recheck", err)
 	}
 
 	inferenceTimeout := time.Minute
@@ -50,19 +52,28 @@ func (c *Command) process(ctx context.Context, task *summaryTask) error {
 		Timeout:         inferenceTimeout,
 	})
 	if err != nil {
-		return c.reportFailure(ctx, task, err)
+		return task.processingError("AI generation", c.reportFailure(ctx, task, err))
 	}
 
 	if err := ctx.Err(); err != nil {
-		return err
+		return task.processingError("result rendering", err)
 	}
 
 	body, err := reply(task, completion, files)
 	if err != nil {
-		return err
+		return task.processingError("result rendering", err)
 	}
 
-	return c.publish(ctx, task, body)
+	return task.processingError("publication", c.publish(ctx, task, body))
+}
+
+func (t *summaryTask) processingError(stage string, err error) error {
+	if err == nil {
+		return nil
+	}
+
+	return fmt.Errorf("%s for %q pull request #%d (comment %d): %w",
+		stage, t.repository.GetFullName(), t.pullRequest.GetNumber(), t.commandComment.GetID(), err)
 }
 
 // recheck refreshes authorization and skips existing summaries. A changed

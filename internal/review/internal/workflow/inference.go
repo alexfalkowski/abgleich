@@ -27,7 +27,7 @@ func (c *Command) generateReview(ctx context.Context, task *reviewTask, review *
 
 	paths, err := review.source.Files(ctx)
 	if err != nil {
-		return nil, c.reportFailure(ctx, task, stageSource, err)
+		return nil, task.processingError(stageSource.String(), c.reportFailure(ctx, task, stageSource, err))
 	}
 	for _, file := range review.Files {
 		paths = append(paths, file.GetFilename())
@@ -54,14 +54,14 @@ func (c *Command) generateReview(ctx context.Context, task *reviewTask, review *
 		return nil, nil
 	}
 	if stale, ok := errors.AsType[staleReviewError](err); ok {
-		return nil, c.publishStaleReview(ctx, task, stale.Error())
+		return nil, task.processingError("publication", c.publishStaleReview(ctx, task, stale.Error()))
 	}
 	if err != nil {
-		return nil, c.reportFailure(ctx, task, stageGeneration, err)
+		return nil, task.processingError(stageGeneration.String(), c.reportFailure(ctx, task, stageGeneration, err))
 	}
 
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, task.processingError(stageGeneration.String(), err)
 	}
 
 	return completion, nil

@@ -6,6 +6,12 @@ Feature: Maintainer-requested summaries
   Background:
     Given AI summaries are configured for this repository
 
+  Scenario: Identify accepted summaries when the GitHub installation is suspended
+    Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    When GitHub suspends the installation while two accepted "summarise" requests are pending
+    Then the job error should identify both requests and their failed stages
+    And neither request should publish a reply or review
+
   Scenario: Request a summary of a contribution
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
     When a maintainer with "write" access comments "/ab summarise"
