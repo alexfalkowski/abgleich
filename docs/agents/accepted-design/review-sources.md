@@ -17,11 +17,10 @@ review features. Follow-ups use `read_base_sources` for regular files at the
 reviewed base, including when the base is unchanged. Every source tool call
 uses the workflow's consent and revision guard.
 
-Use worker-owned instructions and treat repository and external text as
-untrusted data. Keep reviews static, with no code execution, merge-base
-traversal, or citation verification. Report omissions and actual inspections
-independently of model prose.
+Use worker-owned instructions. Reviews are static and exclude code execution,
+merge-base traversal, and citation verification.
 
+[Shared source trust and inspection reporting](../../../bin/skills/security-audit/references/skills.md#agent-and-tool-boundaries) ·
 [Review context](../../../internal/review/internal/workflow/context.go) ·
 [Changed-file reads](../../../internal/review/internal/sources/changes.go) ·
 [Source inspection scenarios](../../../test/features/review/inspection.feature)

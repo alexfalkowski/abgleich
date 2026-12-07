@@ -2,26 +2,15 @@
 
 ## Shared guidance
 
-Use `bin/AGENTS.md` for shared skills and cross-repository defaults.
+Use [bin/AGENTS.md](bin/AGENTS.md) for shared skills and cross-repository defaults.
+Abgleich's decisions are in the [accepted-design index](docs/agents/accepted-design.md).
 
-In Go code, use `strings.Empty` from `github.com/alexfalkowski/go-service/v3/strings`
-for explicit empty string values and `strings.IsEmpty` for emptiness checks.
-Use named struct types in production Go code. Anonymous structs are allowed in
-tests and GitHub GraphQL payloads.
-Prefer passing the data a Go function acts on when a boolean would only select
-what to do with that data. Use a named mode when it makes the call clearer.
-Keep boolean parameters when they express the input clearly and alternatives
-add complexity.
-Use established domain terms, including Git's `base` for branches and
-revisions. For Abgleich-specific concepts, use a role-specific name such as
-`starter configuration`.
-
-## Accepted design
-
-Read the [accepted-design index](docs/agents/accepted-design.md) and the relevant
-area files before proposing a change or recording a finding or audit entry.
-Apply each decision within its documented scope and record new owner-accepted
-decisions in the relevant area file.
+Use the [shared Go conventions](bin/skills/go-standards/references/conventions.md).
+Use named struct types in production Go code, with exceptions for tests and
+GitHub GraphQL payloads. Prefer passing the data a function acts on when a
+boolean would only select what to do with it.
+Use Git's `base` for branches and revisions and role-specific Abgleich terms
+such as `starter configuration`.
 
 ## Project purpose
 
@@ -63,8 +52,7 @@ run reconciles fresh remote state; pending summary and review requests are held 
 | `internal/health` | Health observers, independent of job outcomes. |
 | `internal/transport/http` | Webhook HTTP registration, request deadlines, and responses. |
 
-- Constructors belong in the packages owning their types; `cmd` composes their
-  modules. Keep dependencies directed from `automerge` to `github`, `scheduler`,
+- Keep dependencies directed from `automerge` to `github`, `scheduler`,
   and `commands`. These dependencies do not import `automerge`.
   `status` depends on `automerge` for read-only policy assessment and on `github`
   and `commands` for remote access and command registration. `automerge` stays
@@ -108,8 +96,8 @@ run reconciles fresh remote state; pending summary and review requests are held 
 - Keep owner-wide discovery and case-insensitive repository identity checks in
   `github.Service`. The reconciler receives the service and uses SDK repository
   snapshots, not GitHub configuration or a separately cached repository name.
-- Keep accepted-action logging in the service's logging decorator, separate from
-  remote access and reconciliation decisions.
+- Keep accepted-action logging in the GitHub service decorator. See the
+  [shared logging guidance](bin/skills/reliability-standards/references/nfr-capture.md#cross-cutting-controls).
 - Keep the strategy interface, implementations, and shared PR eligibility helpers
   in `internal/automerge/internal/strategy`. `automerge.NewReconciler` constructs
   the strategies in precedence order for direct callers and `automerge.Module`.
@@ -136,46 +124,31 @@ run reconciles fresh remote state; pending summary and review requests are held 
   test-only App keys and webhook secrets in `test/secrets/`, outside test reports.
   Keep these fixtures unchanged during scenarios; select invalid or missing
   fixture paths through test configuration for credential-failure coverage.
-- Keep the overview, quickstart, and documentation links in `README.md`, with
-  detailed guides in `docs/`. Update the owning guide when contracts change,
-  retaining scannable emoji headings and concise examples. Keep this file focused
-  on project decisions; shared language and workflow rules stay in `bin/AGENTS.md`
-  and its skills.
-- Read the complete README before and after editing it. `docs/configuration.md`
-  owns worker settings, YAML examples, defaults, validation, and credential setup;
-  feature guides own behaviour and safeguards, and `docs/operations.md` owns
-  monitoring and recovery. Link to the owning guide instead of duplicating its
-  guidance, and check moved links, conflicting examples, and repeated defaults.
+- Follow the [shared documentation standards](bin/skills/doc-standards/references/standards.md)
+  and [README standard](bin/skills/doc-standards/references/readme.md). Read the
+  complete README before and after editing it. Keep emoji headings in the
+  detailed guides in `docs/`.
+- [Configuration](docs/configuration.md) owns worker settings, YAML examples,
+  defaults, validation, and credential setup. Feature guides own behaviour and
+  safeguards. [Operations](docs/operations.md) owns monitoring and recovery.
 
 ## Cucumber tests
 
-- Write features in natural domain language with one Given/When/Then
-  progression, from the maintainer's or operator's perspective. Keep fixture
-  modes, source markers, and payload formatting in step definitions. Retain
-  protocol details when they express a public delivery or safety contract.
-  Avoid interleaving setup, actions, and assertions as a procedural
-  script. A Given may establish relevant history, such as a successful check
-  followed by repeated failures, and wait for that history to occur.
-- Make asynchronous expectations explain the required behavior. For repeated
-  failures, wait for at least two failed checks. Use a captured baseline only
-  when the behavior requires another event after a specific point; name counts
-  and wait targets clearly.
-- Reuse the check and health assertions in `test/lib/abgleich/assertions.rb`.
-  Add helpers when they clarify a shared domain expectation, and include useful
-  branch names or expected outcomes in assertion failures.
-- Preserve the states covered by assertions when simplifying steps. Health
-  during an outage and after recovery are separate checks; retain both. Keep
+- Follow the [shared testing principles](bin/skills/testing-standards/references/principles.md)
+  for Cucumber. Keep fixture modes, source markers, and payload formatting in
+  step definitions. Retain protocol details that express a public delivery or
+  safety contract.
+- For repeated failures, wait for at least two failed checks. Use a baseline only
+  when another event must follow a specific point. Name counts and wait targets
+  clearly. Reuse the check and health
+  [assertions](test/lib/abgleich/assertions.rb) and include branch names or
+  expected outcomes where they help diagnose failures.
+- Assert health during the outage and after recovery separately. Preserve
   overlap, mutation-count, cancellation, and concurrent-change assertions.
 
 ## Validation
 
-- Run commands from the repository root. Use `make help` for discovery and
-  `make dep` when dependency setup is needed; CI expectations live in
-  `.circleci/config.yml`.
-- For feature changes, use the affected selector, such as
-  `make features feature=features/automerge/schedule.feature`. The root target
-  builds the feature binary before running Cucumber.
-- Use `make go-lint package=internal/github` for scoped Go lint,
-  `make ruby-lint` for step changes, and `make lint` when both apply. Use the
-  relevant repository security checks for security-sensitive changes. CI owns
-  complete-suite coverage.
+Use `make help` for the [Makefile](Makefile) entry points and
+[CircleCI configuration](.circleci/config.yml) for CI coverage. For a targeted
+feature run, use `make features feature=features/automerge/schedule.feature`
+or the affected selector. Scope Go lint with `make go-lint package=internal/github`.

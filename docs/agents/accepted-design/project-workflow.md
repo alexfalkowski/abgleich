@@ -18,21 +18,20 @@ never mutates real GitHub repositories or calls a live AI provider.
 ## Immutable scenario configuration
 
 Every Cucumber and benchmark scenario selects a complete, checked-in YAML
-configuration from `test/.config/` through `Abgleich.use_config`. Keep
-`server.yaml` as the default. Select explicit profiles for other settings,
-including changes across restarts. The Nonnative command Proc passes the
-selected path directly to the worker. Test steps leave checked-in profiles
-intact and avoid runtime YAML merging, temporary configs, and configuration
-overrides through environment variables.
+profile from `test/.config/` through `Abgleich.use_config`. Keep
+`server.yaml` as the default. The Nonnative command Proc passes the selected
+path directly to the worker at startup and on restart. Select another profile
+for restart scenarios that change settings. Keep worker settings out of
+environment overrides in the harness.
 
 [Configuration selection](../../../test/lib/abgleich.rb) ·
 [Nonnative command](../../../test/features/support/api.rb) ·
-[Default profile](../../../test/.config/server.yaml)
+[Default profile](../../../test/.config/server.yaml) ·
+[Shared guidance on immutable profiles](../../../bin/skills/testing-standards/references/principles.md)
 
 ## Model evaluation
 
-Fake-provider scenarios verify worker integration. Model accuracy remains
-unestablished. Evaluate approved data before broad use and keep live
-evaluation outside automated scenarios.
+Keep live model evaluation outside automated scenarios. Follow the
+[shared guidance on integration and model evaluation](../../../bin/skills/testing-standards/references/principles.md).
 
 [Evaluation guidance](../../development.md)
