@@ -8,15 +8,14 @@ module Abgleich
         repository = "#{params.fetch('owner')}/#{params.fetch('repository')}"
         page = params.fetch('page', '1').to_i
         pulls, more = list_pull_requests(repository, page)
-        failure = Abgleich.github.failure(repository)
-        failure = 'secondary rate limit without metadata' if failure == "throttled PR check:#{params['base']}"
+        failure = Abgleich.github.pull_listing_failure(repository, params['base'])
         if failure == 'temporary list'
           Abgleich.github.fail_with(nil)
           halt 503
         end
         halt 503 if failure == 'list'
         halt 503 if failure == 'pull request page' && page > 1
-        if (limit = rate_limit_response(failure))
+        if (limit = rate_limit_response(failure, repository))
           code, payload, rate_headers = limit
           headers rate_headers
           halt code, payload.to_json
@@ -56,6 +55,18 @@ module Abgleich
     end
 
     private
+
+    def check_pull_request_mutation
+      case Abgleich.github.failure
+      when 'mutation HTTP' then halt 503
+      when 'GraphQL 403 secondary limit'
+        halt 403, { errors: [{ message: 'Request forbidden' }, { message: 'You have exceeded a secondary rate limit' }] }.to_json
+      when 'GraphQL 403 permission error' then halt 403, { errors: [{ message: 'Resource not accessible by integration' }] }.to_json
+      when 'an unreadable change confirmation' then halt 200, '{'
+      when 'no confirmation of the requested change' then halt 200, { data: { updatePullRequestBranch: nil } }.to_json
+      when 'mutation timeout' then sleep 3
+      end
+    end
 
     def review_thread_response(query, variables)
       case query

@@ -110,6 +110,91 @@ Feature: Keep opted-in repositories up to date
       | graphql rate limit                    |
       | graphql secondary limit               |
 
+  Scenario Outline: Deliver a signed comment after GitHub refuses a scheduled rebase
+    Given GitHub event checks are configured between hourly sweeps
+    And GitHub has a stale auto-merge branch "contribution"
+    And GitHub reports "<refusal>"
+    When the worker checks auto-merge branches
+    Then the branch check should fail
+    When a maintainer with "write" access comments "/ab status"
+    Then the comment delivery should return HTTP <status>
+
+    Examples:
+      | refusal                      | status |
+      | GraphQL 403 secondary limit  | 429    |
+      | GraphQL 403 permission error | 204    |
+
+  Scenario: Defer a signed comment after a successful request exhausts the primary quota
+    Given GitHub event checks are configured between hourly sweeps
+    And the worker has successfully checked the existing repositories
+    And GitHub has a stale auto-merge branch "contribution"
+    And GitHub reports "exhausted quota after comment feedback"
+    When a maintainer with "write" access comments "/ab status"
+    Then the comment delivery should return HTTP 204
+    When a maintainer with "write" access comments "/ab status"
+    Then the comment delivery should return HTTP 429
+    And the comment should make no installation API requests
+
+  Scenario: Defer a signed comment when primary quota is exhausted during a secondary-limited sweep
+    Given GitHub event checks are configured between hourly sweeps
+    And GitHub has a stale auto-merge branch "contribution"
+    And a successful comment uses the last of the primary quota while GitHub holds a sweep request
+    And secondary throttling has interrupted the scheduled check
+    When a maintainer with "write" access comments "/ab status"
+    Then the comment delivery should return HTTP 429
+    And the comment should make no installation API requests
+
+  Scenario Outline: Defer repository events after a secondary limit without timing
+    Given GitHub event checks are configured between hourly sweeps
+    And GitHub has repositories with stale auto-merge branches:
+      | repository              | state  | branch  |
+      | alexfalkowski/a-limited | public | feature |
+      | alexfalkowski/z-later   | public | feature |
+    And repository "alexfalkowski/a-limited" fails with "<limit>"
+    And secondary throttling has interrupted the scheduled check
+    When GitHub notifies the worker about repository "alexfalkowski/z-later"
+    Then the event should finish without sending installation requests
+    And the installation cooldown should last 60 seconds
+    And the worker should remain healthy
+
+    Examples:
+      | limit                                     |
+      | secondary rate limit without metadata     |
+      | secondary rate limit without timing (429) |
+      | secondary rate limit with exhausted quota |
+
+  Scenario: Defer a repository event when the retry delay has elapsed but the primary quota is still exhausted
+    Given GitHub event checks are configured between hourly sweeps
+    And GitHub has repositories with stale auto-merge branches:
+      | repository              | state  | branch  |
+      | alexfalkowski/a-limited | public | feature |
+      | alexfalkowski/z-later   | public | feature |
+    And GitHub limits repository "alexfalkowski/a-limited" with a retry deadline before the quota reset
+    And secondary throttling has interrupted the scheduled check
+    And GitHub's retry delay has elapsed while its quota is still exhausted
+    When GitHub notifies the worker about repository "alexfalkowski/z-later"
+    Then the event should finish without sending installation requests
+    And the pause should record GitHub's rate limit evidence and the later deadline
+
+  Scenario: Keep the installation paused until a retry deadline later than the quota reset
+    Given GitHub event checks are configured between hourly sweeps
+    And GitHub has a stale auto-merge branch "feature"
+    And GitHub limits repository "alexfalkowski/infraops" with a retry deadline after the quota reset
+    When secondary throttling has interrupted the scheduled check
+    Then the pause should record GitHub's rate limit evidence and the later deadline
+
+  Scenario: Resume checking repositories after GitHub's requested delay
+    Given GitHub has repositories with stale auto-merge branches:
+      | repository              | state  | branch  |
+      | alexfalkowski/a-limited | public | feature |
+    And repository "alexfalkowski/a-limited" fails with "one secondary rate limit"
+    When secondary throttling has interrupted the scheduled check
+    Then branch "feature" in repository "alexfalkowski/a-limited" should be rebased
+    And the installation cooldown should last 1 second
+    And the branch check should succeed
+    And the worker should log one resumption at or after the cooldown deadline
+    And the worker should remain healthy
+
   Scenario: Rebase a branch while an earlier repository stays slow
     Given GitHub has repositories with stale auto-merge branches:
       | repository            | state  | branch  |

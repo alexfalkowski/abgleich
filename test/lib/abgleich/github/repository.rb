@@ -64,12 +64,35 @@ module Abgleich
       @mutex.synchronize { @state[:repository_failures][repository] = failure }
     end
 
+    def exhaust_repository_quota(repository, headers)
+      @mutex.synchronize do
+        @state[:repository_failures][repository] = 'secondary rate limit with exhausted quota'
+        (@state[:quota_headers] ||= {})[repository] = headers
+      end
+    end
+
+    def quota_headers(repository)
+      @mutex.synchronize { @state.dig(:quota_headers, repository) || { 'X-RateLimit-Remaining' => '0' } }
+    end
+
     def fail_with(failure)
       @mutex.synchronize { @state[:failure] = failure }
     end
 
     def failure(repository = nil)
       @mutex.synchronize { @state[:repository_failures][repository] || @state[:failure] }
+    end
+
+    def pull_listing_failure(repository, base)
+      @mutex.synchronize do
+        failures = @state[:repository_failures]
+        failure = failures[repository] || @state[:failure]
+        return 'secondary rate limit without metadata' if failure == "throttled PR check:#{base}"
+        return failure unless failure == 'one secondary rate limit'
+
+        failures.delete(repository)
+        'secondary rate limit'
+      end
     end
 
     def request_paths_for(request_id)

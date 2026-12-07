@@ -150,6 +150,9 @@ Scheduled review maintenance also discovers repositories and open PRs on each
 feature's interval. Manual review notifications perform only request-specific reads
 and inference, leaving that maintenance cadence unchanged.
 Event checks still discover all repository pages, but list PRs only in the
-affected repository. go-github supplies built-in rate-limit checks without
-additional configuration. Throttling stops the current check; a later event or
-scheduled run reads fresh state.
+affected repository. Throttling stops the current check. When GitHub reports a
+secondary rate limit via HTTP 403 or 429, the worker also pauses new installation
+API requests. It honors `Retry-After` and, when `X-RateLimit-Remaining` is zero,
+`X-RateLimit-Reset`. If both give usable deadlines, the later one applies. If
+neither does, the worker waits one minute. Once the pause ends, the next event
+or scheduled run reads fresh state.

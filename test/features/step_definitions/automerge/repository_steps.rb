@@ -33,6 +33,15 @@ Given('repository {string} fails with {string}') do |repository, failure|
   Abgleich.github.fail_repository(repository, failure)
 end
 
+Given('GitHub limits repository {string} with a retry deadline {word} the quota reset') do |repository, order|
+  reset_at = Time.at(Time.now.to_i + 120).utc
+  @later_deadline = order == 'before' ? reset_at : reset_at + 120
+  retry_after = order == 'before' ? '1' : @later_deadline.httpdate
+  @quota_headers = { 'X-GitHub-Request-Id' => 'EBA2:2F5272:896816:C59EF3:6AEB31E5', 'Retry-After' => retry_after,
+                     'X-RateLimit-Remaining' => '0', 'X-RateLimit-Reset' => reset_at.to_i.to_s }
+  Abgleich.github.exhaust_repository_quota(repository, @quota_headers)
+end
+
 Given('the worker has successfully checked the existing repositories') do
   Nonnative.start
   expect_successful_check('automerge')
@@ -44,6 +53,40 @@ Given('a repository timeout has interrupted a sweep') do
   expect_healthy_worker
 end
 
+Given('secondary throttling has interrupted the scheduled check') do
+  Nonnative.start
+  throttled = a_hash_including('level' => 'error', 'error' => a_string_including('github: rate limit reached'))
+  wait_for { Abgleich.job_logs('automerge') }.to include(throttled)
+  @installation_pause = Abgleich.logs.find { |record| record['msg'] == 'paused GitHub installation requests' }
+  expect(@installation_pause).to include('resume_at' => a_string_matching(/.+/))
+  expect_healthy_worker
+end
+
+Given('a successful comment uses the last of the primary quota while GitHub holds a sweep request') do
+  Abgleich.github.pause_pull_listing
+  Abgleich.github.fail_with('exhausted quota after comment feedback')
+  Abgleich.github.fail_repository(Abgleich::GitHubRepository::DEFAULT_REPOSITORY, 'secondary rate limit without metadata')
+  Nonnative.start
+  wait_for { Abgleich.github.progress.fetch(:scans) }.to eq(1), 'expected the scheduled pull listing to reach GitHub'
+  event = Abgleich.github.add_comment('contribution', body: '/ab status')
+  expect(Abgleich.deliver_comment(event).code).to eq(204), 'expected the first status command to complete during the sweep'
+  expect(Abgleich.github.comment_reactions(event.fetch(:comment).fetch('id'))).to include('+1')
+ensure
+  Abgleich.github.resume_pull_listing
+end
+
+Given("GitHub's retry delay has elapsed while its quota is still exhausted") do
+  retry_deadline = Time.iso8601(@installation_pause.fetch('time')) + Integer(@quota_headers.fetch('Retry-After'))
+  wait_for { Time.now }.to be >= retry_deadline, 'expected the shorter retry delay to elapse before delivering the repository event'
+  expect(Time.now).to be < Time.at(Integer(@quota_headers.fetch('X-RateLimit-Reset'))), 'expected primary quota to remain exhausted'
+end
+
+When('GitHub notifies the worker about repository {string}') do |repository|
+  @repository_discoveries = Abgleich::GitHubService.request_counts.fetch(:repository_discoveries)
+  notification = Abgleich.github.repository_notification(repository:)
+  expect(Abgleich.deliver_event('push', notification).code).to eq(204), "expected #{repository} notification to be queued"
+end
+
 When('repository {string} recovers') do |repository|
   Abgleich.github.fail_repository(repository, nil)
 end
@@ -51,6 +94,40 @@ end
 When('GitHub adds repository {string} with stale auto-merge branch {string}') do |repository, branch|
   Abgleich.github.add_repository(repository)
   Abgleich.github.add_pull(branch, repository:)
+end
+
+Then('the event should finish without sending installation requests') do
+  outcome = a_hash_including('msg' => 'automerge event finished', 'error' => a_string_including('github: rate limit reached'))
+  wait_for { Abgleich.logs }.to include(outcome)
+  discoveries = Abgleich::GitHubService.request_counts.fetch(:repository_discoveries)
+  expect(discoveries).to eq(@repository_discoveries), 'expected the event to defer installation discovery'
+  expect(Abgleich.github.progress.fetch(:scans)).to eq(1), 'expected GitHub to receive one pull request listing attempt'
+  expect_no_automation_mutations
+end
+
+Then('the installation cooldown should last {int} second(s)') do |seconds|
+  delay = Time.iso8601(@installation_pause.fetch('resume_at')) - Time.iso8601(@installation_pause.fetch('time'))
+  expect(delay.ceil).to eq(seconds), "expected the installation cooldown to last #{seconds} seconds"
+end
+
+Then('the comment should make no installation API requests') do
+  paths = Abgleich.github.request_paths_for(@comment_response.headers.fetch(:request_id))
+  expect(paths).to contain_exactly("/app/installations/#{Abgleich::INSTALLATION_ID}")
+end
+
+Then("the pause should record GitHub's rate limit evidence and the later deadline") do
+  expect(@installation_pause).to include(
+    'http_status' => 403, 'github_request_id' => @quota_headers.fetch('X-GitHub-Request-Id'),
+    'retry_after' => @quota_headers.fetch('Retry-After'), 'rate_limit_remaining' => @quota_headers.fetch('X-RateLimit-Remaining'),
+    'rate_limit_reset' => @quota_headers.fetch('X-RateLimit-Reset')
+  )
+  expect(Time.iso8601(@installation_pause.fetch('resume_at'))).to eq(@later_deadline), "expected GitHub's later deadline"
+end
+
+Then('the worker should log one resumption at or after the cooldown deadline') do
+  resumed = Abgleich.logs.select { |record| record['msg'] == 'resumed GitHub installation requests' }
+  expect(resumed.size).to eq(1), 'expected one resumption of installation requests'
+  expect(Time.iso8601(resumed.first.fetch('time'))).to be >= Time.iso8601(@installation_pause.fetch('resume_at'))
 end
 
 Then('branch {string} in repository {string} should be rebased') do |branch, repository|

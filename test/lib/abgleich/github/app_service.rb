@@ -75,8 +75,8 @@ module Abgleich
       halt 201, { content: }.to_json if failure == 'incomplete reaction'
 
       reaction, created = Abgleich.github.react_to_comment(params.fetch('id').to_i, content)
-      status(created ? 201 : 200)
-      reaction.to_json
+      headers primary_limit_headers(reset_in: 120) if failure == 'exhausted quota after comment feedback' && content == '+1'
+      [created ? 201 : 200, reaction.to_json]
     end
 
     post '/repos/:owner/:repository/issues/:number/comments' do
