@@ -14,28 +14,31 @@ import (
 type Reconciler struct {
 	github  github.Service
 	feature string
+	next    position
 }
 
 // NewReconciler binds maintenance to a feature's persisted result namespace.
-func NewReconciler(service github.Service, feature string) Reconciler {
-	return Reconciler{github: service, feature: feature}
+func NewReconciler(service github.Service, feature string) *Reconciler {
+	return &Reconciler{github: service, feature: feature}
 }
 
 // Reconcile discovers candidates and refreshes each thread before resolving it.
-func (r Reconciler) Reconcile(ctx context.Context) error {
+// The scheduled caller serializes runs for this feature.
+func (r *Reconciler) Reconcile(ctx context.Context) error {
 	repositories, err := r.github.ListRepositories(ctx)
 	if err != nil {
 		return err
 	}
-
 	var failures error
-	for _, repository := range repositories {
-		if err := ctx.Err(); err != nil {
+	for batch, err := range r.pullBatches(ctx, repositories) {
+		if batch.repository == nil {
 			return errors.Join(failures, err)
 		}
-
-		if err := r.reconcileRepositoryThreads(ctx, repository); err != nil {
-			failures = errors.Join(failures, errors.Prefix(strings.Concat("review: repository ", repository.GetFullName()), err))
+		if err == nil {
+			err = r.reconcilePulls(ctx, batch)
+		}
+		if err != nil {
+			failures = errors.Join(failures, errors.Prefix(strings.Concat("review: repository ", batch.repository.GetFullName()), err))
 			if github.IsRateLimited(err) || ctx.Err() != nil {
 				return failures
 			}
@@ -44,23 +47,14 @@ func (r Reconciler) Reconcile(ctx context.Context) error {
 	return failures
 }
 
-func (r Reconciler) reconcileRepositoryThreads(ctx context.Context, repository *github.Repository) error {
-	repository, err := r.github.GetRepository(ctx, repository)
-	if err != nil || repository.GetArchived() || repository.GetDisabled() {
-		return err
-	}
-	pulls, err := r.github.ListOpenPullRequests(ctx, repository)
-	if err != nil {
-		return err
-	}
-
+func (r *Reconciler) reconcilePulls(ctx context.Context, batch pullBatch) error {
 	var failures error
-	for _, pull := range pulls {
-		if err := ctx.Err(); err != nil {
+	for pull, err := range batch.pulls {
+		if err != nil {
 			return errors.Join(failures, err)
 		}
 
-		if err := r.reconcilePullThreads(ctx, repository, pull); err != nil {
+		if err := r.reconcilePullThreads(ctx, batch.repository, pull); err != nil {
 			failures = errors.Join(failures, errors.Prefix(strings.Concat("review: pull request #", strconv.Itoa(pull.GetNumber())), err))
 			if github.IsRateLimited(err) || ctx.Err() != nil {
 				return failures
@@ -71,7 +65,7 @@ func (r Reconciler) reconcileRepositoryThreads(ctx context.Context, repository *
 	return failures
 }
 
-func (r Reconciler) reconcilePullThreads(ctx context.Context, repository *github.Repository, pull *github.PullRequest) error {
+func (r *Reconciler) reconcilePullThreads(ctx context.Context, repository *github.Repository, pull *github.PullRequest) error {
 	if !r.github.IsBaseRepository(repository, pull) {
 		return errors.New("review: thread maintenance found a mismatched pull request")
 	}
@@ -105,7 +99,7 @@ func (r Reconciler) reconcilePullThreads(ctx context.Context, repository *github
 	return failures
 }
 
-func (r Reconciler) resolveThread(ctx context.Context, repository *github.Repository, pull *github.PullRequest, thread *github.ReviewThread) error {
+func (r *Reconciler) resolveThread(ctx context.Context, repository *github.Repository, pull *github.PullRequest, thread *github.ReviewThread) error {
 	current, err := r.github.GetPullRequest(ctx, repository, pull.GetNumber())
 	if err != nil {
 		return err
@@ -134,11 +128,11 @@ func (r Reconciler) resolveThread(ctx context.Context, repository *github.Reposi
 	return r.github.ResolveReviewThread(ctx, repository, current, fresh)
 }
 
-func (r Reconciler) eligibleForThreadMaintenance(repository *github.Repository, pull *github.PullRequest) bool {
+func (r *Reconciler) eligibleForThreadMaintenance(repository *github.Repository, pull *github.PullRequest) bool {
 	return pull.GetState() == github.PullOpen && r.github.IsSameRepository(repository, pull)
 }
 
-func (r Reconciler) outdatedThread(thread *github.ReviewThread) bool {
+func (r *Reconciler) outdatedThread(thread *github.ReviewThread) bool {
 	if !thread.IsAppAuthor || !thread.IsOutdated || thread.IsResolved || !thread.ViewerCanResolve {
 		return false
 	}

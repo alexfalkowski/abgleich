@@ -9,7 +9,7 @@ import (
 	"github.com/alexfalkowski/go-service/v3/time"
 )
 
-// NewReconciler constructs stateless cleanup using the shared GitHub service.
+// NewReconciler constructs cleanup using the shared GitHub service.
 // Omitted configuration returns nil; the module registers no cleanup job.
 func NewReconciler(cfg *Config, service github.Service) *Reconciler {
 	if !cfg.IsEnabled() {
@@ -23,8 +23,9 @@ func NewReconciler(cfg *Config, service github.Service) *Reconciler {
 // PRs. Default, protected, and excluded branches are retained. Repository settings
 // and branch state are rechecked before each guarded deletion.
 type Reconciler struct {
-	config *Config
-	github github.Service
+	config           *Config
+	github           github.Service
+	repositoryCursor github.RepositoryCursor
 }
 
 // Reconcile discovers repositories and branches afresh, isolates branch failures,
@@ -38,8 +39,8 @@ func (r *Reconciler) Reconcile(ctx context.Context) error {
 
 	cutoff := time.Now().Add(-r.config.GetInactiveAfter().Duration())
 	var failures error
-	for _, repository := range repositories {
-		if cause := context.Cause(ctx); cause != nil {
+	for repository, cause := range r.repositoryCursor.Repositories(ctx, repositories) {
+		if cause != nil {
 			return errors.Join(failures, cause)
 		}
 

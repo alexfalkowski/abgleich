@@ -57,7 +57,7 @@ type Command struct {
 	queue       *commands.Queue[reviewKey]
 	admission   *admission
 	consent     consent
-	threads     threads.Reconciler
+	threads     *threads.Reconciler
 	profile     ReviewProfile
 }
 

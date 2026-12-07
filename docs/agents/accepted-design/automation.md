@@ -35,6 +35,10 @@ the scheduled sweep's coordinator and check only the affected repository.
 Event-driven rebases also require the configured final CI signal on the
 current head and no active checks or pending commit statuses. Scheduled
 sweeps recover missed events and failures without requiring that signal.
+After a deadline, auto-merge and cleanup give a repository interrupted late in
+the sweep the first turn, or advance to its successor if it already went first.
+Keep each job's position in memory, rediscover repositories on every run, and
+preserve oldest-first PR processing within a repository.
 
 Eligible PRs are open and non-draft with both branches in the discovered
 repository. Fork contributions lack CI in this workflow. Apply the same

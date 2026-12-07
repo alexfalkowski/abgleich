@@ -17,6 +17,16 @@ Feature: Clean up repositories independently
     And cleanup should preserve exactly "uncertain"
     And the worker should remain healthy
 
+  Scenario: Clean up a healthy repository while an earlier repository stays slow
+    Given cleanup runs on a short schedule with a deadline
+    And GitHub consistently takes too long to list pull requests in repository "alexfalkowski/blocked"
+    When the worker runs branch cleanup
+    Then the first "cleanup" sweep should time out in repository "alexfalkowski/blocked"
+    And cleanup should delete exactly "abandoned"
+    And a later "cleanup" sweep should time out again in repository "alexfalkowski/blocked"
+    And cleanup should preserve exactly "uncertain"
+    And the worker should remain healthy
+
   Scenario: Stop before the next repository when throttling follows a branch permission denial
     Given GitHub has cleanup branches:
       | repository            | branch | commit age in days | pull request |

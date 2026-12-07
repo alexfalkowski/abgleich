@@ -32,9 +32,10 @@ func NewReconciler(service github.Service, cfg *Config) *Reconciler {
 // Reconciler automates Dependabot and labeled PRs in opted-in repositories and
 // keeps same-repository auto-merge branches current. Failures are isolated.
 type Reconciler struct {
-	github     github.Service
-	config     *Config
-	strategies []strategy.Strategy
+	github           github.Service
+	config           *Config
+	strategies       []strategy.Strategy
+	repositoryCursor github.RepositoryCursor
 }
 
 // Reconcile discovers PRs, merges or enables auto-merge for eligible PRs, and
@@ -48,8 +49,8 @@ func (r *Reconciler) Reconcile(ctx context.Context) error {
 	}
 
 	var failures error
-	for _, repository := range repositories {
-		if cause := context.Cause(ctx); cause != nil {
+	for repository, cause := range r.repositoryCursor.Repositories(ctx, repositories) {
+		if cause != nil {
 			return errors.Join(failures, cause)
 		}
 

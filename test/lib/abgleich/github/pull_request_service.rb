@@ -60,12 +60,19 @@ module Abgleich
     def review_thread_response(query, variables)
       case query
       when /query PullRequestReviewThreads/
-        halt Abgleich.github.review_thread_page(variables.fetch('id'), variables['after']).to_json
+        list_thread_response(variables.fetch('id'), variables['after'])
       when /query PullRequestReviewThread/
         halt Abgleich.github.review_thread_node(variables.fetch('id')).to_json
       when /mutation ResolveReviewThread/
         resolve_thread_response(variables.fetch('input').fetch('threadId'))
       end
+    end
+
+    def list_thread_response(id, after)
+      page = Abgleich.github.review_thread_page(id, after)
+      sleep 1.8 if after.nil? && Abgleich.github.thread_failure == 'slow listings'
+      sleep 4 if Abgleich.github.record_slow_thread_page(id, after)
+      halt page.to_json
     end
 
     def resolve_thread_response(id)

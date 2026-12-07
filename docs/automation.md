@@ -121,6 +121,12 @@ processes repositories serially, with PRs oldest first. All repository pages mus
 succeed before processing; full repository settings and all PR pages are read
 before mutating that repository. Discovery omits merge settings.
 
+If a deadline interrupts the first repository, the next scheduled auto-merge or
+cleanup sweep starts at its successor. A repository interrupted later in the
+sweep goes first next time so it can use the full job deadline. Each job wraps
+through fresh discovery results and keeps its own position in memory. If the
+saved repository is gone or the worker restarts, discovery order applies.
+
 Rebases use GraphQL `updatePullRequestBranch` with `updateMethod: REBASE`;
 auto-merge uses `enablePullRequestAutoMerge` with `mergeMethod: SQUASH`; immediate
 merges use REST with `merge_method: squash`. Immediate readiness requires
