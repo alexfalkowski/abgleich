@@ -164,8 +164,15 @@ Given('GitHub cannot retrieve the contribution history for branch {string}') do 
 end
 
 Given('GitHub deleted branch {string} without confirming the deletion') do |branch|
+  repository = Abgleich::GitHubRepository::DEFAULT_REPOSITORY
+  sha = Abgleich.github.cleanup_branch(repository, branch).fetch(:commit).fetch(:sha)
   Abgleich.github.cleanup_mode = 'unconfirmed deletion'
-  Nonnative.start
+  Abgleich.github.with_paused_requests([:branch_deletion]) do
+    Nonnative.start
+    Abgleich.github.wait_for_paused_request(:branch_deletion)
+    attempts = Abgleich.logs.select { |record| record['msg'] == 'attempting branch deletion' }
+    expect(attempts).to contain_exactly(a_hash_including('repository' => repository, 'branch' => branch, 'sha' => sha))
+  end
   expect_failed_check('cleanup')
   expect(Abgleich.github.remaining_cleanup_branches).not_to include(branch), "expected #{branch} to have been deleted"
   expect(Abgleich.logs).not_to include(a_hash_including('msg' => 'deleted branch'))

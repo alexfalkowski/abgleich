@@ -33,9 +33,10 @@ module Abgleich
       end
 
       def delete_branch(input)
+        pause_request(:branch_deletion)
         @mutex.synchronize do
           repository = @state[:repositories].values.find { |repo| repo[:node_id] == input['repositoryId'] }
-          update = input.fetch('refUpdates').first
+          update, = input.fetch('refUpdates')
           key = [repository.fetch(:full_name), update.fetch('name').delete_prefix('refs/heads/')]
           failure = cleanup_deletion_rejection(repository, update, @state[:branches][key])
           return { errors: [{ message: failure }] } if failure
