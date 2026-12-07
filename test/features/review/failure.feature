@@ -2,6 +2,24 @@
 Feature: Explain failed reviews
   Maintainers receive actionable failure feedback without exposing source, provider responses, or credentials.
 
+  @codereview
+  Scenario: Identify accepted reviews when the GitHub installation is suspended
+    Given AI code reviews are configured for this repository
+    And a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    When GitHub suspends the installation while two accepted "codereview" requests are pending
+    Then the job error should identify both requests and their failed stages
+    And neither request should publish a reply or review
+
+  @codereview
+  Scenario: Identify a source collection failure before inference
+    Given AI code reviews are configured for this repository
+    And a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And the review cannot inspect "changed-file list"
+    And related source is "missing part of the repository listing"
+    When a maintainer with "write" access comments "/ab codereview"
+    Then code review collection should fail before sharing source
+    And the job error should identify the review request at "Source collection"
+
   Scenario Outline: Explain a rejected provider request without exposing its contents
     Given AI <kind> reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"

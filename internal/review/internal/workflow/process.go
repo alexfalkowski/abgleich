@@ -1,6 +1,8 @@
 package workflow
 
 import (
+	"fmt"
+
 	"github.com/alexfalkowski/abgleich/internal/review/internal/assessment"
 	"github.com/alexfalkowski/abgleich/internal/scheduler"
 	"github.com/alexfalkowski/go-service/v3/context"
@@ -31,17 +33,17 @@ func (c *Command) Process(ctx context.Context) error {
 }
 
 func (c *Command) process(ctx context.Context, task *reviewTask) error {
-	task, reviews, err := c.recheck(ctx, task)
-	if err != nil || task == nil {
-		return err
+	current, reviews, err := c.recheck(ctx, task)
+	if err != nil || current == nil {
+		return task.processingError("request recheck", err)
 	}
 
-	review, err := c.collectEvidence(ctx, task, reviews)
+	review, err := c.collectEvidence(ctx, current, reviews)
 	if err != nil {
-		return c.reportFailure(ctx, task, stageSource, err)
+		return task.processingError(stageSource.String(), c.reportFailure(ctx, current, stageSource, err))
 	}
 
-	completion, err := c.generateReview(ctx, task, review)
+	completion, err := c.generateReview(ctx, current, review)
 	if err != nil || completion == nil {
 		return err
 	}
@@ -50,11 +52,20 @@ func (c *Command) process(ctx context.Context, task *reviewTask) error {
 		Completion: completion, Source: review.source.Report(), Followup: review.followup,
 		Files: review.Files,
 		Title: c.profile.Title, HeadSHA: review.HeadSHA, BaseSHA: review.BaseSHA,
-		Marker: c.history(task).ResultMarker(), RequestID: task.comment.GetID(),
+		Marker: c.history(current).ResultMarker(), RequestID: current.comment.GetID(),
 	})
 	if err != nil {
-		return c.reportFailure(ctx, task, stageResult, err)
+		return task.processingError(stageResult.String(), c.reportFailure(ctx, current, stageResult, err))
 	}
 
-	return c.publishReview(ctx, task, draft, review)
+	return task.processingError("publication", c.publishReview(ctx, current, draft, review))
+}
+
+func (t *reviewTask) processingError(stage string, err error) error {
+	if err == nil {
+		return nil
+	}
+
+	return fmt.Errorf("%s for %q pull request #%d (comment %d): %w",
+		stage, t.repository.GetFullName(), t.request.GetNumber(), t.comment.GetID(), err)
 }

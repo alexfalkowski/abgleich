@@ -33,6 +33,11 @@ Individual branch failures contribute to the job error while other branches
 continue. Failures include repository and PR identity where available; GraphQL
 errors count even with HTTP 200.
 
+When an accepted summary or review request fails, its `job finished` error
+includes the repository, pull request number, original comment ID, and processing
+stage. One job record can include failures for several requests. Use the request
+identity to find the affected PR and check for a result before reissuing the command.
+
 Event checks log `automerge event finished` with `repository`, `duration`, and
 an error on failure. These outcomes are separate from scheduled `job finished`
 records. Event failures do not affect readiness or liveness and are not

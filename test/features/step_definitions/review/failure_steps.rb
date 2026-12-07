@@ -4,6 +4,15 @@ Given('the AI provider rejects the review because of {string}') do |problem|
   Abgleich.openai.mode = "diagnostic #{problem}"
 end
 
+Then('the job error should identify the review request at {string}') do |stage|
+  repository = @comment_event.fetch(:repository).fetch(:full_name)
+  pull = @comment_event.fetch(:issue).fetch(:number)
+  comment = @comment_event.fetch(:comment)
+  command = comment.fetch('body').delete_prefix('/ab ')
+  request = %(#{stage} for "#{repository}" pull request ##{pull} (comment #{comment.fetch('id')}):)
+  wait_for { Abgleich.job_logs(command) }.to include(a_hash_including('level' => 'error', 'error' => a_string_including(request)))
+end
+
 Then('its failure comment should explain {string} with recovery advice') do |reason|
   @failure_body = Abgleich.github.replies.last.fetch(:body)
   visible, = @failure_body.split('<details>', 2)
