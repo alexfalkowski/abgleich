@@ -40,6 +40,20 @@ automatically requeued; later events and scheduled sweeps reconcile fresh state.
 An event check can succeed without a rebase while waiting for final CI evidence.
 
 Collect logs and alert on repeated failures, overruns, and missing completed runs.
+When GitHub reports a secondary rate limit via HTTP 403 or 429, the worker logs
+`paused GitHub installation requests` with the effective `resume_at`,
+`http_status`, `github_request_id`, `retry_after`, `rate_limit_remaining`, and
+`rate_limit_reset` (Unix seconds). Missing or unrecognized header values have
+empty fields. Each throttled response can extend the pause. Scheduled jobs and
+webhooks that use the installation fail their installation API calls immediately
+while the pause is active. Restarting the worker clears it.
+
+To verify a cooldown, find the next `resumed GitHub installation requests`
+record on the same worker instance. Its timestamp marks the first installation
+request admitted after `resume_at`. Match its request metadata, HTTP method,
+and path to the HTTP client log for the outcome. A circuit breaker can still
+reject an admitted request. App-authenticated installation validation uses a
+separate request path and can run during the pause.
 For repeated throttling, increase the [auto-merge interval](configuration.md#-auto-merge-schedule).
 There are no custom job metrics; standard go-service HTTP and runtime exporters
 remain available.

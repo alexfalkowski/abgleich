@@ -148,10 +148,7 @@ module Abgleich
                   else
                     halt 400
                   end
-      halt 503 if Abgleich.github.failure == 'mutation HTTP'
-      halt 200, '{' if Abgleich.github.failure == 'an unreadable change confirmation'
-      halt 200, { data: { updatePullRequestBranch: nil } }.to_json if Abgleich.github.failure == 'no confirmation of the requested change'
-      sleep 3 if Abgleich.github.failure == 'mutation timeout'
+      check_pull_request_mutation
       result = Abgleich.github.public_send(operation, payload.fetch('variables').fetch('input'))
       if Abgleich.github.failure == 'lost mutation response'
         Abgleich.github.fail_with('list')
@@ -212,21 +209,21 @@ module Abgleich
       Abgleich.github.automation_events(input)
     end
 
-    def rate_limit_response(failure)
+    def rate_limit_response(failure, repository)
       case failure
-      when 'rate limit'
-        [429, { message: 'Rate limit exceeded' }, { 'Retry-After' => '1' }]
-      when 'primary rate limit'
-        [403, { message: 'API rate limit exceeded' }, primary_limit_headers]
+      when 'rate limit' then [429, { message: 'Rate limit exceeded' }, { 'Retry-After' => '1' }]
+      when 'primary rate limit' then [403, { message: 'API rate limit exceeded' }, primary_limit_headers]
       when 'secondary rate limit'
         [403, { message: 'Secondary rate limit', documentation_url: SECONDARY_LIMIT_URL }, { 'Retry-After' => '1' }]
-      when 'secondary rate limit without metadata'
-        [403, { message: 'You have exceeded a secondary rate limit' }, {}]
+      when 'secondary rate limit with exhausted quota'
+        [403, { message: 'Request blocked', documentation_url: SECONDARY_LIMIT_URL }, Abgleich.github.quota_headers(repository)]
+      when 'secondary rate limit without metadata', 'secondary rate limit without timing (429)'
+        [failure.end_with?('(429)') ? 429 : 403, { message: 'You have exceeded a secondary rate limit' }, {}]
       end
     end
 
-    def primary_limit_headers
-      { 'X-RateLimit-Limit' => '5000', 'X-RateLimit-Remaining' => '0', 'X-RateLimit-Reset' => (Time.now.to_i + 2).to_s }
+    def primary_limit_headers(reset_in: 2)
+      { 'X-RateLimit-Limit' => '5000', 'X-RateLimit-Remaining' => '0', 'X-RateLimit-Reset' => (Time.now.to_i + reset_in).to_s }
     end
   end
 end

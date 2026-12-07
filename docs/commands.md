@@ -58,6 +58,10 @@ leave duplicate replies.
 Webhooks require SHA-256 signatures and respect the configured body limit.
 Ignored, queued, or completed deliveries return 204, invalid signatures 401,
 unauthorized commands 403, and API failures, conflicts, or timeouts non-success responses.
+A comment command can also return 403 or 429 when GitHub reports a secondary
+rate limit. A command deferred by an active cooldown or by cached GitHub quota
+returns 429. Check the [cooldown logs](operations.md#-telemetry) for the
+secondary-limit deadline before retrying.
 Repository notifications queue without waiting for GitHub; 204 confirms queue
 acceptance, not a completed check. Monitor event-check logs for the later outcome.
 

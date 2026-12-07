@@ -16,7 +16,7 @@ module Abgleich
       repository = "#{params.fetch('owner')}/#{params.fetch('repository')}"
       branch = params.fetch('splat').first
       sleep 1.1 if Abgleich.github.cleanup_mode == 'slow branch'
-      check_branch_recheck_failure(branch)
+      check_branch_recheck_failure(repository, branch)
       Abgleich.github.cleanup_branch(repository, branch).to_json
     end
 
@@ -35,7 +35,7 @@ module Abgleich
       Abgleich.github.delete_branch(input)
     end
 
-    def check_branch_recheck_failure(branch)
+    def check_branch_recheck_failure(repository, branch)
       mode = Abgleich.github.cleanup_mode
       halt 200, '{' if mode == 'malformed branch'
       halt 204 if mode == 'no branch content'
@@ -46,7 +46,7 @@ module Abgleich
       failure = mode.delete_prefix(prefix)
       halt 403, { message: 'Resource not accessible by integration' }.to_json if failure == 'permission'
 
-      code, payload, rate_headers = rate_limit_response(failure)
+      code, payload, rate_headers = rate_limit_response(failure, repository)
       headers rate_headers
       halt code, payload.to_json
     end
