@@ -155,7 +155,10 @@ with both branches in the repository. It is independent of auto-merge,
 `hold`, topics, and original requester consent.
 
 Complete repository discovery and each PR's thread pagination before attempting
-resolutions.
+resolutions. After a deadline, give a repository listing or PR interrupted late
+in the run a full turn. Advance past a listing or PR that used the first turn.
+If the saved PR closes, visit the other repositories before revisiting its open
+siblings. Wrap through fresh results and keep each feature's position in memory.
 Refresh both branch repositories, PR and thread identity, ownership, and state
 before each resolution. Resolve only unresolved threads GitHub marks outdated
 and the viewer can resolve. Authenticate the root and parent review and match

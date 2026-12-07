@@ -67,10 +67,26 @@ Given('native review authorship returns {string}') do |problem|
   Abgleich.github.fail_with("review authorship:#{problem}")
 end
 
-Given('the pull request has these existing review conversations:') do |table|
+Given('repository {string} has an open pull request for branch {string}') do |repository, branch|
+  Abgleich.github.add_repository(repository)
+  Abgleich.github.add_pull(branch, repository:, auto_merge: false, current: true)
+end
+
+Given(/^the pull request(?: for branch "([^"]*)")? has these existing review conversations:$/) do |branch, table|
   table.hashes.each do |row|
-    Abgleich.github.seed_review_thread(row.fetch('conversation'), kind: row.fetch('kind'), state: row.fetch('state'))
+    Abgleich.github.seed_review_thread(row.fetch('conversation'), kind: row.fetch('kind'), state: row.fetch('state'),
+                                                                  branch: branch || 'contribution')
   end
+end
+
+Given('GitHub is persistently slow to list all conversations on branch {string}') do |branch|
+  pull = Abgleich.github.pull_state(branch)
+  100.times { |index| Abgleich.github.seed_review_thread("slow-current-#{index}", state: 'current', branch:) }
+  Abgleich.github.slow_thread_pages_for(pull.fetch(:node_id))
+end
+
+Given("either PR's conversations can be listed within a run but both lists exceed the deadline") do
+  Abgleich.github.thread_failure = 'slow listings'
 end
 
 Given('100 current conversations precede an outdated App conversation') do
@@ -110,6 +126,23 @@ end
 
 When('scheduled review maintenance runs') do
   Nonnative.start
+end
+
+When('scheduled review maintenance first runs out of time listing the older conversations') do
+  Nonnative.start
+  expect_failed_check('codereview')
+  expect(Abgleich.job_logs('codereview').first.fetch('error')).to include('context deadline exceeded')
+  expect(Abgleich.github.slow_thread_page_requests).to be_positive, 'expected a deadline during conversation pagination'
+end
+
+When('GitHub can finish listing the older conversations again') do
+  Abgleich.github.slow_thread_pages_for(nil)
+end
+
+When('the contribution closes while maintenance is listing the older conversations') do
+  Nonnative.start
+  wait_for { Abgleich.github.slow_thread_page_requests }.to eq(1), 'expected the older listing to reach its second page'
+  Abgleich.github.change_review_state('closed')
 end
 
 When('the worker restarts with those conversations already on GitHub') do
@@ -276,6 +309,16 @@ end
 Then('only conversation {string} should receive a resolution request') do |name|
   expect_review_check('code')
   expect(Abgleich.github.thread_resolution_requests).to eq([name]), 'expected only the eligible App conversation to be resolved'
+end
+
+Then('the older pull request should get another listing attempt') do
+  next_attempt = Abgleich.github.slow_thread_page_requests + 1
+  wait_for { Abgleich.github.slow_thread_page_requests }.to be >= next_attempt, 'expected another attempt to list the older conversations'
+end
+
+Then('conversation {string} should be resolved before maintenance retries the older listing') do |name|
+  wait_for { Abgleich.github.slow_thread_page_requests }.to be >= 2, 'expected the older listing to be retried'
+  expect(Abgleich.github.thread_resolution_requests).to eq([name]), "expected #{name} to be resolved before the retry"
 end
 
 Then('conversation {string} should receive no resolution requests') do |name|

@@ -110,6 +110,18 @@ Feature: Keep opted-in repositories up to date
       | graphql rate limit                    |
       | graphql secondary limit               |
 
+  Scenario: Rebase a branch while an earlier repository stays slow
+    Given GitHub has repositories with stale auto-merge branches:
+      | repository            | state  | branch  |
+      | alexfalkowski/blocked | public | feature |
+      | alexfalkowski/ready   | public | feature |
+    And GitHub consistently takes too long to list pull requests in repository "alexfalkowski/blocked"
+    When the worker checks auto-merge branches
+    Then the first "auto-merge" sweep should time out in repository "alexfalkowski/blocked"
+    And branch "feature" in repository "alexfalkowski/ready" should be rebased
+    And a later "auto-merge" sweep should time out again in repository "alexfalkowski/blocked"
+    And the worker should remain healthy
+
   Scenario: Resume checking all repositories after a timeout
     Given GitHub has repositories with stale auto-merge branches:
       | repository            | state  | branch  |
@@ -123,4 +135,17 @@ Feature: Keep opted-in repositories up to date
       | alexfalkowski/blocked | feature | rebased |
       | alexfalkowski/ready   | feature | rebased |
     And the branch check should succeed
+    And the worker should remain healthy
+
+  Scenario: Give a recovering repository a full sweep to rebase its branch
+    Given GitHub has repositories with stale auto-merge branches:
+      | repository             | state  | branch  |
+      | alexfalkowski/first    | public | earlier |
+      | alexfalkowski/second   | public | later   |
+    And either repository's pull requests can be listed within a sweep but both lists exceed the deadline
+    And GitHub consistently takes too long to list pull requests in repository "alexfalkowski/first"
+    And a repository timeout has interrupted a sweep
+    When repository "alexfalkowski/first" recovers
+    Then branch "later" in repository "alexfalkowski/second" should be rebased
+    And branch "earlier" in repository "alexfalkowski/first" should be rebased
     And the worker should remain healthy

@@ -4,6 +4,10 @@ Given('branch cleanup is configured') do
   Abgleich.use_config('cleanup')
 end
 
+Given('cleanup runs on a short schedule with a deadline') do
+  Abgleich.use_config('cleanup_sweep_deadline')
+end
+
 Given('GitHub has cleanup branches:') do |table|
   table.hashes.each do |row|
     branch, state = row.values_at('branch', 'pull request')

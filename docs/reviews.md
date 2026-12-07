@@ -235,7 +235,14 @@ findings are discarded. Cancellation comments carry no successful-result marker.
 After draining its queue, each scheduled review run uses its remaining deadline to
 resolve its own App-authored inline threads that GitHub marks outdated on open
 PRs with both branches in the repository, including drafts. Fork PRs receive no
-thread maintenance. Current threads stay open; replies do not prevent resolution
+thread maintenance. A repository listing or PR interrupted after earlier work
+gets the first turn in the next scheduled run. If the first listing consumes
+the deadline, the next repository goes first. If the first PR consumes it, the
+next PR or repository goes first. Each review feature keeps its own position in
+memory and reads fresh GitHub data. If the saved PR closes, maintenance visits
+the other repositories before returning to that repository's open PRs. A
+restart restores discovery order.
+Current threads stay open. Replies do not prevent resolution
 of an outdated App thread. This needs no new command or inference and
 does not depend on topics, `hold`, auto-merge settings, or the original requester's
 continued permission. Outdated means the comment's location became stale; it does

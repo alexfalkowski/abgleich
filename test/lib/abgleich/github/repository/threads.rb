@@ -25,9 +25,9 @@ module Abgleich
       end
 
       # Thread state persists across worker restarts, like the remote GitHub discussion.
-      def seed_review_thread(name, kind: 'code', state: 'outdated')
+      def seed_review_thread(name, kind: 'code', state: 'outdated', branch: 'contribution')
         @mutex.synchronize do
-          pull = @state[:pulls].values.find { |item| item.dig(:head, :ref) == 'contribution' }
+          pull = @state[:pulls].values.find { |item| item.dig(:head, :ref) == branch }
           thread = review_thread_data(name, kind, state, thread_pull_identity(pull))
           (@state[:review_threads] ||= []) << thread
         end
@@ -66,6 +66,21 @@ module Abgleich
 
       def thread_resolution_requests
         @mutex.synchronize { @state.fetch(:thread_resolution_requests, []).dup }
+      end
+
+      def slow_thread_pages_for(id)
+        @mutex.synchronize { @state[:slow_thread_pages] = { id:, requests: 0 } }
+      end
+
+      def slow_thread_page_requests
+        @mutex.synchronize { @state.fetch(:slow_thread_pages).fetch(:requests) }
+      end
+
+      def record_slow_thread_page(id, after)
+        @mutex.synchronize do
+          slow = @state[:slow_thread_pages]
+          slow[:requests] += 1 if slow && slow[:id] == id && after
+        end
       end
 
       def review_thread_page(id, after)

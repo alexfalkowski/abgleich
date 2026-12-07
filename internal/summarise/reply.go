@@ -3,7 +3,6 @@ package summarise
 import (
 	"github.com/alexfalkowski/abgleich/internal/ai"
 	"github.com/alexfalkowski/go-service/v3/net/url"
-	"github.com/alexfalkowski/go-service/v3/slices"
 	"github.com/alexfalkowski/go-service/v3/strings"
 )
 
@@ -34,16 +33,13 @@ func summaryChanges(text string) (string, []string) {
 		return text, nil
 	}
 
-	changes := slices.Collect(strings.SplitSeq(strings.TrimSpace(section), "\n"))
-	if len(changes) > maxSummaryChanges {
-		return text, nil
-	}
-
-	for i, change := range changes {
-		changes[i] = strings.TrimSpace(change)
-		if strings.IsEmpty(changes[i]) {
+	changes := make([]string, 0, maxSummaryChanges)
+	for line := range strings.SplitSeq(strings.TrimSpace(section), "\n") {
+		change := strings.TrimSpace(line)
+		if len(changes) == maxSummaryChanges || strings.IsEmpty(change) {
 			return text, nil
 		}
+		changes = append(changes, change)
 	}
 
 	return strings.TrimSpace(intro), changes
@@ -61,14 +57,12 @@ func summaryLocations(text string, files []changedFile, repository, sha string) 
 		available[file.Filename] = true
 	}
 
-	lines := slices.Collect(strings.SplitSeq(strings.TrimSpace(section), "\n"))
-	if len(lines) == 0 || len(lines) > maxSummaryLocations {
-		return text, nil
-	}
+	locations := make([]summaryLocation, 0, maxSummaryLocations)
 
-	locations := make([]summaryLocation, 0, len(lines))
-
-	for _, line := range lines {
+	for line := range strings.SplitSeq(strings.TrimSpace(section), "\n") {
+		if len(locations) == maxSummaryLocations {
+			return text, nil
+		}
 		path, description, ok := strings.Cut(strings.TrimSpace(line), ": ")
 		if !ok || strings.IsEmpty(path) || strings.IsEmpty(strings.TrimSpace(description)) {
 			return text, nil
