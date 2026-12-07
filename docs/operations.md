@@ -59,9 +59,10 @@ There are no custom job metrics; standard go-service HTTP and runtime exporters
 remain available.
 
 Accepted actions log `requested pull request rebase`, `enabled pull request auto-merge`,
-or `merged pull request` with repository, PR, and branch. `deleted branch` includes
-repository, branch, and SHA. Retain these for recovery; ambiguous responses can
-leave successful actions without acceptance logs.
+or `merged pull request` with repository, PR, and branch. Before sending a guarded
+deletion request, cleanup logs `attempting branch deletion` with the repository,
+branch, and expected tip SHA. A confirmed deletion logs `deleted branch` with the
+same fields. Retain the attempt records for recovery after a lost response.
 `resolved pull request review thread` includes repository, PR, and thread identity without
 comment contents.
 `published pull request review` includes repository, PR, reviewed head SHA, and
@@ -175,6 +176,6 @@ dismissal clears that feature's request for changes.
 
 ### 🧹 Cleanup recovery
 
-Recreate an unintended deletion from the logged SHA while GitHub retains the
-commit, or use **Restore branch** on a merged PR. Inspect GitHub first: a lost
-response can mean deletion succeeded without an acceptance log.
+Check the branch in GitHub first. If cleanup removed it, use the SHA from
+`attempting branch deletion` to recreate the branch while GitHub retains the
+commit. For a merged PR, you can also use **Restore branch**.

@@ -41,9 +41,14 @@ func (s *loggingService) AddReview(ctx context.Context, repo *Repository, pull *
 	return nil
 }
 
-// DeleteBranch delegates deletion to Service and logs the branch and expected
-// head SHA only after the operation succeeds.
+// DeleteBranch logs the branch and expected head SHA before delegating deletion
+// to Service. It logs confirmation after the operation succeeds.
 func (s *loggingService) DeleteBranch(ctx context.Context, repo *Repository, branch *Branch) error {
+	s.logger.Info("attempting branch deletion",
+		"repository", repo.GetFullName(),
+		"branch", branch.GetName(),
+		"sha", branch.GetCommit().GetSHA())
+
 	if err := s.Service.DeleteBranch(ctx, repo, branch); err != nil {
 		return err
 	}
