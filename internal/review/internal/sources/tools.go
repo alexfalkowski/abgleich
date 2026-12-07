@@ -62,6 +62,9 @@ func (s *Session) Tools(providers []provider.Strategy, includeBase bool, beforeL
 				}
 
 				content, err := call(ctx, input)
+				if cause := context.Cause(ctx); cause != nil {
+					return strings.Empty, cause
+				}
 				if errors.Is(err, provider.ErrInvalidLookup) {
 					return strings.Empty, err
 				}
