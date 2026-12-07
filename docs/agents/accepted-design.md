@@ -1,11 +1,7 @@
 # Accepted design
 
-This index records Abgleich's accepted design choices, tradeoffs, and support
-boundaries. The area files carry the same weight as [AGENTS.md](../../AGENTS.md).
-
-Read the relevant area files before proposing a change or recording a finding
-or audit entry. Revisit a decision when the owner asks or new evidence changes
-its documented contract or tradeoff.
+The area files carry the same weight as [AGENTS.md](../../AGENTS.md). Follow the
+[shared accepted-design guidance](../../bin/AGENTS.md#downstream-repository-defaults).
 
 - [GitHub automation](accepted-design/automation.md) covers reconciliation,
   repository eligibility, label consent, and guarded mutations.
