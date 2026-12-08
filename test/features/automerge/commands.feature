@@ -50,14 +50,9 @@ Feature: Comment requests for auto-merge
       | read       | 403    | 0        |
       | none       | 403    | 0        |
 
-  Scenario Outline: Ignore unrelated comment text
+  Scenario: Ignore unrelated comment text
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
-    When a maintainer with "write" access comments "<comment>"
-    Then the comment delivery should return HTTP 204
-    And the command comment should show "no" feedback
-    And exactly 0 label requests should reach GitHub
-
-    Examples:
+    When a maintainer with "write" access posts these comments
       | comment              |
       | /ab automerge please |
       | /ab unknown          |
@@ -71,6 +66,8 @@ Feature: Comment requests for auto-merge
       | /abgleich automerge  |
       | @ab automerge        |
       | @abgleich automerge  |
+    Then every comment delivery should return HTTP 204 without feedback
+    And exactly 0 label requests should reach GitHub
 
   Scenario Outline: Ignore an ineligible pull request
     Given a pull request from "the repository" for branch "contribution" is "<state>"

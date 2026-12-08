@@ -19,6 +19,7 @@ case "$action" in
     case "$partition" in
       merges | dependabot | labels | commands | codereview | codereview-results | codereview-workflow | secreview | testreview | summaries | reconciliation | worker) ;;
       codereview-dependencies | codereview-followups | codereview-findings | codereview-requests | codereview-processing) ;;
+      codereview-execution | codereview-threads) ;;
       secreview-results | secreview-workflow | reconciliation-events | reconciliation-sweeps) ;;
       *)
         printf 'unknown coverage partition: %s\n' "$partition" >&2

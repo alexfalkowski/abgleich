@@ -12,11 +12,6 @@ Given('the webhook secret comes from {string} with {string} content') do |source
   Abgleich.prepare_github_webhook(content:, source:)
 end
 
-Given('the worker could not start with a {string} App private key') do |state|
-  Abgleich.prepare_github_key(state)
-  expect { Nonnative.start }.to raise_error(Nonnative::StartError)
-end
-
 Given('the App installation is not configured') do
   Abgleich.use_config('app_missing')
 end
@@ -80,6 +75,12 @@ end
 
 Then('the worker should refuse to start') do
   expect(@start_error).to be_a(Nonnative::StartError)
+end
+
+Then('the worker should refuse to start because of the App private key') do
+  expect(@start_error).to be_a(Nonnative::StartError)
+  log = Nonnative.configuration.process_by_name('server').log
+  expect(File.read(log)).to include('private key'), 'expected startup to fail while loading the GitHub App private key'
 end
 
 Then('the startup error for the Go module proxy should say {string}') do |reason|

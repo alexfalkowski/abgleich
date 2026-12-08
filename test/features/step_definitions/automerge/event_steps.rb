@@ -11,20 +11,6 @@ Given('the worker restarted with the current configuration') do
   expect_successful_check('automerge')
 end
 
-Given('the repository notification has {string}') do |problem|
-  @repository_event = Abgleich.github.repository_notification
-  case problem
-  when 'an invalid signature' then @event_signature = 'sha256=invalid'
-  when 'a missing signature' then @event_signature = ''
-  when 'another installation' then @repository_event[:installation][:id] += 1
-  when 'no installation' then @repository_event.delete(:installation)
-  when 'another owner' then @repository_event[:repository][:owner][:login] = 'someone'
-  when 'no repository' then @repository_event.delete(:repository)
-  when 'inconsistent repository' then @repository_event[:repository][:full_name] = 'alexfalkowski/other'
-  when 'an invalid JSON body' then @repository_event = '{'
-  end
-end
-
 Given('the repository notification uses uppercase names') do
   @repository_event = Abgleich.github.repository_notification
   repository = @repository_event[:repository]
@@ -97,15 +83,42 @@ Given('the event check for branch {string} timed out') do |branch|
 end
 
 When('GitHub delivers a {string} notification with action {string}') do |kind, action|
-  reference = kind == 'tag push' ? 'refs/tags/v1' : 'refs/heads/master'
-  kind = 'push' if kind == 'tag push'
-  event = Abgleich.github.repository_notification(action:, ref: reference)
-  event[:state] = action if kind == 'status'
-  @event_response = Abgleich.deliver_event(kind, event)
+  @event_response = deliver_repository_notification(kind, action)
 end
 
 When('GitHub delivers the repository notification') do
-  @event_response = Abgleich.deliver_event('push', @repository_event, signature: @event_signature)
+  @event_response = Abgleich.deliver_event('push', @repository_event)
+end
+
+When('GitHub delivers these notifications') do |table|
+  @notification_deliveries = table.hashes.map do |row|
+    kind = row.fetch('event')
+    action = row.fetch('action')
+    response = deliver_repository_notification(kind, action)
+    ["#{kind} #{action}".strip, Integer(row.fetch('status')), response.code]
+  end
+end
+
+When('GitHub delivers repository notifications with these problems') do |table|
+  @notification_deliveries = table.hashes.map do |row|
+    problem = row.fetch('problem')
+    event = Abgleich.github.repository_notification
+    signature = nil
+    case problem
+    when 'an invalid signature' then signature = 'sha256=invalid'
+    when 'a missing signature' then signature = ''
+    when 'another installation' then event[:installation][:id] += 1
+    when 'no installation' then event.delete(:installation)
+    when 'another owner' then event[:repository][:owner][:login] = 'someone'
+    when 'no repository' then event.delete(:repository)
+    when 'inconsistent repository' then event[:repository][:full_name] = 'alexfalkowski/other'
+    when 'an invalid JSON body' then event = '{'
+    else raise ArgumentError, "unknown repository notification problem: #{problem}"
+    end
+
+    response = Abgleich.deliver_event('push', event, signature:)
+    [problem, Integer(row.fetch('status')), response.code]
+  end
 end
 
 When('GitHub delivers repeated notifications before the sweep finishes') do
@@ -147,6 +160,12 @@ Then('every repository notification should return HTTP 204') do
   expect(@event_responses.map(&:code)).to all(eq(204)), 'expected every notification to be queued without waiting for GitHub'
 end
 
+Then('each notification should return the expected HTTP status') do
+  @notification_deliveries.each do |description, expected_status, status|
+    expect(status).to eq(expected_status), "expected HTTP #{expected_status} for #{description.inspect} notification, got #{status}"
+  end
+end
+
 Then('exactly {int} event check(s) should finish') do |count|
   @expected_event_checks = count
   wait_for { Abgleich.logs.count { |record| record['msg'] == 'automerge event finished' } }.to eq(count)
@@ -162,7 +181,7 @@ Then('no further scheduled sweep should have completed') do
   expect(Abgleich.job_logs('automerge').length).to eq(1), 'expected the webhook to act before the next hourly sweep'
 end
 
-Then('the notification should cause no repository check') do
+Then('the notifications should cause no repository check') do
   expect_event_barrier
   expect(Abgleich.github.progress.fetch(:scans)).to eq(2), 'expected only the startup sweep and the later control notification to run'
   expect_no_automation_mutations
@@ -189,4 +208,12 @@ Then('the interrupted event check should be cancelled') do
   expect(Abgleich.logs).to include(
     a_hash_including('msg' => 'automerge event finished', 'level' => 'error', 'error' => a_string_including('context canceled'))
   )
+end
+
+def deliver_repository_notification(kind, action)
+  reference = kind == 'tag push' ? 'refs/tags/v1' : 'refs/heads/master'
+  kind = 'push' if kind == 'tag push'
+  event = Abgleich.github.repository_notification(action:, ref: reference)
+  event[:state] = action if kind == 'status'
+  Abgleich.deliver_event(kind, event)
 end

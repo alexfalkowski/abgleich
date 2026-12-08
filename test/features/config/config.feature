@@ -15,19 +15,10 @@ Feature: Start with a usable worker configuration
     When the operator starts the worker
     Then the worker should refuse to start
 
-  Scenario Outline: Reject a <state> App private key at startup
+  Scenario Outline: Reject a <state> App private key and start after restoring it
     Given the App private key is "<state>"
     When the operator starts the worker
-    Then the worker should refuse to start
-
-    Examples:
-      | state       |
-      | unavailable |
-      | empty       |
-      | invalid     |
-
-  Scenario Outline: Start after restoring a <state> App private key
-    Given the worker could not start with a "<state>" App private key
+    Then the worker should refuse to start because of the App private key
     When the worker restarts with valid App credentials
     Then the branch check should succeed
 

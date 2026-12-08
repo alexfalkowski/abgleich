@@ -1,4 +1,4 @@
-@manual @commands
+@manual @commands @review-threads
 Feature: Retire outdated review conversations
   Existing App conversations are maintained without another review request or AI inference.
 

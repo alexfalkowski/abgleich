@@ -101,6 +101,15 @@ When('a maintainer with {string} access comments {string}') do |permission, body
   @comment_response = Abgleich.deliver_comment(@comment_event)
 end
 
+When('a maintainer with {string} access posts these comments') do |permission, table|
+  Nonnative.start
+  @comment_deliveries = table.hashes.map do |row|
+    body = row.fetch('comment')
+    event = Abgleich.github.add_comment('contribution', permission:, body:)
+    [body, event.fetch(:comment).fetch('id'), Abgleich.deliver_comment(event).code]
+  end
+end
+
 When('GitHub delivers that comment') do
   Nonnative.start
   @comment_response = Abgleich.deliver_comment(@comment_event, signature: @signature)
@@ -161,6 +170,14 @@ end
 
 Then('the comment delivery should return HTTP {int}') do |status|
   expect(@comment_response.code).to eq(status), "expected comment delivery HTTP #{status}, got #{@comment_response.code}"
+end
+
+Then('every comment delivery should return HTTP {int} without feedback') do |expected_status|
+  @comment_deliveries.each do |body, id, status|
+    expect(status).to eq(expected_status), "expected HTTP #{expected_status} for comment #{body.inspect}, got #{status}"
+    reactions = Abgleich.github.comment_reactions(id)
+    expect(reactions).to be_empty, "expected no feedback for comment #{body.inspect}, got #{reactions.inspect}"
+  end
 end
 
 Then('the overlapping command should return HTTP 503 without feedback') do

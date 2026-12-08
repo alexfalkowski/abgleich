@@ -25,7 +25,7 @@ Use `make help` for commands and CI feature groups, such as
 and example groups, including their cases in the shared `features/review` files.
 Cases exercising multiple review commands belong to one group so they run once across CI.
 CI runs named groups in separate jobs. For a smaller local run, use the same
-targets, such as `make features-codereview-followups`,
+targets, such as `make features-codereview-followups`, `make features-codereview-threads`,
 `make features-secreview-results`, or `make features-reconciliation-events`.
 The broader targets, including `make features-codereview-results` and
 `make features-reconciliation`, run their full groups locally.

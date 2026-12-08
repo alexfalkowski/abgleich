@@ -266,7 +266,8 @@ workflows:
                 - codereview-followups
                 - codereview-findings
                 - codereview-requests
-                - codereview-processing
+                - codereview-execution
+                - codereview-threads
                 - secreview-results
                 - secreview-workflow
                 - testreview
