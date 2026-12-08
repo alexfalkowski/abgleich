@@ -52,6 +52,14 @@ features-codereview-requests:
 features-codereview-processing:
 	@$(MAKE) features tags="@codereview and not (@review-results or @review-requests)"
 
+# Run code-review inference, queue, recovery, and reporting features.
+features-codereview-execution:
+	@$(MAKE) features tags="@codereview and not (@review-results or @review-requests or @review-threads)"
+
+# Run code-review conversation maintenance features.
+features-codereview-threads:
+	@$(MAKE) features tags="@codereview and @review-threads and not (@review-results or @review-requests)"
+
 # Run security-review and shared review workflow features, including source access.
 features-secreview:
 	@$(MAKE) features tags="@secreview"

@@ -97,31 +97,24 @@ Feature: Keep pull requests current when GitHub reports changes
     And exactly 1 event check should finish
     And branch "other" should await its next scheduled sweep
 
-  Scenario Outline: Ignore unrelated notifications
+  Scenario: Ignore unrelated notifications
     Given GitHub has a stale auto-merge branch "feature"
-    When GitHub delivers a "<event>" notification with action "<action>"
-    Then the event delivery should return HTTP 204
-    And the notification should cause no repository check
+    When GitHub delivers these notifications
+      | event               | action          | status |
+      | ping                |                 | 204    |
+      | pull_request        | assigned        | 204    |
+      | pull_request        | a_future_action | 204    |
+      | pull_request_review | submitted       | 204    |
+      | check_run           | created         | 204    |
+      | check_suite         | completed       | 204    |
+      | status              | pending         | 204    |
+      | tag push            |                 | 204    |
+    Then each notification should return the expected HTTP status
+    And the notifications should cause no repository check
 
-    Examples:
-      | event               | action          |
-      | ping                |                 |
-      | pull_request        | assigned        |
-      | pull_request        | a_future_action |
-      | pull_request_review | submitted       |
-      | check_run           | created         |
-      | check_suite         | completed       |
-      | status              | pending         |
-      | tag push            |                 |
-
-  Scenario Outline: Reject untrusted repository notifications
+  Scenario: Reject untrusted repository notifications
     Given GitHub has a stale auto-merge branch "feature"
-    And the repository notification has "<problem>"
-    When GitHub delivers the repository notification
-    Then the event delivery should return HTTP <status>
-    And the notification should cause no repository check
-
-    Examples:
+    When GitHub delivers repository notifications with these problems
       | problem                 | status |
       | an invalid signature    | 401    |
       | a missing signature     | 401    |
@@ -131,6 +124,8 @@ Feature: Keep pull requests current when GitHub reports changes
       | no repository           | 403    |
       | inconsistent repository | 403    |
       | an invalid JSON body    | 400    |
+    Then each notification should return the expected HTTP status
+    And the notifications should cause no repository check
 
   Scenario Outline: Re-read current policy before acting on a notification
     Given GitHub has a stale auto-merge branch "feature"
