@@ -53,7 +53,12 @@ func (p *loggingProvider) Generate(ctx context.Context, prompt Prompt) (*Complet
 		fields = append(fields, "error", err)
 		if failure, ok := errors.AsType[*GenerationError](err); ok {
 			fields = append(fields, "http_status", failure.StatusCode,
-				"provider_code", failure.Code, "provider_type", failure.Type, "provider_request_id", failure.RequestID)
+				"provider_code", failure.Code, "provider_type", failure.Type,
+				"provider_request_id", failure.RequestID,
+			)
+			if failure.Turn > 0 {
+				fields = append(fields, "provider_turn", failure.Turn)
+			}
 		}
 
 		p.logger.Error("ai generation", fields...)

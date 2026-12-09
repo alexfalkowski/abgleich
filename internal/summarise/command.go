@@ -7,6 +7,7 @@ import (
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
 	"github.com/alexfalkowski/go-service/v3/strings"
+	"github.com/alexfalkowski/go-service/v3/time"
 	"github.com/alexfalkowski/go-signal/v2"
 )
 
@@ -103,8 +104,8 @@ func (c *Command) Handle(ctx context.Context, event *github.IssueCommentEvent) (
 		pullNumber: current.pullRequest.GetNumber(),
 		commentID:  current.commandComment.GetID(),
 	}
-	err = c.queue.Enqueue(key, func(ctx context.Context) error {
-		return c.process(ctx, current)
+	err = c.queue.Enqueue(key, func(ctx context.Context, _ int) (time.Duration, error) {
+		return 0, c.process(ctx, current)
 	})
 
 	return err == nil, err

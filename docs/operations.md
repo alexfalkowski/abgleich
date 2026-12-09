@@ -80,7 +80,7 @@ and successful token usage.
 response's name and returned text size in bytes, including when later inference fails.
 With no nonempty successful tool response, these are an empty name and zero bytes.
 Success logs at info and failure at error. Provider failures add `http_status`,
-`provider_code`, `provider_type`, and `provider_request_id` when available;
+`provider_code`, `provider_type`, `provider_request_id`, and `provider_turn` when available;
 codes and types must be recognized, and request IDs must match the supported format.
 Provider diagnostics exclude raw messages/responses, request bodies, URLs, source,
 and credentials.
@@ -123,7 +123,18 @@ ambiguous responses. Inference can repeat if generation finishes without publica
 
 ### 🔬 Code-review recovery
 
-Post a new `/ab codereview` after a restart loses pending work or an attempt fails.
+Abgleich retries a review once after a temporary provider rate limit, an
+unavailable provider, or a transient connection failure. It uses the original
+comment and revisions, and other ready reviews can proceed during the delay.
+The retry starts with a fresh job deadline. Abgleich adds jittered backoff to
+the provider's delay, accepting `Retry-After-Ms` or `Retry-After` in seconds
+(including fractions) or as an HTTP date. A delay beyond one minute,
+`X-Should-Retry: false`, quota exhaustion, a rejected request, or an expired
+review budget stops automatic recovery. These headers apply even if the
+response body stalls.
+
+Post a new `/ab codereview` after a restart loses pending work or a failure comment
+asks for another request.
 If the worker names a busy review on the PR, wait for it to finish before
 posting the command again. Use `/ab review` to request all configured reviews
 again. Each feature reuses its successful results and queues only missing work.
@@ -132,6 +143,9 @@ field, carry no successful-result marker and use ordinary failure comments. Thes
 show an emoji summary, a safe reason, and recovery advice. Collapsed **Failure details**
 identify the processing stage, original request, head/base SHAs, configured model,
 unavailable token usage, and available provider diagnostics described under [Telemetry](#-telemetry).
+They also show the provider turn and any positive provider delay when known.
+After a successful retry, the published token total is unavailable because the
+failed conversation has incomplete usage. The job log identifies failed retries.
 Unknown provider metadata and raw provider messages are withheld from comments.
 Before generation and publication,
 the worker reads complete discussion and native review history for matching App
@@ -163,16 +177,16 @@ findings remain historical output. See [review behavior](reviews.md#-ai-code-rev
 
 ### 🛡️ Security-review recovery
 
-Post a new `/ab secreview` after pending work is lost on restart or an attempt
-fails. The [code-review recovery rules](#-code-review-recovery) also apply here:
+Post a new `/ab secreview` after pending work is lost on restart or a failure
+comment asks for another request. The [code-review recovery rules](#-code-review-recovery) also apply here:
 complete discussion lookup, authenticated App results, revision-specific reuse,
 and no automatic retry of ambiguous publication. Security results use their own
 `secreview` marker, so other tasks do not suppress a security review.
 
 ### 🧪 Test-review recovery
 
-Post a new `/ab testreview` after pending work is lost on restart or an attempt
-fails, or use `/ab review` to request remaining configured reviews. The
+Post a new `/ab testreview` after pending work is lost on restart or a failure
+comment asks for another request. Use `/ab review` to request remaining configured reviews. The
 [code-review recovery rules](#-code-review-recovery) apply, with independent
 `testreview` result markers. Outstanding requests for changes from disabled
 features still apply when another feature considers approval. A later assessment

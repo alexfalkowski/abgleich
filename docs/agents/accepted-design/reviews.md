@@ -39,10 +39,18 @@ Recheck current authorization, PR eligibility, and both branch identities and
 revisions before source submission, each source tool lookup, each provider
 request, and publication. Discard stale results.
 
-Use one conversation bounded by its inference and job deadlines, without
-response storage, inference retries, fallback, execution tools, or a
-review-specific output-token cap. The conversation receives half the remaining
-feature job budget. Individual HTTP requests retain their own deadlines.
+Each attempt uses one conversation without response storage, fallback,
+execution tools, or a review-specific output-token cap. The conversation
+receives half the remaining feature job budget. Individual HTTP requests make
+one attempt and retain their own deadlines.
+
+Retry a failed review once for transient provider or connection failures.
+Keep the original comment, head, and base in the feature's bounded queue while
+other ready work can continue. Use a fresh job budget and repeat existing consent,
+revision, and result checks before running another conversation. Add about one
+second of jittered backoff to any provider `Retry-After` within the one-minute limit.
+Report terminal failures once. Quota exhaustion, expired conversation or job
+budgets, rejected requests, and ambiguous publication do not trigger a retry.
 
 Report the request, head and base SHAs, model, and actual provider token usage.
 Any missing usage makes the total unavailable. Keep billing credentials and

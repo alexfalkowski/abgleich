@@ -65,7 +65,14 @@ module Abgleich
     }.freeze
 
     REVIEW_FAILURES = {
-      'rate limiting' => [429, 'rate_limit_exceeded', 'rate_limit_error'],
+      'rate limiting' => [429, 'rate_limit_exceeded', 'rate_limit_error', { 'Retry-After' => '2' }],
+      'a rate limit longer than one minute' => [429, 'rate_limit_exceeded', 'rate_limit_error', { 'Retry-After' => '61' }],
+      'a fractional rate limit' => [429, 'rate_limit_exceeded', 'rate_limit_error', { 'Retry-After' => '60.5' }],
+      'a rate limit specified in milliseconds' => [429, 'rate_limit_exceeded', 'rate_limit_error',
+                                                   { 'Retry-After-Ms' => '61000', 'Retry-After' => '2' }],
+      'an explicit retry veto' => [503, 'server_error', 'server_error', { 'X-Should-Retry' => 'false', 'Retry-After' => '2' }],
+      'exhausted quota with a retry delay' => [429, 'insufficient_quota', 'insufficient_quota', { 'Retry-After' => '3' }],
+      'a failed response with a retry delay' => [200, 'server_error', 'server_error', { 'Retry-After' => '61' }],
       'an unavailable provider' => [503, 'server_error', 'server_error'],
       'invalid credentials' => [401, 'invalid_api_key', 'authentication_error'],
       'insufficient quota' => [429, 'insufficient_quota', 'insufficient_quota'],
@@ -84,6 +91,8 @@ module Abgleich
     post '/v1/responses' do
       payload = JSON.parse(request.body.read)
       mode = prepare_response(payload)
+      stalled_rejection(mode) if mode&.start_with?('stalled rejection:')
+      halt 200, stalled_response_body if mode == 'stalled first response body' && Abgleich.openai.requests.one?
       sleep 0.8 if mode == 'slow'
       # The 3s test job allows at most 1.5s for inference.
       sleep 2 if mode == 'timeout'
@@ -111,17 +120,46 @@ module Abgleich
 
     private
 
+    def stalled_rejection(mode)
+      status, delay = mode.end_with?('a long rate limit') ? [429, '61'] : [401, '2']
+      headers 'Retry-After' => delay
+      halt status, stalled_response_body
+    end
+
+    def stalled_response_body
+      stream do |body|
+        body << '{"status":'
+        sleep 2
+        body << '"completed"}'
+      end
+    end
+
     def prepare_response(payload)
       Abgleich.openai.record_request(payload, endpoint: request.script_name)
       mode = Abgleich.openai.mode
+      process_queued_retries if mode == 'two queued retries'
+      reject_review_request('an unavailable provider') if mode == 'temporary security outage' && first_security_request?(payload)
       reject_review_request(mode.delete_prefix('diagnostic ')) if mode&.start_with?('diagnostic ')
       mode
     end
 
+    def process_queued_retries
+      case Abgleich.openai.requests.length
+      when 1, 2, 5, 6 then reject_review_request('an unavailable provider')
+      when 3 then sleep 2 # Keep the worker busy until both backoffs expire.
+      end
+    end
+
+    def first_security_request?(payload)
+      payload.fetch('model') == 'test-security' && Abgleich.openai.requests.one? { |attempt| attempt.fetch('model') == 'test-security' }
+    end
+
     def reject_review_request(problem)
-      status, code, type = REVIEW_FAILURES.fetch(problem)
+      status, code, type, retry_headers = REVIEW_FAILURES.fetch(problem)
       request_id = problem == 'unrecognized diagnostics' ? 'req_sk-provider-secret' : 'req_0123456789abcdef0123456789abcdef'
       headers 'X-Request-Id' => request_id
+      headers retry_headers if retry_headers
+      halt 200, { status: 'failed', error: { code: } }.to_json if status == 200
       message = 'provider-private-detail nonnative-summary-key func Worker() bool @everyone <script> https://untrusted.invalid'
       halt status, { error: { code:, type:, message:, param: 'sk-provider-secret' } }.to_json
     end

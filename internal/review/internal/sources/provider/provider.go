@@ -37,6 +37,13 @@ type Repository interface {
 	ExternalUnavailable(label string) string
 }
 
+// Budget tracks cumulative source use for one accepted feature request across its attempts.
+// Each feature processes its attempts serially.
+type Budget struct {
+	// GemBytesRead counts Ruby registry downloads and archive reads, including rescans.
+	GemBytesRead int64
+}
+
 // Strategy supplies language or framework guidance and optional source tools
 // when the reviewed repository's paths match its selection rules.
 type Strategy interface {
@@ -48,7 +55,7 @@ type Strategy interface {
 	// content must never be loaded as instructions.
 	Guide() string
 
-	// Tools binds source lookups and fresh caches to one review. Implementations
+	// Tools binds source lookups and fresh caches to one attempt and charges its request budget. Implementations
 	// must not retain the repository or its consent state across reviews.
-	Tools(repository Repository) []ai.Tool
+	Tools(repository Repository, budget *Budget) []ai.Tool
 }

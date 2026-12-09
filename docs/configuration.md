@@ -444,8 +444,8 @@ rejected. Repeated source reads reuse the verified compressed archive within tha
 review; only the requested file or directory listing is retained from each scan.
 Source is shared only after the complete archive passes validation.
 
-Ruby source access shares one **32 MiB byte budget per review**, independently for
-each review. It counts registry metadata and downloads, compressed
+Each requested review feature has one **32 MiB Ruby source byte budget** across
+all its attempts. It counts registry metadata and downloads, compressed
 archive input, expanded data, and requested-file reads during every lookup,
 including cached rescans and discarded trailing data. This bounds decompression
 and retained source without separate file-count or excerpt limits. Known oversized downloads
@@ -462,8 +462,7 @@ Ruby source GETs allow one retry with jittered backoff by default. When
 `Retry-After` seconds or an HTTP date requires a longer wait than that backoff,
 the client returns the rate limit immediately. The review discloses unavailable source and continues
 under the normal verdict rules. There is no separate Ruby pacing or cooldown
-state, so one rate-limited lookup does not hold another review. Provider
-inference requests still never retry.
+state, so one rate-limited lookup does not hold another review.
 
 GitHub source access uses the App's installation token and is limited to the reviewed
 repository and the permitted submodules described above. Reviews do not browse arbitrary
@@ -504,6 +503,8 @@ github:
 
 Later runs read fresh state after a failed mutation. AI requests make one attempt
 regardless of `retry` settings. The inference and job budgets also bound AI requests.
+The review job can start a new conversation after a transient provider failure.
+See [review recovery](operations.md#-code-review-recovery).
 
 For deeper reviews, allow longer individual model requests alongside the feature
 job timeout. The default one-minute HTTP timeout can interrupt high-effort reasoning:

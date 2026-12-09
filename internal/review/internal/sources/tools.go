@@ -17,7 +17,7 @@ type sourceTools struct {
 
 // Tools binds repository and provider lookups to this session. Follow-ups can
 // read the pinned base to recheck prior evidence. Every lookup calls beforeLookup.
-func (s *Session) Tools(providers []provider.Strategy, includeBase bool, beforeLookup func(context.Context) error) []ai.Tool {
+func (s *Session) Tools(providers []provider.Strategy, budget *provider.Budget, includeBase bool, beforeLookup func(context.Context) error) []ai.Tool {
 	t := &sourceTools{session: s, beforeLookup: beforeLookup}
 	tools := []ai.Tool{
 		{
@@ -54,7 +54,7 @@ func (s *Session) Tools(providers []provider.Strategy, includeBase bool, beforeL
 	}
 
 	for _, strategy := range providers {
-		for _, tool := range strategy.Tools(t.session) {
+		for _, tool := range strategy.Tools(t.session, budget) {
 			call := tool.Call
 			tool.Call = func(ctx context.Context, input string) (string, error) {
 				if err := t.beforeLookup(ctx); err != nil {

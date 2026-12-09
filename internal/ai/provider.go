@@ -127,8 +127,9 @@ type provider struct {
 // refused, failed, empty, or unexpected output.
 // Task configuration and request budgets belong to the calling feature.
 func (p *provider) Generate(ctx context.Context, prompt Prompt) (*Completion, error) {
-	ctx, cancel := context.WithTimeout(ctx, prompt.GetTimeout())
+	ctx, cancel := context.WithTimeoutCause(ctx, prompt.GetTimeout(), errInferenceDeadline)
 	defer cancel()
+
 	params := responses.ResponseNewParams{
 		Model:        prompt.Model,
 		Instructions: openai.String(prompt.Instructions),
@@ -150,6 +151,9 @@ func (p *provider) Generate(ctx context.Context, prompt Prompt) (*Completion, er
 
 	completion, err := p.generate(ctx, prompt, params)
 	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) && errors.Is(context.Cause(ctx), errInferenceDeadline) {
+			return nil, requestFailure(ctx, errInferenceDeadline, nil)
+		}
 		return nil, err
 	}
 

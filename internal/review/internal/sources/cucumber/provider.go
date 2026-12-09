@@ -34,4 +34,4 @@ func (Provider) Matches(paths []string) bool {
 func (Provider) Guide() string { return guide }
 
 // Tools returns no tools because this provider only supplies framework guidance.
-func (Provider) Tools(provider.Repository) []ai.Tool { return nil }
+func (Provider) Tools(provider.Repository, *provider.Budget) []ai.Tool { return nil }

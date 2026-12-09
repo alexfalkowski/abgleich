@@ -53,12 +53,15 @@ The independent `codereview` job processes at most four queued requests serially
 a full queue returns HTTP 503. Accepted requests wake the job immediately.
 Requests from other PRs can wait in the queue. These queue runs process only
 manual requests; repository-wide thread maintenance retains its configured interval.
+After a transient provider failure, the job retries the affected review once using
+the original comment and revisions. A failure comment asks for a new command if
+recovery still needs a maintainer. See [review recovery](operations.md#-code-review-recovery).
 The complete source-lookup conversation uses
 half the remaining job budget, reserving time for final checks and publication.
 With the default two-minute job, that is at most one minute. Increase the feature
 `timeout` for deeper reviews; individual HTTP timeouts remain independent. Source is untrusted data; the model receives read-only
-source tools without GitHub credentials. Each review uses one conversation bounded by its deadline, with no
-response storage or automatic retries, and no review-specific output-token cap.
+source tools without GitHub credentials. Each attempt uses one conversation bounded
+by its deadline, with no response storage or review-specific output-token cap.
 Large changes can exceed provider context limits or worker deadlines.
 Reviews focus on the PR's changes and related source in the reviewed repository,
 with verified Go modules, Ruby gems, and Go language references available through the
@@ -296,7 +299,7 @@ slot before inference. It publishes the same native overview and inline
 conversations described for [code reviews](#-ai-code-reviews), and follows their
 safeguards for source handling, inference budgets, escaped replies, token usage,
 and consent/branch rechecks. It uses the same source-lookup conversation bounded by its deadline,
-without response storage, inference retries, fallback, or a review-specific output-token cap. It uses the same
+without response storage, fallback, or a review-specific output-token cap. It uses the same
 [verdict rules](#-ai-code-reviews) and never labels,
 merges, rebases, or executes code. Successful results are identified separately
 from summaries and other reviews for each PR head/base pair; these tasks can run

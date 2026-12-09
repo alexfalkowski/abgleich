@@ -2,8 +2,10 @@ package workflow
 
 import (
 	"github.com/alexfalkowski/abgleich/internal/github"
+	"github.com/alexfalkowski/abgleich/internal/review/internal/sources/provider"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
+	"github.com/alexfalkowski/go-service/v3/time"
 	"github.com/alexfalkowski/go-sync"
 )
 
@@ -91,7 +93,10 @@ func (a *admission) queueReviews(ctx context.Context, task *reviewTask, comments
 	}
 
 	for _, feature := range needed {
-		err := feature.queue.Enqueue(key, func(ctx context.Context) error { return feature.process(ctx, task) })
+		var budget provider.Budget
+		err := feature.queue.Enqueue(key, func(ctx context.Context, attempt int) (time.Duration, error) {
+			return feature.process(ctx, task, attempt, &budget)
+		})
 		if err != nil {
 			failures = errors.Join(failures, errors.Prefix(feature.profile.Name, err))
 		}
