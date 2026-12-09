@@ -81,8 +81,8 @@ func (*Provider) Matches(paths []string) bool {
 func (*Provider) Guide() string { return guide }
 
 // Tools binds Ruby lookup and an independent archive cache to one review.
-func (p *Provider) Tools(repository provider.Repository) []ai.Tool {
-	s := &session{provider: p, repository: repository}
+func (p *Provider) Tools(repository provider.Repository, budget *provider.Budget) []ai.Tool {
+	s := &session{provider: p, repository: repository, bytesRead: &budget.GemBytesRead}
 	return []ai.Tool{
 		{
 			Name: "read_ruby_dependency", Parameters: provider.Schema("manifest", "gem", "platform", "path", "start_line", "end_line"), Call: s.dependencyTool,
@@ -98,7 +98,7 @@ type session struct {
 	provider   *Provider
 	repository provider.Repository
 	gems       map[string][]byte
-	bytesRead  int64
+	bytesRead  *int64
 }
 
 func (s *session) dependencyTool(ctx context.Context, input string) (string, error) {

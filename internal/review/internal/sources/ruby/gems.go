@@ -38,13 +38,13 @@ func (s *session) rubyDependency(ctx context.Context, args rubyDependencyRequest
 	cacheKey := key + ":" + ref.checksum
 	archive := s.gems[cacheKey]
 	if archive == nil {
-		archive, err = s.provider.gem(ctx, ref, &s.bytesRead)
+		archive, err = s.provider.gem(ctx, ref, s.bytesRead)
 		if err != nil {
 			return strings.Empty, err
 		}
 	}
 
-	result, err := readGem(ctx, archive, args, &s.bytesRead)
+	result, err := readGem(ctx, archive, args, s.bytesRead)
 	if err != nil {
 		return strings.Empty, err
 	}

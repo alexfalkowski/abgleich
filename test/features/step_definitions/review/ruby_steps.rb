@@ -10,6 +10,11 @@ Given('Ruby dependency lookup encounters {string}') do |condition|
   Abgleich.openai.mode = "review source Ruby #{condition}"
 end
 
+Given('the AI provider fails once after reading a large Ruby gem') do
+  Abgleich.github.fail_with('Ruby repeated archive lookup')
+  Abgleich.openai.mode = 'review source Ruby retried lookup'
+end
+
 Given('Ruby dependency source is still downloading') do
   Abgleich.github.fail_with('Ruby slow download')
   Abgleich.openai.mode = 'review source Ruby single lookup'
@@ -52,6 +57,12 @@ Then('unverified Ruby source should be withheld after {int} registry requests') 
   expect(Abgleich.github.gem_requests.length).to eq(count), "expected #{count} requests for the rejected Ruby source"
   inspected = review_text('code').split('**Inspected source:**', 2).last.to_s
   expect(inspected).not_to include('example@1.2.3'), 'expected rejected gem source not to be recorded as inspected'
+end
+
+Then('only the first conversation should receive the verified Ruby source') do
+  requests = Abgleich.openai.requests
+  expect(review_source_results(requests.fetch(1)).join).to include('ruby-gem-source-context')
+  expect(review_source_results(requests.last).join).not_to include('ruby-gem-source-context')
 end
 
 Then('Ruby archive rescans should share the review byte budget') do

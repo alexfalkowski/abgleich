@@ -150,6 +150,9 @@ module Abgleich
     end
 
     def source_final_reply(payload, outputs, mode)
+      if mode == 'review source Ruby retried lookup' && Abgleich.openai.requests.length == 2
+        reject_review_request('an unavailable provider')
+      end
       reject_review_request('too much source') if mode == 'review source context limit'
 
       text = source_review_output(payload, outputs, mode)

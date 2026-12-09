@@ -1,13 +1,17 @@
 package ai
 
 import (
+	"fmt"
 	"math"
 
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/encoding/json"
 	"github.com/alexfalkowski/go-service/v3/errors"
+	"github.com/alexfalkowski/go-service/v3/net/http"
+	"github.com/alexfalkowski/go-service/v3/slices"
 	"github.com/alexfalkowski/go-service/v3/strings"
 	"github.com/openai/openai-go/v3"
+	"github.com/openai/openai-go/v3/option"
 	"github.com/openai/openai-go/v3/responses"
 )
 
@@ -42,7 +46,11 @@ func (p *provider) generate(ctx context.Context, prompt Prompt, params responses
 
 		if len(requested) == 0 {
 			if strings.IsEmpty(strings.TrimSpace(response.OutputText())) {
-				return nil, &GenerationError{Reason: "The AI provider returned an empty answer.", Recovery: "Check provider availability and model settings."}
+				return nil, &GenerationError{
+					Reason:   "The AI provider returned an empty answer.",
+					Recovery: "Check provider availability and model settings.",
+					Turn:     c.turn,
+				}
 			}
 
 			return &Completion{
@@ -66,6 +74,7 @@ type conversation struct {
 	usage    *Usage
 	input    responses.ResponseInputParam
 	prompt   Prompt
+	turn     int
 }
 
 func (c *conversation) configureTools() error {
@@ -93,7 +102,7 @@ func (c *conversation) configureTools() error {
 func (c *conversation) request(ctx context.Context) (*responses.Response, error) {
 	if c.prompt.BeforeRequest != nil {
 		if err := c.prompt.BeforeRequest(ctx); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("ai: check consent before provider turn %d: %w", c.turn+1, err)
 		}
 	}
 
@@ -101,16 +110,24 @@ func (c *conversation) request(ctx context.Context) (*responses.Response, error)
 		c.params.Input = responses.ResponseNewParamsInputUnion{OfInputItemList: c.input}
 	}
 
-	response, err := c.provider.service.New(ctx, c.params)
-	if ctx.Err() != nil {
-		return nil, requestFailure(ctx.Err())
-	}
-	if err != nil {
-		return nil, requestFailure(err)
+	c.turn++
+
+	var raw *http.Response
+	response, err := c.provider.service.New(ctx, c.params, option.WithResponseInto(&raw))
+	if cause := context.Cause(ctx); cause != nil {
+		err = cause
 	}
 
-	if err := validateResponse(response); err != nil {
-		return nil, err
+	var failure *GenerationError
+	if err != nil {
+		failure = requestFailure(ctx, err, raw)
+	} else {
+		failure = validateResponse(response)
+	}
+	if failure != nil {
+		failure.observeResponse(raw)
+		failure.Turn = c.turn
+		return nil, failure
 	}
 
 	return response, nil
@@ -132,12 +149,20 @@ func (c *conversation) accept(response *responses.Response) ([]responses.Respons
 		case itemMessage:
 			for _, content := range output.AsMessage().Content {
 				if content.Type != contentText {
-					return nil, &GenerationError{Reason: "The AI provider refused the request or returned unexpected content.", Recovery: "Check the model's supported capabilities and content policies."}
+					return nil, &GenerationError{
+						Reason:   "The AI provider refused the request or returned unexpected content.",
+						Recovery: "Check the model's supported capabilities and content policies.",
+						Turn:     c.turn,
+					}
 				}
 			}
 		case itemReasoning:
 		default:
-			return nil, &GenerationError{Reason: "The AI provider returned an unsupported response item.", Recovery: "Check the model's supported capabilities and the worker's provider integration."}
+			return nil, &GenerationError{
+				Reason:   "The AI provider returned an unsupported response item.",
+				Recovery: "Check the model's supported capabilities and the worker's provider integration.",
+				Turn:     c.turn,
+			}
 		}
 
 		if err := c.remember(output); err != nil {
@@ -157,7 +182,11 @@ func (c *conversation) remember(output responses.ResponseOutputItemUnion) error 
 
 	var item responses.ResponseInputItemUnion
 	if err := json.Unmarshal(strings.Bytes(output.RawJSON()), &item); err != nil {
-		return errors.New("ai: invalid conversation item")
+		return &GenerationError{
+			Reason:   "The AI provider returned an invalid conversation item.",
+			Recovery: "Check the model's supported responses and the worker's provider integration.",
+			Turn:     c.turn,
+		}
 	}
 
 	c.input = append(c.input, item.ToParam())
@@ -171,7 +200,11 @@ func (c *conversation) validateCall(call responses.ResponseFunctionToolCall) err
 	hasNamespace := !strings.IsEmpty(call.Namespace)
 	duplicate := c.seen[call.CallID]
 	if !registered || missingCallID || call.Async || hasNamespace || duplicate {
-		return errors.New("ai: unexpected or duplicate tool call")
+		return &GenerationError{
+			Reason:   "The AI provider returned an unexpected or duplicate tool call.",
+			Recovery: "Check the model's supported tools and the worker's provider integration.",
+			Turn:     c.turn,
+		}
 	}
 
 	c.seen[call.CallID] = true
@@ -187,7 +220,7 @@ func (c *conversation) call(ctx context.Context, requested []responses.ResponseF
 
 		result, err := c.tools[call.Name].Call(ctx, call.Arguments)
 		if err != nil {
-			return err
+			return fmt.Errorf("ai: source tool %s after provider turn %d: %w", call.Name, c.turn, err)
 		}
 
 		item := responses.ResponseInputItemParamOfFunctionCallOutput(result)
@@ -214,7 +247,7 @@ func (c *conversation) recordUsage(current *Usage) {
 	c.usage.OutputTokens += current.OutputTokens
 }
 
-func validateResponse(response *responses.Response) error {
+func validateResponse(response *responses.Response) *GenerationError {
 	if response == nil {
 		return &GenerationError{Reason: "The AI provider returned no response.", Recovery: "Check provider availability and the AI endpoint."}
 	}
@@ -231,10 +264,14 @@ func validateResponse(response *responses.Response) error {
 			code = knownProviderCode(responseCode.String())
 		}
 
-		return &GenerationError{
+		failure := &GenerationError{
 			Reason: "The AI provider returned an incomplete or failed response.", Code: code,
 			Recovery: "Check the provider code and model settings before sending another request.",
 		}
+		if slices.Contains([]ProviderErrorCode{codeRateLimit, codeServerError, codeServerOverloaded, codeSlowDown}, code) {
+			failure.Retryable = true
+		}
+		return failure
 	}
 
 	return nil

@@ -9,8 +9,8 @@ module Abgleich
     end
 
     # Return every source-tool result exactly as supplied to the model.
-    def review_source_results
-      Abgleich.openai.requests.last.fetch('input').filter_map do |item|
+    def review_source_results(request = Abgleich.openai.requests.last)
+      request.fetch('input').filter_map do |item|
         item.fetch('output') if item['type'] == 'function_call_output'
       end
     end

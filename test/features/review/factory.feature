@@ -16,6 +16,16 @@ Feature: Request every configured review
     And the security review should identify the request and revisions
     And exactly 2 requests should reach the AI service
 
+  Scenario: Retry only the failed review from an aggregate request
+    Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And the AI provider is temporarily unavailable for security review
+    When a maintainer with "write" access comments "/ab review"
+    Then the code review should identify the request and revisions
+    And the security review should identify the request and revisions with unavailable token usage
+    And each configured review should have exactly one result
+    And exactly 3 requests should reach the AI service
+    And no review failure comment should be posted
+
   Scenario: Accept every review within the delivery deadline when GitHub authorization is slow
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And all three review commands are enabled

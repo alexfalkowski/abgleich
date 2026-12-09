@@ -60,9 +60,9 @@ module Abgleich
       expect(body.delete('\\')).to include('api_key=example', 'token=example')
     end
 
-    def expect_review_usage(body, kind)
+    def expect_review_usage(body, kind, tokens)
       model = { 'code' => 'test\\-review', 'security' => 'test\\-security', 'test' => 'test\\-quality' }.fetch(kind)
-      expect(body).to include(model, '100', '40'), 'expected provider model and actual token usage'
+      expect(body).to include(model, "**Tokens:** #{tokens}"), 'expected provider model and usage for the whole review'
       expect(body).not_to include('$', 'Estimated token cost')
     end
 

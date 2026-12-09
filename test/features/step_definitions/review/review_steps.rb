@@ -221,7 +221,7 @@ Then(/^the (code|security) review should show "([^"]*)" in its usage details$/) 
   expect(body).not_to include('$', 'Estimated token cost')
 end
 
-Then(/^the (code|security|test) review should identify the request and revisions$/) do |kind|
+Then(/^the (code|security|test) review should identify the request and revisions( with unavailable token usage)?$/) do |kind, unavailable|
   body = wait_for_review(kind).fetch(:body)
   pull = Abgleich.github.pull_state('contribution')
   findings = {
@@ -232,7 +232,8 @@ Then(/^the (code|security|test) review should identify the request and revisions
   request = "#issuecomment-#{@comment_event.fetch(:comment).fetch('id')}"
   expect(body).to include(*findings)
   expect(body).to include(pull.dig(:head, :sha), pull.dig(:base, :sha), request)
-  expect_review_usage(body, kind)
+  tokens = unavailable ? 'Unavailable.' : '100 input (0 cached, 0 cache writes), 40 output'
+  expect_review_usage(body, kind, tokens)
   expect_review_scope(body)
   expect_no_automation_mutations
 end

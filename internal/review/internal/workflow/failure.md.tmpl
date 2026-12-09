@@ -23,7 +23,9 @@ Post a new `/ab {{.Command}}` request after recovery.
 
 **📊 Tokens:** Unavailable for this failed attempt.
 
-{{with .Provider}}**🌐 HTTP status:** {{if .StatusCode}}{{.StatusCode}}{{else}}Unavailable.{{end}}
+{{with .Provider}}{{if .Turn}}**Provider turn:** {{.Turn}}
+
+{{end}}**🌐 HTTP status:** {{if .StatusCode}}{{.StatusCode}}{{else}}Unavailable.{{end}}
 
 **🏷️ Provider code:** {{if .Code.IsDefined}}{{.Code.String | markdown}}{{else}}Unavailable or unrecognized.{{end}}
 
@@ -31,4 +33,6 @@ Post a new `/ab {{.Command}}` request after recovery.
 
 **🆔 Provider request ID:** {{if .RequestID}}{{.RequestID | markdown}}{{else}}Unavailable or unrecognized.{{end}}
 
-{{end}}</details>
+{{if gt .RetryAfter.Duration 0}}**Provider retry delay:** {{.RetryAfter.String}}
+
+{{end}}{{end}}</details>

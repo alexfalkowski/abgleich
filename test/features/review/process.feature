@@ -146,3 +146,12 @@ Feature: Process accepted reviews independently
     Then the competing request should identify the busy security review and explain how to retry
     And the queued security review should finish for the original request
     And exactly 2 requests should reach the AI service
+
+  @codereview
+  Scenario: Give simultaneous retries independent job deadlines
+    Given AI code reviews are configured for this repository
+    And four maintainers are waiting for code reviews
+    And two reviews need to retry while a third occupies the worker
+    When the AI service completes the active review
+    Then each failed retry should finish in its own code review job run
+    And exactly 6 requests should reach the AI service

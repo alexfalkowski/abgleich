@@ -158,6 +158,15 @@ Feature: Review Ruby with relevant guidance and pinned dependency source
     And the worker should remain healthy
 
   @codereview
+  Scenario: Charge work before a provider failure to the retried review's gem budget
+    Given the reviewed project uses "Ruby"
+    And the AI provider fails once after reading a large Ruby gem
+    When a maintainer with "write" access comments "/ab codereview"
+    Then the code review should disclose external source note "Ruby gem byte budget exceeded"
+    And only the first conversation should receive the verified Ruby source
+    And exactly 4 requests should reach the AI service
+
+  @codereview
   Scenario: Cancel an unfinished gem download during worker shutdown
     Given the reviewed project uses "Ruby"
     And Ruby dependency source is still downloading

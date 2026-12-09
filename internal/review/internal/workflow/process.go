@@ -4,9 +4,11 @@ import (
 	"fmt"
 
 	"github.com/alexfalkowski/abgleich/internal/review/internal/assessment"
+	"github.com/alexfalkowski/abgleich/internal/review/internal/sources/provider"
 	"github.com/alexfalkowski/abgleich/internal/scheduler"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
+	"github.com/alexfalkowski/go-service/v3/time"
 )
 
 // Ready signals accepted manual work for this command's existing job.
@@ -32,20 +34,33 @@ func (c *Command) Process(ctx context.Context) error {
 	return errors.Join(failures, c.threads.Reconcile(ctx))
 }
 
-func (c *Command) process(ctx context.Context, task *reviewTask) error {
+func (c *Command) process(ctx context.Context, task *reviewTask, attempt int, budget *provider.Budget) (time.Duration, error) {
 	current, reviews, err := c.recheck(ctx, task)
 	if err != nil || current == nil {
-		return task.processingError("request recheck", err)
+		return 0, task.processingError("request recheck", err)
 	}
 
 	review, err := c.collectEvidence(ctx, current, reviews)
 	if err != nil {
-		return task.processingError(stageSource.String(), c.reportFailure(ctx, current, stageSource, err))
+		return 0, task.processingError(stageSource.String(), c.reportFailure(ctx, current, stageSource, err))
 	}
 
-	completion, err := c.generateReview(ctx, current, review)
-	if err != nil || completion == nil {
-		return err
+	paths, err := review.source.Files(ctx)
+	if err != nil {
+		return 0, task.processingError(stageSource.String(), c.reportFailure(ctx, current, stageSource, err))
+	}
+
+	completion, err := c.generateReview(ctx, current, review, paths, budget)
+	if err != nil {
+		return c.generationFailed(ctx, current, attempt, err)
+	}
+	if err := ctx.Err(); err != nil {
+		return 0, task.processingError(stageGeneration.String(), err)
+	}
+
+	if attempt > 1 {
+		// Failed conversations have no complete usage record for the request.
+		completion.Usage = nil
 	}
 
 	draft, err := assessment.NewDraft(assessment.Input{
@@ -55,10 +70,10 @@ func (c *Command) process(ctx context.Context, task *reviewTask) error {
 		Marker: c.history(current).ResultMarker(), RequestID: current.comment.GetID(),
 	})
 	if err != nil {
-		return task.processingError(stageResult.String(), c.reportFailure(ctx, current, stageResult, err))
+		return 0, task.processingError(stageResult.String(), c.reportFailure(ctx, current, stageResult, err))
 	}
 
-	return task.processingError("publication", c.publishReview(ctx, current, draft, review))
+	return 0, task.processingError("publication", c.publishReview(ctx, current, draft, review))
 }
 
 func (t *reviewTask) processingError(stage string, err error) error {
