@@ -31,7 +31,11 @@ func (Provider) Matches(paths []string) bool {
 }
 
 // Guide returns worker-owned framework review instructions.
-func (Provider) Guide() string { return guide }
+func (Provider) Guide() string {
+	return guide
+}
 
 // Tools returns no tools because this provider only supplies framework guidance.
-func (Provider) Tools(provider.Repository, *provider.Budget) []ai.Tool { return nil }
+func (Provider) Tools(provider.Repository, *provider.Budget) []ai.Tool {
+	return nil
+}

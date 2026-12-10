@@ -1,6 +1,8 @@
 package pr
 
 import (
+	_ "embed"
+
 	"github.com/alexfalkowski/abgleich/internal/github"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
@@ -8,6 +10,9 @@ import (
 
 // ErrWriteAccessRequired indicates the event actor lacks repository write access.
 var ErrWriteAccessRequired = errors.New("pr: the pull request author needs repository write access")
+
+//go:embed ready.md
+var reviewGuide string
 
 func readyHandler(service github.Service) Handler {
 	return func(ctx context.Context, event *github.PullRequestEvent) error {
@@ -28,6 +33,6 @@ func readyHandler(service github.Service) Handler {
 			return ErrWriteAccessRequired
 		}
 
-		return service.AddComment(ctx, repo, pull.GetNumber(), "/ab review")
+		return service.AddComment(ctx, repo, pull.GetNumber(), reviewGuide)
 	}
 }

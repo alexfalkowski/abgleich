@@ -1,15 +1,15 @@
 @manual @commands @codereview @review-requests
-Feature: Post a review command when a draft is marked ready
-  The worker posts a review command when a draft author marks a contribution ready.
+Feature: Explain how to request reviews when a draft is marked ready
+  The worker posts a review guide when a draft author marks a contribution ready.
 
   Background:
     Given GitHub App comment commands are configured
 
-  Scenario Outline: Post the review command only when the author marks a same-repository draft ready
+  Scenario Outline: Post the review guide only when the author marks a same-repository draft ready
     Given a contribution from "<source>" by a maintainer
     When GitHub reports "<action>" from "<sender>" with "write" access
     Then the ready notification should return HTTP 204
-    And the App should have posted <count> review command comments
+    And the App should have posted <count> review guides
 
     Examples:
       | source         | sender             | action           | count |
@@ -22,17 +22,17 @@ Feature: Post a review command when a draft is marked ready
     Given a contribution from "the repository" by a maintainer
     When GitHub reports "ready_for_review" from "the author" with "read" access
     Then the ready notification should return HTTP 403
-    And the App should have posted 0 review command comments
+    And the App should have posted 0 review guides
 
   Scenario: Reject a ready notification when the App installation is suspended
     Given a contribution from "the repository" by a maintainer
     And GitHub reports "suspended installation"
     When GitHub reports "ready_for_review" from "the author" with "write" access
     Then the ready notification should return HTTP 503
-    And the App should have posted 0 review command comments
+    And the App should have posted 0 review guides
 
-  Scenario Outline: Ignore review reminders posted by the App
-    Given the App has posted a review reminder on a pull request
+  Scenario Outline: Ignore legacy command reminders posted by the App
+    Given the App has posted a bare review command on a pull request
     When GitHub delivers the reminder with <count> human review requests in progress
     Then the App should acknowledge the reminder without reacting to it
 
