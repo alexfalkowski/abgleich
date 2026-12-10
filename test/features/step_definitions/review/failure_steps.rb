@@ -59,11 +59,11 @@ Then('its failure comment should be posted once') do
 end
 
 Then('its failure details should show a provider retry delay of {string}') do |delay|
-  expect(@failure_body).to include("**Provider retry delay:** #{delay}")
+  expect(@failure_body.lines(chomp: true)).to include("  - **⏳ Provider retry delay:** #{delay}")
 end
 
 Then('the failure should identify provider turn {int}') do |turn|
-  expect(@failure_body).to include("**Provider turn:** #{turn}")
+  expect(@failure_body.lines(chomp: true)).to include("  - **🔢 Provider turn:** #{turn}")
   expect(Abgleich.logs).to include(a_hash_including('msg' => 'ai generation', 'level' => 'error', 'provider_turn' => turn))
 end
 
@@ -88,7 +88,8 @@ Then('the provider failure diagnostics should be:') do |table|
   expected['provider_request_id'] = 'req_0123456789abcdef0123456789abcdef'
   expected['provider_request_id'] = '' if Abgleich.openai.mode == 'diagnostic unrecognized diagnostics'
   wait_for { Abgleich.logs }.to include(a_hash_including('msg' => 'ai generation', 'level' => 'error', 'provider_turn' => 1, **expected))
-  expect(@failure_body).to include("**🌐 HTTP status:** #{expected.fetch('http_status')}", '**Provider turn:** 1')
+  diagnostics = ['- **🔌 Provider:** openai', '  - **🔢 Provider turn:** 1', "  - **🌐 HTTP status:** #{expected.fetch('http_status')}"]
+  expect(@failure_body).to include(diagnostics.join("\n"))
   expected.except('http_status').each_value do |value|
     expect(@failure_body).to include(value.gsub('_', '\\_')) unless value.empty?
   end

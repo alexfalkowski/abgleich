@@ -50,6 +50,9 @@ type IssueComment = github.IssueComment
 // IssueCommentEvent aliases [github.IssueCommentEvent] for verified deliveries.
 type IssueCommentEvent = github.IssueCommentEvent
 
+// PullRequestEvent aliases [github.PullRequestEvent] for verified deliveries.
+type PullRequestEvent = github.PullRequestEvent
+
 // User aliases [github.User] for current command-author permission checks.
 type User = github.User
 

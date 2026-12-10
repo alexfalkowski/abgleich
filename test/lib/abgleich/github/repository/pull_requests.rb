@@ -115,7 +115,7 @@ module Abgleich
         { number:, node_id: "PR_#{@generation}_#{repository}_#{number}",
           changed_files: 3, title: 'Improve the worker', body: 'Keep processing predictable.',
           state: options.fetch(:state, 'open'), draft: options.fetch(:draft, false), merged: false, actions: [],
-          user: { login: options.fetch(:author, 'author') }, mergeable: options.fetch(:mergeable, true),
+          user: { login: options.fetch(:author, 'author'), id: options[:author_id] }.compact, mergeable: options.fetch(:mergeable, true),
           mergeable_state: options.fetch(:mergeable_state, 'blocked'),
           labels: options.fetch(:labels, []).map { |name| { name: } },
           automation_events: options.fetch(:labels, []).map { |name| automation_event('LabeledEvent', 1, name) },

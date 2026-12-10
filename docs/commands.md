@@ -6,8 +6,9 @@
 
 With [webhooks configured](configuration.md#-comment-webhooks), post a new PR comment containing
 exactly `/ab automerge`, `/ab status`, `/ab summarise`, `/ab review`,
-`/ab codereview`, `/ab secreview`, or `/ab testreview`. Commands are case-sensitive and allow surrounding whitespace. Extra text and unknown commands
-are ignored without reactions. Edited comments and bot authors do not authorize
+`/ab codereview`, `/ab secreview`, or `/ab testreview`. Commands are case-sensitive and allow surrounding whitespace.
+The worker ignores extra text, unknown commands, and bot-authored comments
+before taking a delivery slot or adding reactions. Edited comments do not authorize
 requests. Mention-based commands are unsupported. The worker re-reads the comment
 and PR and checks the author's current write or admin permission. The App reacts
 on the original comment:
@@ -62,8 +63,12 @@ A comment command can also return 403 or 429 when GitHub reports a secondary
 rate limit. A command deferred by an active cooldown or by cached GitHub quota
 returns 429. Check the [cooldown logs](operations.md#-telemetry) for the
 secondary-limit deadline before retrying.
-Repository notifications queue without waiting for GitHub; 204 confirms queue
-acceptance, not a completed check. Monitor event-check logs for the later outcome.
+Repository notifications queue an automation check. A ready-for-review delivery
+from the author of a same-repository PR also waits for the App to verify access
+and post `/ab review`. A denied permission or GitHub error can therefore return
+a non-success response after the check is queued. Monitor event-check logs for
+the reconciliation outcome. Before redelivering a ready event, confirm that its
+repository name and PR number still identify the intended pull request.
 
 Automerge, status, and summary each have one delivery slot per process. An
 overlapping delivery of the same command returns HTTP 503. Different commands

@@ -9,30 +9,18 @@ Post a new `/ab {{.Command}}` request after recovery.
 <details>
 <summary>🔎 Failure details</summary>
 
-**📍 Stage:** {{.Stage.String}}
-
-[💬 {{.Title}} request](#issuecomment-{{.RequestID}})
-
-**🔖 Head:** `{{.HeadSHA}}`
-
-**🔖 Base:** `{{.BaseSHA}}`
-
-**🧠 Model:** {{.Model | markdown}}
-
-**🔌 Provider:** {{.Connection | markdown}}
-
-**📊 Tokens:** Unavailable for this failed attempt.
-
-{{with .Provider}}{{if .Turn}}**Provider turn:** {{.Turn}}
-
-{{end}}**🌐 HTTP status:** {{if .StatusCode}}{{.StatusCode}}{{else}}Unavailable.{{end}}
-
-**🏷️ Provider code:** {{if .Code.IsDefined}}{{.Code.String | markdown}}{{else}}Unavailable or unrecognized.{{end}}
-
-**🧩 Provider type:** {{if .Type.IsDefined}}{{.Type.String | markdown}}{{else}}Unavailable or unrecognized.{{end}}
-
-**🆔 Provider request ID:** {{if .RequestID}}{{.RequestID | markdown}}{{else}}Unavailable or unrecognized.{{end}}
-
-{{if gt .RetryAfter.Duration 0}}**Provider retry delay:** {{.RetryAfter.String}}
-
-{{end}}{{end}}</details>
+- **📍 Stage:** {{.Stage.String}}
+- [💬 {{.Title}} request](#issuecomment-{{.RequestID}})
+- **🔖 Head:** `{{.HeadSHA}}`
+- **🔖 Base:** `{{.BaseSHA}}`
+- **🧠 Model:** {{.Model | markdown}}
+- **📊 Tokens:** Unavailable for this failed attempt.
+- **🔌 Provider:** {{.Connection | markdown}}
+{{with .Provider}}{{if .Turn}}  - **🔢 Provider turn:** {{.Turn}}
+{{end}}  - **🌐 HTTP status:** {{if .StatusCode}}{{.StatusCode}}{{else}}Unavailable.{{end}}
+  - **🏷️ Provider code:** {{if .Code.IsDefined}}{{.Code.String | markdown}}{{else}}Unavailable or unrecognized.{{end}}
+  - **🧩 Provider type:** {{if .Type.IsDefined}}{{.Type.String | markdown}}{{else}}Unavailable or unrecognized.{{end}}
+  - **🆔 Provider request ID:** {{if .RequestID}}{{.RequestID | markdown}}{{else}}Unavailable or unrecognized.{{end}}
+{{if gt .RetryAfter.Duration 0}}  - **⏳ Provider retry delay:** {{.RetryAfter.String}}
+{{end}}{{end}}
+</details>

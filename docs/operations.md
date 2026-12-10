@@ -108,11 +108,14 @@ permission failures when reading CI evidence leave repair to the scheduled sweep
 
 ### 💬 Webhook recovery
 
-GitHub does not automatically redeliver failures. Inspect App delivery results
-and redeliver after recovery; current state is re-read. Scheduled sweeps recover
-automation state after missed, rejected, or lost repository notifications, but
-they do not replay comment commands. Ambiguous label responses are not
-automatically retried.
+GitHub does not automatically redeliver failures. Inspect the App delivery result
+before redelivering after recovery. For a ready-for-review event, confirm that
+the original repository name and PR number still identify the intended contribution.
+Check its discussion and redeliver only if the App's `/ab review` reminder is missing.
+
+Scheduled sweeps recover automation state after missed, rejected, or lost
+repository notifications by checking current state. Comment commands require
+their own delivery. Ambiguous label responses are not automatically retried.
 
 ### 📝 Summary recovery
 

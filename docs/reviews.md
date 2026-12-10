@@ -9,6 +9,12 @@ reviews. It uses the existing [review configuration](configuration.md#-code-revi
 and needs no additional setting or job. Omitted review features are skipped;
 with no reviews configured, the command receives rejection feedback.
 
+With the **Pull request** [webhook subscription](configuration.md#-comment-webhooks),
+the App posts `/ab review` when a PR author with write access marks a draft ready.
+The comment applies to PRs with both branches in the repository. Abgleich's
+built-in command handler requires a human author. Redelivery can post the App
+comment again.
+
 The original unedited human comment authorizes source sharing for every enabled
 review. The command checks current consent and PR eligibility once for all features
 within the webhook deadline. Each workflow independently rechecks current

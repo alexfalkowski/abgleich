@@ -4,6 +4,7 @@ import (
 	"github.com/alexfalkowski/abgleich/internal/automerge"
 	"github.com/alexfalkowski/abgleich/internal/commands"
 	"github.com/alexfalkowski/abgleich/internal/github"
+	"github.com/alexfalkowski/abgleich/internal/pr"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
 	"github.com/alexfalkowski/go-service/v3/net/http"
@@ -20,11 +21,14 @@ type HandlerParams struct {
 	// Webhook verifies signed deliveries; nil disables handler construction.
 	Webhook *github.Webhook
 
-	// Dispatcher routes authorized comment commands and supplies reaction feedback.
-	Dispatcher *commands.Dispatcher
+	// Commands routes authorized comment commands and supplies reaction feedback.
+	Commands *commands.Dispatcher
 
-	// Coordinator queues repository notifications without waiting for remote reconciliation.
-	Coordinator *automerge.Coordinator
+	// PullRequests dispatches verified pull request events to registered handlers.
+	PullRequests *pr.Dispatcher
+
+	// Automerge queues repository notifications without waiting for remote reconciliation.
+	Automerge *automerge.Coordinator
 
 	// Logger records delivery processing failures.
 	Logger *logger.Logger
@@ -37,16 +41,20 @@ func NewHandler(params HandlerParams) *Handler {
 		return nil
 	}
 
-	return &Handler{webhook: params.Webhook, dispatcher: params.Dispatcher, coordinator: params.Coordinator, logger: params.Logger}
+	return &Handler{
+		webhook: params.Webhook, commands: params.Commands, automerge: params.Automerge,
+		logger: params.Logger, pullRequests: params.PullRequests,
+	}
 }
 
 // Handler verifies GitHub deliveries before dispatching comments or queueing
 // repository checks. Ignored, queued, and completed deliveries return HTTP 204.
 type Handler struct {
-	webhook     *github.Webhook
-	dispatcher  *commands.Dispatcher
-	coordinator *automerge.Coordinator
-	logger      *logger.Logger
+	webhook      *github.Webhook
+	commands     *commands.Dispatcher
+	pullRequests *pr.Dispatcher
+	automerge    *automerge.Coordinator
+	logger       *logger.Logger
 }
 
 // ServeHTTP bounds processing by the webhook budget. The shared HTTP transport
@@ -75,13 +83,21 @@ func (h *Handler) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 }
 
 func (h *Handler) handle(ctx context.Context, delivery *github.Delivery) error {
-	if delivery.Comment != nil {
-		return h.dispatcher.Handle(ctx, delivery.Comment)
+	// Queue reconciliation before the synchronous handlers make GitHub calls.
+	if delivery.Repository != "" {
+		h.automerge.Enqueue(delivery.Repository)
 	}
 
-	h.coordinator.Enqueue(delivery.Repository)
+	switch {
+	case delivery.Comment != nil:
+		return h.commands.Handle(ctx, delivery.Comment)
 
-	return nil
+	case delivery.PullRequest != nil:
+		return h.pullRequests.Handle(ctx, delivery.PullRequest)
+
+	default:
+		return nil
+	}
 }
 
 func (h *Handler) writeError(ctx context.Context, res http.ResponseWriter, err error) {

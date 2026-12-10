@@ -24,10 +24,13 @@ var ErrIgnoredDelivery = errors.New("github: delivery does not require processin
 
 // Delivery routes a verified comment command or repository notification.
 // Repository is only a discovery hint; current settings and PR state must be read
-// from GitHub before automation. Comment is nil for repository notifications.
+// from GitHub before automation.
 type Delivery struct {
 	// Comment contains the verified comment event, or nil for a repository notification.
 	Comment *IssueCommentEvent
+
+	// PullRequest contains the verified event, or nil for other delivery types.
+	PullRequest *PullRequestEvent
 
 	// Repository is a verified owner/repository discovery hint whose live state must be re-read.
 	Repository string
@@ -110,6 +113,10 @@ func (w *Webhook) readComment(event *IssueCommentEvent) (*Delivery, error) {
 
 	if err := w.validateComment(event); err != nil {
 		return nil, err
+	}
+
+	if event.GetComment().GetUser().GetType() == UserBot {
+		return nil, ErrIgnoredDelivery
 	}
 
 	return &Delivery{Comment: event}, nil
