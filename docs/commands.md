@@ -64,11 +64,12 @@ rate limit. A command deferred by an active cooldown or by cached GitHub quota
 returns 429. Check the [cooldown logs](operations.md#-telemetry) for the
 secondary-limit deadline before retrying.
 Repository notifications queue an automation check. A ready-for-review delivery
-from the author of a same-repository PR also waits for the App to verify access
-and post a review command guide. A denied permission or GitHub error can therefore
-return a non-success response after the check is queued. Monitor event-check logs for
-the reconciliation outcome. Before redelivering a ready event, confirm that its
-repository name and PR number still identify the intended pull request.
+for a same-repository PR also waits for the App to verify the sender's write or
+admin access and post a review command guide. A denied permission or GitHub
+error can therefore return a non-success response after the check is queued.
+Monitor event-check logs for the reconciliation outcome. Before redelivering a
+ready event, confirm that its repository name and PR number still identify the
+intended pull request.
 
 Automerge, status, and summary each have one delivery slot per process. An
 overlapping delivery of the same command returns HTTP 503. Different commands
