@@ -112,6 +112,12 @@ Feature: Keep pull requests current when GitHub reports changes
     Then each notification should return the expected HTTP status
     And the notifications should cause no repository check
 
+  Scenario: Skip repository checks for PR comments
+    Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    When a maintainer with "write" access comments "Looks good"
+    Then the comment delivery should return HTTP 204
+    And the notifications should cause no repository check
+
   Scenario: Reject untrusted repository notifications
     Given GitHub has a stale auto-merge branch "feature"
     When GitHub delivers repository notifications with these problems

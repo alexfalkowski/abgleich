@@ -27,14 +27,8 @@ func (w *Webhook) readEvent(event any) (*Delivery, error) {
 	case *github.IssueCommentEvent:
 		return w.readComment(event)
 
-	case *github.PullRequestEvent:
-		switch event.GetAction() {
-		case actionOpened, actionReopened, actionSynchronize,
-			actionReadyForReview, actionConvertedToDraft, actionEdited,
-			actionLabeled, actionUnlabeled, actionAutoMergeEnabled,
-			actionAutoMergeDisabled, actionClosed:
-			return w.repositoryDelivery(event.GetInstallation(), event.GetRepo())
-		}
+	case *PullRequestEvent:
+		return w.readPullRequest(event)
 
 	case *github.PushEvent:
 		if strings.HasPrefix(event.GetRef(), branchPrefix) {
@@ -54,6 +48,25 @@ func (w *Webhook) readEvent(event any) (*Delivery, error) {
 	}
 
 	return nil, ErrIgnoredDelivery
+}
+
+func (w *Webhook) readPullRequest(event *PullRequestEvent) (*Delivery, error) {
+	switch event.GetAction() {
+	case actionOpened, actionReopened, actionSynchronize,
+		actionReadyForReview, actionConvertedToDraft, actionEdited,
+		actionLabeled, actionUnlabeled, actionAutoMergeEnabled,
+		actionAutoMergeDisabled, actionClosed:
+	default:
+		return nil, ErrIgnoredDelivery
+	}
+
+	delivery, err := w.repositoryDelivery(event.GetInstallation(), event.GetRepo())
+	if err != nil {
+		return nil, err
+	}
+
+	delivery.PullRequest = event
+	return delivery, nil
 }
 
 func (w *Webhook) repositoryDelivery(installation *github.Installation, repo repositoryIdentity) (*Delivery, error) {
