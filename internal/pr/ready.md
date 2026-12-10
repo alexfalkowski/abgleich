@@ -10,3 +10,6 @@ If you have write or admin access, post a new PR comment containing only the com
 | 🧪 Test quality | `/ab testreview` | Whether tests cover changed behavior. |
 
 Open the completed review in this PR's **Conversation** tab. Inline findings link to the changed lines.
+
+> [!WARNING]
+> Leave your review command comment unedited. Editing it cancels queued or running reviews, even if the command text stays the same. To retry, post a new comment with the same command.

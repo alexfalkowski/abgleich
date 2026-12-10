@@ -52,6 +52,9 @@ Then('the App should have posted {int} review guides') do |count|
                             '| 🔍 All enabled reviews | `/ab review` |', '| 🔬 Code | `/ab codereview` | Correctness and regressions',
                             '| 🛡️ Security | `/ab secreview` | Security issues',
                             '| 🧪 Test quality | `/ab testreview` | Whether tests cover changed behavior')
+    warning = body.split("\n\n").last
+    expect(warning).to start_with("> [!WARNING]\n> ")
+    expect(warning).to include('Editing it cancels queued or running reviews', 'post a new comment with the same command')
   end
 end
 
