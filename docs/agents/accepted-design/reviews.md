@@ -29,11 +29,11 @@ commands. If a feature fails or its queue is full with other PRs, retain work
 accepted by the other features. Overall acceptance requires at least one enabled
 feature and acceptance by every requested feature.
 
-Post a guide to the review commands when a PR author with current write access
-marks a same-repository draft ready. The PR dispatcher routes the verified GitHub
-event to the registered comment handler. The handler checks permission and
-posts through `github.Service` within the webhook deadline. Human comment
-authorization governs review requests.
+Post a guide to the review commands when an account with current write or admin
+access, including a CI account, marks a same-repository draft ready. The PR
+dispatcher routes the verified GitHub event to the registered comment handler.
+The handler checks the sender's permission and posts through `github.Service`
+within the webhook deadline. Human comment authorization governs review requests.
 
 [Review factory](../../../internal/review/internal/workflow/factory.go) ·
 [Authorization scenarios](../../../test/features/review/authorization.feature) ·

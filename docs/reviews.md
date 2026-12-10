@@ -10,9 +10,9 @@ and needs no additional setting or job. Omitted review features are skipped;
 with no reviews configured, the command receives rejection feedback.
 
 With the **Pull request** [webhook subscription](configuration.md#-comment-webhooks),
-the App posts a guide to the review commands when a PR author with write access
-marks a draft ready. The guide describes each review type and where to find the
-completed review.
+the App posts a guide to the review commands when an account with current write
+or admin access marks a draft ready. This includes CI accounts with that access.
+The guide describes each review type and where to find the completed review.
 The comment applies to PRs with both branches in the repository. Abgleich's
 built-in command handler requires a human author. Redelivery can post the App
 comment again.

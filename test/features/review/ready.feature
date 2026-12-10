@@ -1,26 +1,27 @@
 @manual @commands @codereview @review-requests
 Feature: Explain how to request reviews when a draft is marked ready
-  The worker posts a review guide when a draft author marks a contribution ready.
+  The worker posts a review guide when an account with write access marks a same-repository draft ready.
 
   Background:
     Given GitHub App comment commands are configured
 
-  Scenario Outline: Post the review guide only when the author marks a same-repository draft ready
+  Scenario Outline: Post the review guide for a same-repository draft marked ready by a writer
     Given a contribution from "<source>" by a maintainer
     When GitHub reports "<action>" from "<sender>" with "write" access
     Then the ready notification should return HTTP 204
     And the App should have posted <count> review guides
 
     Examples:
-      | source         | sender             | action           | count |
-      | the repository | the author         | ready_for_review | 1     |
-      | the repository | the author         | opened           | 0     |
-      | the repository | another maintainer | ready_for_review | 0     |
-      | a fork         | the author         | ready_for_review | 0     |
+      | source         | sender          | action           | count |
+      | the repository | the author      | ready_for_review | 1     |
+      | the repository | the author      | opened           | 0     |
+      | the repository | another account | ready_for_review | 1     |
+      | the repository | a CI bot        | ready_for_review | 1     |
+      | a fork         | the author      | ready_for_review | 0     |
 
-  Scenario: Require the author to have write access
+  Scenario: Require repository write access to trigger the guide
     Given a contribution from "the repository" by a maintainer
-    When GitHub reports "ready_for_review" from "the author" with "read" access
+    When GitHub reports "ready_for_review" from "another account" with "read" access
     Then the ready notification should return HTTP 403
     And the App should have posted 0 review guides
 

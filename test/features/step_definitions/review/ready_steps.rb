@@ -4,12 +4,6 @@ Given('a contribution from {string} by a maintainer') do |source|
   Abgleich.github.add_pull('contribution', author: 'maintainer', author_id: 77, fork: source == 'a fork', auto_merge: false, current: true)
 end
 
-When('GitHub reports {string} from {string} with {string} access') do |action, actor, permission|
-  pull = Abgleich.github.pull_state('contribution')
-  sender = actor == 'the author' ? pull.fetch(:user) : { login: 'another-maintainer', id: 88 }
-  @ready_response = deliver_pull_request_event(action, pull, sender, permission)
-end
-
 Given('the App has posted a bare review command on a pull request') do
   Abgleich.use_config('codereview')
   pull = Abgleich.github.add_pull('contribution', auto_merge: false, current: true)
@@ -18,6 +12,16 @@ Given('the App has posted a bare review command on a pull request') do
   issue = { number:, pull_request: {} }
   @comment_event = Abgleich.github.repository_notification(action: 'created').merge(issue:, comment: reminder)
   Nonnative.start
+end
+
+When('GitHub reports {string} from {string} with {string} access') do |action, actor, permission|
+  pull = Abgleich.github.pull_state('contribution')
+  sender = {
+    'the author' => pull.fetch(:user).merge(type: 'User'),
+    'another account' => { login: 'another-maintainer', id: 88, type: 'User' },
+    'a CI bot' => { login: 'ci[bot]', id: 99, type: 'Bot' }
+  }.fetch(actor)
+  @ready_response = deliver_pull_request_event(action, pull, sender, permission)
 end
 
 When('GitHub delivers the reminder with {int} human review requests in progress') do |count|
@@ -53,7 +57,7 @@ end
 
 def deliver_pull_request_event(action, pull, sender, permission)
   Abgleich.github.set_collaborator(sender.fetch(:login), id: sender.fetch(:id), permission:)
-  event = Abgleich.github.repository_notification(action:).merge(pull_request: pull, sender: sender.merge(type: 'User'))
+  event = Abgleich.github.repository_notification(action:).merge(pull_request: pull, sender:)
   Nonnative.start
   Abgleich.deliver_event('pull_request', event)
 end
