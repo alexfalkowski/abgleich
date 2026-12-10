@@ -65,8 +65,8 @@ returns 429. Check the [cooldown logs](operations.md#-telemetry) for the
 secondary-limit deadline before retrying.
 Repository notifications queue an automation check. A ready-for-review delivery
 from the author of a same-repository PR also waits for the App to verify access
-and post `/ab review`. A denied permission or GitHub error can therefore return
-a non-success response after the check is queued. Monitor event-check logs for
+and post a review command guide. A denied permission or GitHub error can therefore
+return a non-success response after the check is queued. Monitor event-check logs for
 the reconciliation outcome. Before redelivering a ready event, confirm that its
 repository name and PR number still identify the intended pull request.
 

@@ -51,6 +51,7 @@ func Register(params RegisterParams) error {
 	if err != nil {
 		return err
 	}
+
 	factory := workflow.NewFactory(workflow.FactoryParams{
 		GitHub: params.GitHub, Providers: params.Providers, Sources: registry, Authorizer: params.Authorizer,
 	})
@@ -59,10 +60,12 @@ func Register(params RegisterParams) error {
 	if err != nil {
 		return err
 	}
+
 	securityCommand, err := sec.NewCommand(sec.CommandParams{Config: secConfig(params.Config), Workflow: factory})
 	if err != nil {
 		return err
 	}
+
 	testCommand, err := test.NewCommand(test.CommandParams{Config: testConfig(params.Config), Workflow: factory})
 	if err != nil {
 		return err
@@ -71,11 +74,14 @@ func Register(params RegisterParams) error {
 	if err := code.Register(params.Dispatcher, params.Scheduler, codeCommand); err != nil {
 		return err
 	}
+
 	if err := sec.Register(params.Dispatcher, params.Scheduler, securityCommand); err != nil {
 		return err
 	}
+
 	if err := test.Register(params.Dispatcher, params.Scheduler, testCommand); err != nil {
 		return err
 	}
-	return registerAggregate(params.Dispatcher, factory)
+
+	return params.Dispatcher.RegisterConcurrent(workflow.ReviewCommand, factory)
 }

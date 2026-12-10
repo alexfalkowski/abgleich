@@ -29,8 +29,8 @@ commands. If a feature fails or its queue is full with other PRs, retain work
 accepted by the other features. Overall acceptance requires at least one enabled
 feature and acceptance by every requested feature.
 
-Post `/ab review` when a PR author with current write access marks a
-same-repository draft ready. The PR dispatcher routes the verified GitHub
+Post a guide to the review commands when a PR author with current write access
+marks a same-repository draft ready. The PR dispatcher routes the verified GitHub
 event to the registered comment handler. The handler checks permission and
 posts through `github.Service` within the webhook deadline. Human comment
 authorization governs review requests.

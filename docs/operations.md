@@ -111,7 +111,7 @@ permission failures when reading CI evidence leave repair to the scheduled sweep
 GitHub does not automatically redeliver failures. Inspect the App delivery result
 before redelivering after recovery. For a ready-for-review event, confirm that
 the original repository name and PR number still identify the intended contribution.
-Check its discussion and redeliver only if the App's `/ab review` reminder is missing.
+Check its discussion and redeliver only if the App's review command guide is missing.
 
 Scheduled sweeps recover automation state after missed, rejected, or lost
 repository notifications by checking current state. Comment commands require
