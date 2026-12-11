@@ -4,7 +4,7 @@
 
 Feature packages own policy; [`github`](../internal/github/doc.go) owns discovery,
 remote access, and response validation. [`cmd`](../internal/cmd/module.go) composes
-modules. Package docs describe [cleanup](../internal/cleanup/doc.go),
+modules. Package docs describe [cleanup](../internal/cleanup/doc.go), [help](../internal/help/doc.go),
 [status](../internal/status/doc.go), [summaries](../internal/summarise/doc.go),
 [code reviews](../internal/review/code/doc.go),
 [security reviews](../internal/review/sec/doc.go), and
@@ -38,7 +38,7 @@ across features.
 - [`threads`](../internal/review/internal/threads/doc.go) reconciles outdated
   threads within the feature's scheduled run after the manual queue drains.
 
-Reviews, summaries, status, and automerge use `commands.Authorizer` to re-read
+Reviews, summaries, help, status, and automerge use `commands.Authorizer` to re-read
 human commands and current permissions. Each feature owns its eligibility
 criteria and chooses when to recheck consent.
 
@@ -109,8 +109,8 @@ sequenceDiagram
     D->>G: Validate installation and add receipt reaction
     D->>F: Handle command
     F->>G: Re-read comment and PR<br/>Check permissions
-    alt /ab automerge or /ab status
-        F->>G: Add automerge label or publish status reply
+    alt /ab help, /ab automerge, or /ab status
+        F->>G: Add automerge label or publish help/status reply
     else /ab summarise, /ab review, /ab codereview, /ab secreview, or /ab testreview
         F->>F: Queue request in memory
         opt /ab review, /ab codereview, /ab secreview, or /ab testreview

@@ -16,7 +16,7 @@ features-dependabot:
 features-labels:
 	@$(MAKE) features tags="@labels"
 
-# Run automerge and status comment command features.
+# Run help, automerge, and status comment command features.
 features-commands:
 	@$(MAKE) features tags="@commands and not (@summaries or @reactions or @codereview or @secreview or @testreview)"
 
