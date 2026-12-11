@@ -8,6 +8,7 @@ import (
 	"github.com/alexfalkowski/abgleich/internal/config"
 	"github.com/alexfalkowski/abgleich/internal/github"
 	"github.com/alexfalkowski/abgleich/internal/health"
+	"github.com/alexfalkowski/abgleich/internal/help"
 	"github.com/alexfalkowski/abgleich/internal/pr"
 	"github.com/alexfalkowski/abgleich/internal/review"
 	"github.com/alexfalkowski/abgleich/internal/scheduler"
@@ -27,6 +28,7 @@ var Module = signal.Module(
 	pr.Module,
 	automerge.Module,
 	cleanup.Module,
+	help.Module,
 	status.Module,
 	ai.Module,
 	review.Module,

@@ -5,7 +5,7 @@
 ## 💬 Comment requests
 
 With [webhooks configured](configuration.md#-comment-webhooks), post a new PR comment containing
-exactly `/ab automerge`, `/ab status`, `/ab summarise`, `/ab review`,
+exactly `/ab help`, `/ab automerge`, `/ab status`, `/ab summarise`, `/ab review`,
 `/ab codereview`, `/ab secreview`, or `/ab testreview`. Commands are case-sensitive and allow surrounding whitespace.
 The worker ignores extra text, unknown commands, and bot-authored comments
 before taking a delivery slot or adding reactions. Edited comments do not authorize
@@ -16,8 +16,11 @@ on the original comment:
 | Reaction | Meaning |
 | --- | --- |
 | 👀 | The signed command was received and processing started. |
-| 👍 | Accepted: automerge labeled or already enabled, status published, or summary/review queued or already present. |
+| 👍 | Abgleich accepted the command. Help or status was posted, auto-merge was requested or already enabled, or a summary or review was queued or already present. |
 | 😕 | The request was ineligible, rejected, or failed. |
+
+Use `/ab help` to see every command and its safeguards in the PR conversation.
+The guide includes the optional AI commands and explains when they are available.
 
 Use [`/ab review`](reviews.md#-request-all-configured-reviews) to request every
 configured review with one comment.
@@ -71,10 +74,10 @@ Monitor event-check logs for the reconciliation outcome. Before redelivering a
 ready event, confirm that its repository name and PR number still identify the
 intended pull request.
 
-Automerge, status, and summary each have one delivery slot per process. An
+Help, automerge, status, and summary each have one delivery slot per process. An
 overlapping delivery of the same command returns HTTP 503. Different commands
 can run together, including on the same PR.
-Automerge and status finish within the request. Summaries queue in memory and
+Help, automerge, and status finish within the request. Summaries queue in memory and
 run inference in the background.
 
 The four review commands share two webhook delivery slots per process. A
@@ -84,7 +87,7 @@ the background. If a new command overlaps a review already queued or running
 on this PR, it returns HTTP 503 and a PR comment asks the maintainer to retry.
 For `/ab review`, one overlapping type declines the whole command. An individual
 command checks only its own type. A full feature queue also returns HTTP 503.
-Automerge, status, and summary retain their own delivery slots when both review
+Help, automerge, status, and summary retain their own delivery slots when both review
 slots are in use.
 
 Authenticated API requests run independently, so a slow background request does

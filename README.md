@@ -70,6 +70,7 @@ unedited PR comment as a maintainer with current write or admin access:
 
 | Command | Action |
 | --- | --- |
+| `/ab help` | Post the command guide and safeguards in the PR conversation. |
 | `/ab automerge` | Request auto-merge through the `automerge` label. |
 | `/ab status` | Explain the PR's current automation policy. |
 | `/ab summarise` | Queue an optional AI summary. |
