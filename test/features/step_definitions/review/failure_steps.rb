@@ -58,6 +58,19 @@ Then('its failure comment should be posted once') do
   expect(failures.length).to eq(1), 'expected one final failure comment for the original request'
 end
 
+Then('the code review job should report {string} for the source failure') do |reason|
+  diagnostic = {
+    'missing or failed data' => 'github: source query returned missing or failed data',
+    'a rate limit' => 'github: rate limit reached'
+  }.fetch(reason)
+  wait_for do
+    Abgleich.job_logs('codereview').find { |record| record.fetch('error', '').start_with?('Source collection for ') }
+  end.to include('msg' => 'job finished', 'level' => 'error', 'error' => a_string_ending_with(diagnostic))
+  expect(Abgleich.logs.to_json).not_to include('upstream-only-source-path.go')
+  expect(@failure_body).to include('Check GitHub availability, App source permissions, and source validation errors in the worker logs.')
+  expect(@failure_body).not_to include(diagnostic, 'upstream-only-source-path.go')
+end
+
 Then('its failure details should show a provider retry delay of {string}') do |delay|
   expect(@failure_body.lines(chomp: true)).to include("  - **⏳ Provider retry delay:** #{delay}")
 end

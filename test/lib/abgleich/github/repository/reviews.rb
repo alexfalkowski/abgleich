@@ -71,7 +71,7 @@ module Abgleich
           id = 20_000 + reviews.length
           review = { id:, node_id: "PRR_#{id}", body: payload.fetch('body'), commit_id: payload.fetch('commit_id'),
                      state: REVIEW_STATES.fetch(payload.fetch('event', 'COMMENT')), submitted_at: Time.now.utc.iso8601,
-                     pull_request_url: "http://localhost:11001/github/repos/#{repository}/pulls/#{number}",
+                     pull_request_url: "#{repository_url(repository)}/pulls/#{number}",
                      user: { id: 9000, login: 'abgleich[bot]', type: 'Bot' },
                      comments: payload.fetch('comments', []), viewer_did_author: true }
           reviews.push(review).last.dup

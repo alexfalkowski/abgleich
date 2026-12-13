@@ -25,7 +25,6 @@ func (t *installationTransport) RoundTrip(req *http.Request) (*http.Response, er
 		return nil, err
 	}
 
-	// The throttle applies to installation API calls. Mark them after token renewal.
 	request := req.Clone(context.WithValue(ctx, installationRequest, true))
 	request.Header.Set("Authorization", "token "+token)
 	if strings.IsEmpty(request.Header.Get(http.AcceptKey)) {
@@ -49,5 +48,5 @@ func (t *installationTransport) token(ctx context.Context) (string, error) {
 	if err := t.limit.check(ctx, nil); err != nil {
 		return strings.Empty, err
 	}
-	return t.tokens.Token(ctx)
+	return t.tokens.Token(context.WithValue(ctx, installationRenewalRequest, true))
 }

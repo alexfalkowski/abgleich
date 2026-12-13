@@ -34,20 +34,30 @@ end
 
 Given('installation-token renewal becomes {string} during a check') do |condition|
   failure = { 'available' => 'installation token renewal', 'rate limited' => 'installation token renewal rate limit',
+              'secondarily limited' => 'installation token renewal secondary limit',
+              'primary quota spent' => 'installation token renewal primary limit',
+              'stalled after a retry instruction' => 'installation token renewal stalled',
+              'secondarily limited without timing' => 'installation token renewal secondary without timing',
+              'primary quota spent without timing' => 'installation token renewal primary without timing',
+              'permission denied' => 'installation token renewal permission',
+              'denied with an invalid retry time' => 'installation token renewal invalid retry',
+              'validation refused' => 'installation token renewal validation',
               'unavailable' => 'installation token renewal HTTP' }.fetch(condition)
   Abgleich.github.token_lifetime = 61
   Abgleich.github.fail_with(failure)
   Abgleich.use_config('renewal')
 end
 
-Given('the first check stopped at throttled installation-token renewal') do
+Given('the first check stops at throttled installation-token renewal with HTTP {int}') do |status|
   Nonnative.start
   expect_failed_check('automerge')
   error = Abgleich.job_logs('automerge').first.fetch('error')
-  expect(error).to include('429', 'pull request #1:')
+  expect(error).to include('github: rate limit reached', 'pull request #1:')
   expect(error).not_to include('pull request #2:', 'alexfalkowski/later')
-  failed_renewals = Abgleich::GitHubService.request_counts.fetch(:installation_requests) - Abgleich.github.token_requests
-  expect(failed_renewals).to eq(1), 'expected one throttled renewal after pull request listing'
+  @installation_pause = Abgleich.logs.find { |record| record['msg'] == 'paused GitHub installation requests' }
+  expect(@installation_pause).to include('http_status' => status)
+  @installation_requests = Abgleich::GitHubService.request_counts.fetch(:installation_requests)
+  expect(@installation_requests - Abgleich.github.token_requests).to eq(1), 'expected one throttled renewal after pull request listing'
   expect(Abgleich.github.unchanged?).to be(true), 'expected renewal throttling to leave every branch unchanged'
   expect_no_accepted_rebases
   expect_healthy_worker
@@ -96,10 +106,21 @@ Then('GitHub should receive one installation check per sweep and {int} for comme
   end.to eq(command_checks), "expected one installation check per sweep and #{command_checks} for comment commands"
 end
 
-Then('the first check should report ordinary renewal failures across pull requests and repositories') do
+Then('a later scheduled check should defer installation-token renewal during the cooldown') do
+  expect(@installation_pause).to include('retry_after' => '5')
+  wait_for { Abgleich.job_logs('automerge').length }.to be >= 2, 'expected a second scheduled check during the cooldown'
+  check = Abgleich.job_logs('automerge').fetch(1)
+  expect(check.fetch('error')).to include('github: rate limit reached')
+  expect(Time.iso8601(check.fetch('time'))).to be < Time.iso8601(@installation_pause.fetch('resume_at'))
+  installation_requests = Abgleich::GitHubService.request_counts.fetch(:installation_requests)
+  expect(installation_requests).to eq(@installation_requests), 'expected no additional token requests during the cooldown'
+end
+
+Then('the first check should report HTTP {int} renewal failures across pull requests and repositories') do |status|
   expect_failed_check('automerge')
   error = Abgleich.job_logs('automerge').first.fetch('error')
-  expect(error).to include('503', 'pull request #1:', 'pull request #2:', 'alexfalkowski/later')
+  expect(error).to include(status.to_s, 'pull request #1:', 'pull request #2:', 'alexfalkowski/later')
+  expect(Abgleich.logs).not_to include(a_hash_including('msg' => 'paused GitHub installation requests'))
   failed_renewals = Abgleich::GitHubService.request_counts.fetch(:installation_requests) - Abgleich.github.token_requests
   expect(failed_renewals).to eq(3), 'expected three renewal failures across pull requests and repositories'
 end

@@ -127,6 +127,11 @@ sweep goes first next time so it can use the full job deadline. Each job wraps
 through fresh discovery results and keeps its own position in memory. If the
 saved repository is gone or the worker restarts, discovery order applies.
 
+Within a repository, each eligible PR gets the time remaining in the sweep or
+event check. If the deadline expires, the check ends and later PRs wait for a
+future check. A PR that repeatedly exhausts that time can delay later PRs in
+the same repository across checks.
+
 Rebases use GraphQL `updatePullRequestBranch` with `updateMethod: REBASE`;
 auto-merge uses `enablePullRequestAutoMerge` with `mergeMethod: SQUASH`; immediate
 merges use REST with `merge_method: squash`. Immediate readiness requires
@@ -139,8 +144,9 @@ rather than a fallback method. Other authors' auto-merge PRs retain their method
 Each PR gets at most one mutation attempt per scheduled or event check.
 Eligibility is rechecked immediately before acting; `expectedHeadOid` guards rebases and auto-merge, and
 `sha` guards immediate merges. Concurrent changes are reconsidered next run.
-Conflicts require author repair; individual failures do not block other PRs or
-repositories. The worker needs REST and GraphQL access, with no writable checkout.
+Conflicts require author repair. After an ordinary failure, the worker continues
+while time remains. The worker needs REST and GraphQL access, with no writable
+checkout.
 
 ### 🚦 API usage
 

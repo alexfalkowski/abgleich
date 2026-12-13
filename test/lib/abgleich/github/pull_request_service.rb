@@ -31,9 +31,25 @@ module Abgleich
       end
     end
 
+    get '/repos/:owner/:repository/pulls/:number/reviews' do
+      GitHubService.record_review_history_read
+      page = params.fetch('page', '1').to_i
+      per_page = params.fetch('per_page', '30').to_i
+      case Abgleich.github.failure
+      when "review history:#{page}:null" then halt 200, 'null'
+      when "review history:#{page}:empty" then halt 200, ''
+      when "review history:#{page}:whitespace" then halt 200, " \n\t"
+      end
+      repository = "#{params.fetch('owner')}/#{params.fetch('repository')}"
+      url = "#{Abgleich.github.repository_url(repository)}/pulls/#{params.fetch('number')}"
+      reviews = Abgleich.github.read_reviews(url)
+      headers 'Link' => "<#{url}/reviews?page=#{page + 1}&per_page=#{per_page}>; rel=\"next\"" if page * per_page < reviews.length
+      reviews.slice((page - 1) * per_page, per_page).to_a.to_json
+    end
+
     get '/repos/:owner/:repository/pulls/:number/reviews/:review_id/comments' do
       repository = "#{params.fetch('owner')}/#{params.fetch('repository')}"
-      url = "http://localhost:11001/github/repos/#{repository}/pulls/#{params.fetch('number')}"
+      url = "#{Abgleich.github.repository_url(repository)}/pulls/#{params.fetch('number')}"
       id = params.fetch('review_id').to_i
       review = Abgleich.github.native_reviews.find { |item| item[:id] == id && item[:pull_request_url] == url }
       halt 404 unless review

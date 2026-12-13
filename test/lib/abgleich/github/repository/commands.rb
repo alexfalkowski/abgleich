@@ -117,7 +117,7 @@ module Abgleich
       def command_comment(pull, body, created_at)
         repository = pull.dig(:base, :repo, :full_name)
         { id: @state[:comments].length + 1, body:, created_at:, updated_at: created_at,
-          issue_url: "http://localhost:11001/github/repos/#{repository}/issues/#{pull[:number]}",
+          issue_url: "#{repository_url(repository)}/issues/#{pull[:number]}",
           html_url: "https://github.com/#{repository}/pull/#{pull[:number]}#issuecomment-#{@state[:comments].length + 1}",
           user: { id: 77, login: 'maintainer', type: 'User' } }
       end

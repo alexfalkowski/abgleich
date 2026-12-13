@@ -1,6 +1,20 @@
 # frozen_string_literal: true
 
 module Abgleich
+  TOKEN_RENEWAL_FAILURES = {
+    'installation token renewal rate limit' => [429, { message: 'Rate limit exceeded' }, { 'Retry-After' => '5' }],
+    'installation token renewal secondary limit' => [403, { message: 'You have exceeded a secondary rate limit' },
+                                                     { 'Retry-After' => '5' }],
+    'installation token renewal primary limit' => [403, { message: 'API quota exhausted' },
+                                                   { 'Retry-After' => '5', 'X-RateLimit-Remaining' => '0' }],
+    'installation token renewal secondary without timing' => [403, { message: 'You have exceeded a secondary rate limit' }, {}],
+    'installation token renewal primary without timing' => [403, { message: 'API quota exhausted' }, { 'X-RateLimit-Remaining' => '0' }],
+    'installation token renewal permission' => [403, { message: 'Resource not accessible by integration' }, {}],
+    'installation token renewal invalid retry' => [403, { message: 'Permission denied' }, { 'Retry-After' => 'later' }],
+    'installation token renewal validation' => [422, {}, {}],
+    'installation token renewal HTTP' => [503, {}, {}]
+  }.freeze
+
   # App and comment endpoints extend the same local fake GitHub service.
   class GitHubService
     get '/app/installations/:installation' do
@@ -20,15 +34,7 @@ module Abgleich
     post '/app/installations/:installation/access_tokens' do
       halt 404 unless params.fetch('installation').to_i == INSTALLATION_ID
       GitHubService.record_installation_request
-      if Abgleich.github.progress.fetch(:scans).positive?
-        case Abgleich.github.failure
-        when 'installation token renewal rate limit'
-          headers 'Retry-After' => '60'
-          halt 429, { message: 'Rate limit exceeded' }.to_json
-        when 'installation token renewal HTTP'
-          halt 503
-        end
-      end
+      check_token_renewal if Abgleich.github.progress.fetch(:scans).positive?
       halt 503 if Abgleich.github.failure == 'an unavailable installation token'
       sleep 3 if Abgleich.github.failure == 'installation token timeout'
       Abgleich.github.create_installation_token.to_json
@@ -105,7 +111,7 @@ module Abgleich
       number = params.fetch('number')
       comments = Abgleich.github.read_discussion(repository, number.to_i)
       if page * per_page < comments.length
-        url = "http://localhost:11001/github/repos/#{repository}/issues/#{number}/comments"
+        url = "#{Abgleich.github.repository_url(repository)}/issues/#{number}/comments"
         headers 'Link' => "<#{url}?page=#{page + 1}&per_page=#{per_page}>; rel=\"next\""
       end
       comments = comments.slice((page - 1) * per_page, per_page).to_a.map(&:dup)
@@ -129,7 +135,7 @@ module Abgleich
       Abgleich.github.apply_collection_change
       number = params.fetch('number')
       if page * 2 < files.length
-        headers 'Link' => "<http://localhost:11001/github/repos/#{repository}/pulls/#{number}/files?page=#{page + 1}>; rel=\"next\""
+        headers 'Link' => "<#{Abgleich.github.repository_url(repository)}/pulls/#{number}/files?page=#{page + 1}>; rel=\"next\""
       end
       files.slice((page - 1) * 2, 2).to_a.to_json
     end
@@ -146,22 +152,6 @@ module Abgleich
       (Abgleich.github.failure == 'review publication:wrong state' ? review.merge(state: 'PENDING') : review).to_json
     end
 
-    get '/repos/:owner/:repository/pulls/:number/reviews' do
-      GitHubService.record_review_history_read
-      page = params.fetch('page', '1').to_i
-      per_page = params.fetch('per_page', '30').to_i
-      case Abgleich.github.failure
-      when "review history:#{page}:null" then halt 200, 'null'
-      when "review history:#{page}:empty" then halt 200, ''
-      when "review history:#{page}:whitespace" then halt 200, " \n\t"
-      end
-      repository = "#{params.fetch('owner')}/#{params.fetch('repository')}"
-      url = "http://localhost:11001/github/repos/#{repository}/pulls/#{params.fetch('number')}"
-      reviews = Abgleich.github.read_reviews(url)
-      headers 'Link' => "<#{url}/reviews?page=#{page + 1}&per_page=#{per_page}>; rel=\"next\"" if page * per_page < reviews.length
-      reviews.slice((page - 1) * per_page, per_page).to_a.to_json
-    end
-
     post '/repos/:owner/:repository/issues/:number/labels' do
       halt 503 if Abgleich.github.failure == 'an unavailable label update'
       sleep 1 if Abgleich.github.failure == 'a delayed label update'
@@ -173,6 +163,26 @@ module Abgleich
     end
 
     private
+
+    def check_token_renewal
+      failure = Abgleich.github.failure
+      halt 403, stalled_renewal_body if failure == 'installation token renewal stalled'
+
+      code, payload, response_headers = TOKEN_RENEWAL_FAILURES[failure]
+      return unless code
+
+      headers response_headers
+      halt code, payload.to_json
+    end
+
+    def stalled_renewal_body
+      headers 'Retry-After' => '5', 'X-RateLimit-Remaining' => '10'
+      stream do |body|
+        body << '{"message":'
+        sleep 3
+        body << '"Please try again later"}'
+      end
+    end
 
     def review_authors_response(ids)
       GitHubService.record_review_authorship_request
