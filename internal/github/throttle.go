@@ -54,6 +54,7 @@ func (t *throttle) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	if limit := secondaryError(response); limit != nil {
 		defer body.Close(response.Body)
+
 		t.pause(ctx, response)
 		// LocalError prevents a configured retry of the throttled status.
 		return nil, status.LocalError(status.SafeError(response.StatusCode, errors.Join(ErrRateLimited, limit)))
@@ -91,6 +92,7 @@ func (t *throttle) pause(ctx context.Context, response *http.Response) {
 
 	t.mu.Lock()
 	defer t.mu.Unlock()
+
 	if until.After(t.resumeAt) {
 		t.resumeAt = until
 	}

@@ -35,12 +35,18 @@ func (s *service) DeleteBranch(ctx context.Context, repo *Repository, branch *Br
 		{Name: branchPrefix + branch.GetName(), BeforeOID: branch.GetCommit().GetSHA(), AfterOID: deletedOID},
 	}
 
-	var response UpdateRefsResponse
-	if err := s.graphql(ctx, body, &response); err != nil {
+	data, failures, err := s.client.graphql[updateRefsData](ctx, body)
+	if err != nil {
 		return err
 	}
+	if err := failures.Validate(); err != nil {
+		return errors.Prefix("github: delete branch", err)
+	}
+	if data.Update == nil || data.Update.ClientMutationID != input.ClientMutationID {
+		return errors.New("github: delete branch returned no matching mutation")
+	}
 
-	return response.Validate(input.ClientMutationID)
+	return nil
 }
 
 // RefUpdate carries the expected and replacement OIDs for an atomic ref update.
@@ -77,30 +83,9 @@ type UpdateRefsRequest struct {
 	} `json:"variables"`
 }
 
-// UpdateRefsResponse requires a matching mutation ID and no GraphQL errors.
-type UpdateRefsResponse struct {
-	// Data contains returned operation data, which still requires error and identity validation.
-	Data struct {
-		// Update confirms an accepted updateRefs mutation; nil cannot confirm success.
-		Update *struct {
-			// ClientMutationID correlates the mutation request with its acceptance response.
-			ClientMutationID string `json:"clientMutationId"`
-		} `json:"updateRefs"`
-	} `json:"data"`
-
-	// Errors retains GraphQL failures even when the HTTP response succeeds.
-	Errors Errors `json:"errors"`
-}
-
-// Validate rejects absent, unconfirmed, or failed reference updates.
-func (r *UpdateRefsResponse) Validate(expectedID string) error {
-	if err := r.Errors.Validate(); err != nil {
-		return errors.Prefix("github: delete branch", err)
-	}
-
-	if r.Data.Update == nil || r.Data.Update.ClientMutationID != expectedID {
-		return errors.New("github: delete branch returned no matching mutation")
-	}
-
-	return nil
+type updateRefsData struct {
+	// Update confirms an accepted updateRefs mutation by echoing its request ID.
+	Update *struct {
+		ClientMutationID string `json:"clientMutationId"`
+	} `json:"updateRefs"`
 }

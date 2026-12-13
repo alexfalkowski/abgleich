@@ -37,15 +37,18 @@ func (s *service) ListReviewThreads(ctx context.Context, repo *Repository, pull 
 
 	var threads []*ReviewThread
 	for {
-		var response ReviewThreadsResponse
-		if err := s.graphql(ctx, body, &response); err != nil {
+		data, failures, err := s.client.graphql[reviewThreadsData](ctx, body)
+		if err != nil {
 			return nil, err
 		}
-		if err := response.validate(repo, pull); err != nil {
+		if err := failures.Validate(); err != nil {
+			return nil, err
+		}
+		if err := data.validate(repo, pull); err != nil {
 			return nil, err
 		}
 
-		page := response.Data.Node.ReviewThreads
+		page := data.Node.ReviewThreads
 		for _, wire := range page.Nodes {
 			thread, err := wire.validate(repo, pull)
 			if err != nil {
@@ -72,15 +75,15 @@ func (s *service) GetReviewThread(ctx context.Context, repo *Repository, pull *P
 	body := ReviewThreadRequest{Query: reviewThreadQuery + reviewThreadFields}
 	body.Variables.ID = id
 
-	var response ReviewThreadResponse
-	if err := s.graphql(ctx, body, &response); err != nil {
+	data, failures, err := s.client.graphql[reviewThreadData](ctx, body)
+	if err != nil {
 		return nil, err
 	}
-	if err := response.Errors.Validate(); err != nil {
+	if err := failures.Validate(); err != nil {
 		return nil, err
 	}
 
-	wire := response.Data.Node
+	wire := data.Node
 	thread, err := wire.validate(repo, pull)
 	if err != nil {
 		return nil, err
@@ -112,42 +115,30 @@ type ReviewThreadsRequest struct {
 	Query string `json:"query"`
 }
 
-// ReviewThreadsResponse carries thread ownership, state, and pagination.
-// HTTP success still requires GraphQL, identity, and completeness validation.
-type ReviewThreadsResponse struct {
-	// Data contains returned operation data, which still requires error and identity validation.
-	Data struct {
-		// Node contains the requested PR and thread page; nil cannot establish identity.
-		Node *struct {
-			threadPullRequest
+type reviewThreadsData struct {
+	// Node contains the requested PR and thread page; nil cannot establish identity.
+	Node *struct {
+		threadPullRequest
 
-			// ReviewThreads contains one page of thread state and ownership evidence.
-			ReviewThreads struct {
-				// Nodes contains thread candidates; nil indicates an incomplete discovery page.
-				Nodes []*reviewThreadNode `json:"nodes"`
+		// ReviewThreads contains one page of thread state and ownership evidence.
+		ReviewThreads struct {
+			// Nodes contains thread candidates; nil indicates an incomplete discovery page.
+			Nodes []*reviewThreadNode `json:"nodes"`
 
-				// PageInfo reports whether discovery must continue before the results are complete.
-				PageInfo struct {
-					// EndCursor selects the following page when HasNextPage is true.
-					EndCursor *string `json:"endCursor"`
+			// PageInfo reports whether discovery must continue before the results are complete.
+			PageInfo struct {
+				// EndCursor selects the following page when HasNextPage is true.
+				EndCursor *string `json:"endCursor"`
 
-					// HasNextPage reports whether more results remain; nil indicates an incomplete response.
-					HasNextPage *bool `json:"hasNextPage"`
-				} `json:"pageInfo"`
-			} `json:"reviewThreads"`
-		} `json:"node"`
-	} `json:"data"`
-
-	// Errors retains GraphQL failures even when the HTTP response succeeds.
-	Errors Errors `json:"errors"`
+				// HasNextPage reports whether more results remain; nil indicates an incomplete response.
+				HasNextPage *bool `json:"hasNextPage"`
+			} `json:"pageInfo"`
+		} `json:"reviewThreads"`
+	} `json:"node"`
 }
 
-func (r *ReviewThreadsResponse) validate(repo *Repository, pull *PullRequest) error {
-	if err := r.Errors.Validate(); err != nil {
-		return err
-	}
-
-	node := r.Data.Node
+func (d *reviewThreadsData) validate(repo *Repository, pull *PullRequest) error {
+	node := d.Node
 	if node == nil || !node.matches(repo, pull) {
 		return errors.New("github: review threads returned no matching pull request")
 	}
@@ -178,15 +169,7 @@ type ReviewThreadRequest struct {
 	} `json:"variables"`
 }
 
-// ReviewThreadResponse carries one thread's state and authenticated ownership.
-// The service validates its identity and parent PR before returning a snapshot.
-type ReviewThreadResponse struct {
-	// Data contains returned operation data, which still requires error and identity validation.
-	Data struct {
-		// Node contains the thread's current state and ownership evidence; nil fails validation.
-		Node *reviewThreadNode `json:"node"`
-	} `json:"data"`
-
-	// Errors retains GraphQL failures even when the HTTP response succeeds.
-	Errors Errors `json:"errors"`
+type reviewThreadData struct {
+	// Node contains the thread's current state and ownership evidence; nil fails validation.
+	Node *reviewThreadNode `json:"node"`
 }

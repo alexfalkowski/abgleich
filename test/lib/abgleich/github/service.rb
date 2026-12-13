@@ -104,7 +104,9 @@ module Abgleich
       halt 503 if failure == 'pull request'
       halt 503 if Abgleich.github.cleanup_mode == 'merged PR unavailable'
       repository = "#{params.fetch('owner')}/#{params.fetch('repository')}"
-      pull, rechecked = Abgleich.github.pull(params.fetch('number').to_i, repository)
+      number = params.fetch('number').to_i
+      check_pull_read_failure(repository, number)
+      pull, rechecked = Abgleich.github.pull(number, repository)
       pull[:merged] = false if Abgleich.github.cleanup_mode == 'unconfirmed merge'
       pull[:head][:repo] = nil if failure == 'missing head repository'
       change_status_state(repository, rechecked, failure)

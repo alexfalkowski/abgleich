@@ -79,7 +79,7 @@ func NewClient(params ClientParams) (*Client, error) {
 		return nil, err
 	}
 
-	return &Client{installation: installation, application: application}, nil
+	return &Client{installation: installation, application: application, limit: limit}, nil
 }
 
 // Client supplies installation access. The application client uses JWTs to
@@ -87,6 +87,7 @@ func NewClient(params ClientParams) (*Client, error) {
 type Client struct {
 	installation *github.Client
 	application  *github.Client
+	limit        *throttle
 }
 
 func newAPIClient(shared *http.Client, auth http.RoundTripper, endpoint string) (*github.Client, error) {
