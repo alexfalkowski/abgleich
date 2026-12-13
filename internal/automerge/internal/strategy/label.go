@@ -49,7 +49,7 @@ func (s *Label) Assess(ctx context.Context, repository *github.Repository, pull 
 	return decision, err
 }
 
-// Reconcile verifies label authorization and refreshes the pull request before acting.
+// Reconcile verifies label authorization and refreshes the pull request and repository before acting.
 func (s *Label) Reconcile(ctx context.Context, repository *github.Repository, expected *github.PullRequest) error {
 	events, err := s.github.ListPullRequestAutomationEvents(ctx, expected)
 	if err != nil {
@@ -73,20 +73,7 @@ func (s *Label) Reconcile(ctx context.Context, repository *github.Repository, ex
 		return errors.New("strategy: pull request changed before labeled automation; retry on the next run")
 	}
 
-	decision, err := decideMerge(repository, current)
-	if err != nil {
-		return err
-	}
-
-	if decision.IsMerge() {
-		return s.github.Merge(ctx, repository, current)
-	}
-
-	if decision.IsEnable() {
-		return s.github.EnableAutoMerge(ctx, current)
-	}
-
-	return nil
+	return reconcileMerge(ctx, s.github, repository, current)
 }
 
 // labelAuthorizesAutoMerge requires a label application newer than any removal

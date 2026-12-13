@@ -100,6 +100,16 @@ When('GitHub adds repository {string} with stale auto-merge branch {string}') do
   Abgleich.github.add_pull(branch, repository:)
 end
 
+When('the repository disables {string} during the sweep') do |setting|
+  option = { 'auto-merge' => :auto_merge, 'squash merging' => :squash_merge }.fetch(setting)
+  Abgleich.github.add_repository(Abgleich::GitHubRepository::DEFAULT_REPOSITORY, **{ option => false })
+  Abgleich.github.resume_pull_listing
+end
+
+Then('no sweep mutations should reach GitHub') do
+  expect_no_automation_mutations
+end
+
 Then('the event should finish without sending installation requests') do
   outcome = a_hash_including('msg' => 'automerge event finished', 'error' => a_string_including('github: rate limit reached'))
   wait_for { Abgleich.logs }.to include(outcome)

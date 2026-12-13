@@ -102,7 +102,7 @@ func (c *Command) addLabel(ctx context.Context, repo *github.Repository, pull *g
 }
 
 func (c *Command) eligibleForCommand(repo *github.Repository, pull *github.PullRequest) bool {
-	return eligibleRepository(repo) && repo.GetAllowSquashMerge() && strategy.Eligible(pull) &&
+	return strategy.EligibleRepository(repo) && repo.GetAllowSquashMerge() && strategy.Eligible(pull) &&
 		c.github.IsSameRepository(repo, pull) && github.HasPullRequestNodeID(pull)
 }
 

@@ -37,7 +37,7 @@ type Assessment struct {
 // branch comparisons. Remote evidence failures produce an unavailable assessment;
 // callers must observe cancellation and recheck changing snapshots before use.
 func (r *Reconciler) Assess(ctx context.Context, repo *github.Repository, pull *github.PullRequest) Assessment {
-	if !eligibleRepository(repo) {
+	if !strategy.EligibleRepository(repo) {
 		return Assessment{
 			Policy: "repository opt-in", Decision: "Repository automation disabled",
 			Reason:   "The repository is archived, disabled, or does not allow auto-merge. Scheduled automation skips it.",

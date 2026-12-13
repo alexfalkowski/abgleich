@@ -53,7 +53,7 @@ func (s *Dependabot) Assess(_ context.Context, repository *github.Repository, pu
 	return decision, err
 }
 
-// Reconcile refreshes the pull request before merging or enabling auto-merge.
+// Reconcile refreshes the pull request and repository before merging or enabling auto-merge.
 func (s *Dependabot) Reconcile(ctx context.Context, repository *github.Repository, expected *github.PullRequest) error {
 	current, err := s.github.GetPullRequest(ctx, repository, expected.GetNumber())
 	if err != nil {
@@ -68,20 +68,11 @@ func (s *Dependabot) Reconcile(ctx context.Context, repository *github.Repositor
 		return errors.New("strategy: pull request changed before merge; retry on the next run")
 	}
 
-	decision, err := s.Assess(ctx, repository, current)
-	if err != nil {
-		return err
+	if s.excludesRepository(repository) {
+		return nil
 	}
 
-	if decision.IsMerge() {
-		return s.github.Merge(ctx, repository, current)
-	}
-
-	if decision.IsEnable() && current.GetAutoMerge() == nil {
-		return s.github.EnableAutoMerge(ctx, current)
-	}
-
-	return nil
+	return reconcileMerge(ctx, s.github, repository, current)
 }
 
 func (s *Dependabot) excludesRepository(repository *github.Repository) bool {

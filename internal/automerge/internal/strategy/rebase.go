@@ -76,7 +76,7 @@ func (s *Rebase) reconcile(ctx context.Context, repository *github.Repository, p
 	return s.rebaseIfUnchanged(ctx, repository, pull)
 }
 
-// rebaseIfUnchanged rechecks eligibility and branch identity after comparison
+// rebaseIfUnchanged rechecks repository and PR eligibility and branch identity after comparison
 // so concurrent changes defer the rebase to a later sweep.
 func (s *Rebase) rebaseIfUnchanged(ctx context.Context, repository *github.Repository, expected *github.PullRequest) error {
 	current, err := s.github.GetPullRequest(ctx, repository, expected.GetNumber())
@@ -90,6 +90,10 @@ func (s *Rebase) rebaseIfUnchanged(ctx context.Context, repository *github.Repos
 
 	if !s.github.IsSamePullRequest(current, expected) {
 		return errors.New("strategy: pull request changed before rebase; retry on the next run")
+	}
+
+	if currentRepo, err := refreshEligibleRepository(ctx, s.github, repository); err != nil || currentRepo == nil {
+		return err
 	}
 
 	return s.github.Rebase(ctx, current)
