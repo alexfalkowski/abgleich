@@ -8,7 +8,7 @@ import (
 
 // GetCommit requires a complete committer timestamp and the requested immutable SHA.
 func (s *service) GetCommit(ctx context.Context, repo *Repository, sha string) (*RepositoryCommit, error) {
-	commit, _, err := s.client.installation.Repositories.GetCommit(ctx, repo.GetOwner().GetLogin(), repo.GetName(), sha, nil)
+	commit, _, err := s.client.Installation().Repositories.GetCommit(ctx, repo.GetOwner().GetLogin(), repo.GetName(), sha, nil)
 	if err != nil {
 		return nil, errors.Prefix("github: get commit", err)
 	}
@@ -23,7 +23,7 @@ func (s *service) GetCommit(ctx context.Context, repo *Repository, sha string) (
 // Compare compares head with base in repo and reports missing base commits
 // through BehindBy. An absent behind_by field is an error.
 func (s *service) Compare(ctx context.Context, repo *Repository, base, head string) (*CommitsComparison, error) {
-	comparison, _, err := s.client.installation.Repositories.CompareCommits(ctx, repo.GetOwner().GetLogin(), repo.GetName(),
+	comparison, _, err := s.client.Installation().Repositories.CompareCommits(ctx, repo.GetOwner().GetLogin(), repo.GetName(),
 		base, head, &github.ListOptions{PerPage: 1})
 	if err != nil {
 		return nil, errors.Prefix("github: compare commits", err)

@@ -62,7 +62,7 @@ func (s *service) ListPullRequestAutomationEvents(ctx context.Context, pull *Pul
 	var events []*IssueEvent
 
 	for {
-		data, failures, err := s.client.graphql[pullRequestAutomationEventsData](ctx, body)
+		data, failures, err := s.client.GraphQL[pullRequestAutomationEventsData](ctx, body)
 		if err != nil {
 			return nil, err
 		}

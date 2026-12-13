@@ -53,7 +53,7 @@ func (s *service) ListOpenPullRequests(ctx context.Context, repo *Repository) ([
 	opts := &github.PullRequestListOptions{State: PullOpen, Sort: "created", Direction: "asc", PerPage: pageSize}
 
 	for {
-		page, response, err := s.client.installation.PullRequests.List(ctx, repo.GetOwner().GetLogin(), repo.GetName(), opts)
+		page, response, err := s.client.Installation().PullRequests.List(ctx, repo.GetOwner().GetLogin(), repo.GetName(), opts)
 		if err != nil {
 			return nil, errors.Prefix("github: list pull requests", err)
 		}
@@ -91,7 +91,7 @@ func (s *service) HasOpenBranchPullRequest(ctx context.Context, repo *Repository
 	}
 
 	for _, opts := range filters {
-		pulls, response, err := s.client.installation.PullRequests.List(ctx, repo.GetOwner().GetLogin(), repo.GetName(), &opts)
+		pulls, response, err := s.client.Installation().PullRequests.List(ctx, repo.GetOwner().GetLogin(), repo.GetName(), &opts)
 		if err != nil {
 			return false, errors.Prefix("github: check open branch pull requests", err)
 		}
@@ -117,7 +117,7 @@ func (s *service) HasOpenBranchPullRequest(ctx context.Context, repo *Repository
 // GetPullRequest reads a fresh pull request snapshot by number from repo,
 // including its current auto-merge and branch state.
 func (s *service) GetPullRequest(ctx context.Context, repo *Repository, number int) (*PullRequest, error) {
-	pull, _, err := s.client.installation.PullRequests.Get(ctx, repo.GetOwner().GetLogin(), repo.GetName(), number)
+	pull, _, err := s.client.Installation().PullRequests.Get(ctx, repo.GetOwner().GetLogin(), repo.GetName(), number)
 	if err != nil {
 		return nil, errors.Prefix("github: get pull request", err)
 	}

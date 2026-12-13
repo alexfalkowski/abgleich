@@ -18,7 +18,7 @@ func (s *service) ListPullRequestFiles(ctx context.Context, repo *Repository, pu
 	opts := &github.ListOptions{PerPage: pageSize}
 
 	for {
-		page, response, err := s.client.installation.PullRequests.ListFiles(ctx, repo.GetOwner().GetLogin(), repo.GetName(), pull.GetNumber(), opts)
+		page, response, err := s.client.Installation().PullRequests.ListFiles(ctx, repo.GetOwner().GetLogin(), repo.GetName(), pull.GetNumber(), opts)
 		if err != nil {
 			return nil, err
 		}

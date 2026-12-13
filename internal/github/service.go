@@ -1,6 +1,9 @@
 package github
 
 import (
+	"github.com/alexfalkowski/abgleich/internal/github/internal/api"
+	"github.com/alexfalkowski/abgleich/internal/github/internal/review"
+	"github.com/alexfalkowski/abgleich/internal/github/internal/source"
 	"github.com/alexfalkowski/go-service/v3/cache"
 	"github.com/alexfalkowski/go-service/v3/cache/config"
 	"github.com/alexfalkowski/go-service/v3/context"
@@ -8,7 +11,7 @@ import (
 	"github.com/alexfalkowski/go-signal/v2"
 )
 
-const pageSize = 100
+const pageSize = api.PageSize
 
 // Service owns repository discovery, identity checks, REST reads, and guarded
 // mutations. Callers own pull request eligibility, rebase, and merge policy.
@@ -216,15 +219,20 @@ type ServiceParams struct {
 // Shared source retention uses the supplied cache when configured for ttlcache.
 // A nil cache or any other backend leaves source retention disabled.
 func NewService(params ServiceParams) Service {
-	var remote Service = &service{config: params.Config, client: params.Client}
-	if params.SourceCache != nil && params.CacheConfig.IsEnabled() && params.CacheConfig.Kind == cacheKind {
-		remote = &cachingService{Service: remote, cache: params.SourceCache}
+	client := params.Client.api
+	remote := &service{
+		Reader:  source.NewReader(client, params.CacheConfig, params.SourceCache),
+		Service: review.NewService(client),
+		config:  params.Config,
+		client:  client,
 	}
 
 	return &loggingService{Service: remote, logger: params.Logger}
 }
 
 type service struct {
+	source.Reader
+	*review.Service
 	config *Config
-	client *Client
+	client *api.Client
 }

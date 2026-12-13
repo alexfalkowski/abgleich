@@ -1,4 +1,4 @@
-package github
+package api
 
 import (
 	"github.com/alexfalkowski/go-service/v3/config/client"
@@ -14,12 +14,12 @@ import (
 func newHTTPClient(params ClientParams, limit *throttle) (*http.Client, string, error) {
 	cfg := params.Config
 	// Retries run through the throttle. The throttle wraps the shared breaker.
-	httpClient, endpoint, err := transporthttp.NewClientFromConfig(cfg.Client,
+	httpClient, endpoint, err := transporthttp.NewClientFromConfig(cfg,
 		transporthttp.WithClientLifecycle(params.Lifecycle),
 		transporthttp.WithClientRoundTripper(limit),
 		transporthttp.WithClientBreaker(nil),
-		transporthttp.WithClientTimeout(cfg.GetTimeout()),
-		transporthttp.WithClientRetry(retry.NewConfig(cfg.Client.Retry), retry.SafeMethods),
+		transporthttp.WithClientTimeout(params.Timeout),
+		transporthttp.WithClientRetry(retry.NewConfig(cfg.Retry), retry.SafeMethods),
 		transporthttp.WithClientLogger(params.Logger),
 		transporthttp.WithClientUserAgent(params.UserAgent),
 		transporthttp.WithClientID(params.ID),
@@ -35,7 +35,7 @@ func newHTTPClient(params ClientParams, limit *throttle) (*http.Client, string, 
 }
 
 func newThrottle(params ClientParams) (*throttle, error) {
-	cfg := params.Config.Client
+	cfg := params.Config
 
 	var tlsConfig *tls.Config
 	if cfg.TLS.IsEnabled() {

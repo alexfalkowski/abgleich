@@ -1,4 +1,4 @@
-package github
+package review
 
 import (
 	_ "embed"
@@ -6,6 +6,7 @@ import (
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
 	"github.com/alexfalkowski/go-service/v3/strings"
+	"github.com/google/go-github/v93/github"
 )
 
 // reviewThreadFields keeps discovery and final rechecks on the same evidence.
@@ -31,13 +32,13 @@ var reviewThreadsQuery string
 var reviewThreadQuery string
 
 // ListReviewThreads reads complete pagination and only the root of each thread.
-func (s *service) ListReviewThreads(ctx context.Context, repo *Repository, pull *PullRequest) ([]*ReviewThread, error) {
-	body := ReviewThreadsRequest{Query: reviewThreadsQuery + reviewThreadFields}
+func (s *Service) ListReviewThreads(ctx context.Context, repo *github.Repository, pull *github.PullRequest) ([]*Thread, error) {
+	body := ThreadsRequest{Query: reviewThreadsQuery + reviewThreadFields}
 	body.Variables.ID = pull.GetNodeID()
 
-	var threads []*ReviewThread
+	var threads []*Thread
 	for {
-		data, failures, err := s.client.graphql[reviewThreadsData](ctx, body)
+		data, failures, err := s.client.GraphQL[reviewThreadsData](ctx, body)
 		if err != nil {
 			return nil, err
 		}
@@ -71,11 +72,11 @@ func (s *service) ListReviewThreads(ctx context.Context, repo *Repository, pull 
 
 // GetReviewThread refreshes state and authenticated ownership for one thread.
 // A closed parent PR returns nil so callers leave its conversations unchanged.
-func (s *service) GetReviewThread(ctx context.Context, repo *Repository, pull *PullRequest, id string) (*ReviewThread, error) {
-	body := ReviewThreadRequest{Query: reviewThreadQuery + reviewThreadFields}
+func (s *Service) GetReviewThread(ctx context.Context, repo *github.Repository, pull *github.PullRequest, id string) (*Thread, error) {
+	body := ThreadRequest{Query: reviewThreadQuery + reviewThreadFields}
 	body.Variables.ID = id
 
-	data, failures, err := s.client.graphql[reviewThreadData](ctx, body)
+	data, failures, err := s.client.GraphQL[reviewThreadData](ctx, body)
 	if err != nil {
 		return nil, err
 	}
@@ -99,9 +100,9 @@ func (s *service) GetReviewThread(ctx context.Context, repo *Repository, pull *P
 	return thread, nil
 }
 
-// ReviewThreadsRequest queries one page of threads by pull request node ID.
+// ThreadsRequest queries one page of threads by pull request node ID.
 // A nil After cursor starts pagination.
-type ReviewThreadsRequest struct {
+type ThreadsRequest struct {
 	// Variables binds the operation's GraphQL arguments.
 	Variables struct {
 		// ID identifies the PR node whose inline conversations are requested.
@@ -137,7 +138,7 @@ type reviewThreadsData struct {
 	} `json:"node"`
 }
 
-func (d *reviewThreadsData) validate(repo *Repository, pull *PullRequest) error {
+func (d *reviewThreadsData) validate(repo *github.Repository, pull *github.PullRequest) error {
 	node := d.Node
 	if node == nil || !node.matches(repo, pull) {
 		return errors.New("github: review threads returned no matching pull request")
@@ -157,8 +158,8 @@ func (d *reviewThreadsData) validate(repo *Repository, pull *PullRequest) error 
 	return nil
 }
 
-// ReviewThreadRequest queries one review thread by its node ID.
-type ReviewThreadRequest struct {
+// ThreadRequest queries one review thread by its node ID.
+type ThreadRequest struct {
 	// Query contains the GraphQL operation submitted with these variables.
 	Query string `json:"query"`
 

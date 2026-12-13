@@ -26,7 +26,7 @@ func (s *service) Rebase(ctx context.Context, pull *PullRequest) error {
 		PullRequestID: nodeID, ExpectedHeadOID: pull.GetHead().GetSHA(), UpdateMethod: updateRebase,
 	}
 
-	data, failures, err := s.client.graphql[updatePullRequestBranchData](ctx, body)
+	data, failures, err := s.client.GraphQL[updatePullRequestBranchData](ctx, body)
 	if err != nil {
 		return err
 	}

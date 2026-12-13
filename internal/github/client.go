@@ -1,16 +1,13 @@
 package github
 
 import (
+	"github.com/alexfalkowski/abgleich/internal/github/internal/api"
 	"github.com/alexfalkowski/go-service/v3/env"
 	"github.com/alexfalkowski/go-service/v3/errors"
 	"github.com/alexfalkowski/go-service/v3/id"
-	"github.com/alexfalkowski/go-service/v3/net/http"
 	"github.com/alexfalkowski/go-service/v3/os"
 	"github.com/alexfalkowski/go-service/v3/telemetry/logger"
 	"github.com/alexfalkowski/go-signal/v2"
-	"github.com/alexfalkowski/go-sync"
-	"github.com/bradleyfalzon/ghinstallation/v2"
-	"github.com/google/go-github/v93/github"
 )
 
 // ClientParams supplies startup credentials and the GitHub transport settings.
@@ -46,52 +43,26 @@ func NewClient(params ClientParams) (*Client, error) {
 		return nil, errors.Prefix("github: app private key", err)
 	}
 
-	limit, err := newThrottle(params)
-	if err != nil {
-		return nil, errors.Prefix("github.client", err)
-	}
-	httpClient, endpoint, err := newHTTPClient(params, limit)
-	if err != nil {
-		return nil, errors.Prefix("github.client", err)
-	}
-
-	appAuth, err := ghinstallation.NewAppsTransport(httpClient.Transport, app.ID, key)
-	if err != nil {
-		return nil, err
-	}
-	appAuth.BaseURL = endpoint
-
-	application, err := newAPIClient(httpClient, appAuth, endpoint)
+	client, err := api.NewClient(api.ClientParams{
+		Lifecycle:      params.Lifecycle,
+		ID:             params.ID,
+		Config:         params.Config.Client,
+		FS:             params.FS,
+		Logger:         params.Logger,
+		UserAgent:      params.UserAgent,
+		Key:            key,
+		Timeout:        params.Config.GetTimeout(),
+		AppID:          app.ID,
+		InstallationID: app.InstallationID,
+	})
 	if err != nil {
 		return nil, err
 	}
 
-	tokens := ghinstallation.NewFromAppsTransport(appAuth, app.InstallationID)
-	tokens.Client = httpClient
-	auth := &installationTransport{
-		RoundTripper: httpClient.Transport,
-		tokens:       tokens,
-		limit:        limit,
-		tokenLock:    sync.NewSemaphore(1),
-	}
-	installation, err := newAPIClient(httpClient, auth, endpoint)
-	if err != nil {
-		return nil, err
-	}
-
-	return &Client{installation: installation, application: application, limit: limit}, nil
+	return &Client{api: client}, nil
 }
 
-// Client supplies installation access. The application client uses JWTs to
-// validate installation ownership.
+// Client holds the shared authenticated GitHub API clients for service wiring.
 type Client struct {
-	installation *github.Client
-	application  *github.Client
-	limit        *throttle
-}
-
-func newAPIClient(shared *http.Client, auth http.RoundTripper, endpoint string) (*github.Client, error) {
-	client := *shared
-	client.Transport = auth
-	return github.NewClient(github.WithHTTPClient(&client), github.WithURLs(&endpoint, &endpoint))
+	api *api.Client
 }

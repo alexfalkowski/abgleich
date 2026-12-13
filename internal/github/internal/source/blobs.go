@@ -1,4 +1,4 @@
-package github
+package source
 
 import (
 	"crypto/sha1" // #nosec G505 -- Git blob identifiers require SHA-1; HTTPS authenticates the source.
@@ -13,6 +13,7 @@ import (
 	"github.com/alexfalkowski/go-service/v3/io"
 	"github.com/alexfalkowski/go-service/v3/slices"
 	"github.com/alexfalkowski/go-service/v3/strings"
+	"github.com/google/go-github/v93/github"
 )
 
 const (
@@ -35,7 +36,7 @@ var sourceFileQuery string
 // ReadSourceFiles retrieves regular-file text at revision in sequential GraphQL
 // batches without automatic retries. Binary blobs are omitted; missing or inconsistent
 // repository identities, text, byte sizes, or blob hashes reject the whole group.
-func (s *service) ReadSourceFiles(ctx context.Context, repo *Repository, revision string, files []*TreeEntry) (map[string]string, error) {
+func (s *remoteReader) ReadSourceFiles(ctx context.Context, repo *github.Repository, revision string, files []*github.TreeEntry) (map[string]string, error) {
 	if err := validateSourceRequest(repo, revision, files); err != nil {
 		return nil, err
 	}
@@ -57,13 +58,13 @@ func (s *service) ReadSourceFiles(ctx context.Context, repo *Repository, revisio
 	return contents, nil
 }
 
-func (s *service) readSourceBatch(ctx context.Context, repo *Repository, revision string, files []*TreeEntry) (map[string]string, error) {
+func (s *remoteReader) readSourceBatch(ctx context.Context, repo *github.Repository, revision string, files []*github.TreeEntry) (map[string]string, error) {
 	payload, err := newSourceFilesRequest(repo, revision, files)
 	if err != nil {
 		return nil, err
 	}
 
-	data, failures, err := s.client.graphql[sourceFilesData](ctx, payload)
+	data, failures, err := s.client.GraphQL[sourceFilesData](ctx, payload)
 	if err != nil {
 		return nil, errors.New("github: source unavailable")
 	}
@@ -81,14 +82,14 @@ type sourceFilesRequest struct {
 }
 
 type sourceRepository struct {
-	Repository
+	github.Repository
 
 	Object *sourceBlob `json:"object"`
 }
 
 // GraphQL adds binary/truncation flags to the SDK's pointer-valued content fields.
 type sourceBlob struct {
-	RepositoryContent
+	github.RepositoryContent
 
 	Binary    *bool `json:"binary"`
 	Truncated *bool `json:"truncated"`
@@ -97,7 +98,7 @@ type sourceBlob struct {
 // Missing repositories or objects cannot establish available source.
 type sourceFilesData map[string]*sourceRepository
 
-func (d sourceFilesData) files(repo *Repository, files []*TreeEntry) (map[string]string, error) {
+func (d sourceFilesData) files(repo *github.Repository, files []*github.TreeEntry) (map[string]string, error) {
 	contents := make(map[string]string, len(files))
 	for index, file := range files {
 		current := d["file"+strconv.Itoa(index)]
@@ -125,7 +126,7 @@ func (d sourceFilesData) files(repo *Repository, files []*TreeEntry) (map[string
 	return contents, nil
 }
 
-func newSourceFilesRequest(repo *Repository, revision string, files []*TreeEntry) (*sourceFilesRequest, error) {
+func newSourceFilesRequest(repo *github.Repository, revision string, files []*github.TreeEntry) (*sourceFilesRequest, error) {
 	if err := validateSourceRequest(repo, revision, files); err != nil {
 		return nil, err
 	}
@@ -149,7 +150,7 @@ func newSourceFilesRequest(repo *Repository, revision string, files []*TreeEntry
 
 // validateSourceRequest preserves source identity and regular-file checks even
 // when a decorator can satisfy the entire request from cached data.
-func validateSourceRequest(repo *Repository, revision string, files []*TreeEntry) error {
+func validateSourceRequest(repo *github.Repository, revision string, files []*github.TreeEntry) error {
 	if strings.IsEmpty(revision) || strings.IsEmpty(repo.GetNodeID()) {
 		return errors.New("github: source revision or repository identity missing")
 	}

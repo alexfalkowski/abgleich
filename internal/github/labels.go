@@ -19,7 +19,7 @@ func HasLabel(labels []*Label, name string) bool {
 
 // AddLabel accepts success only when the response contains the requested label.
 func (s *service) AddLabel(ctx context.Context, repo *Repository, number int, label string) error {
-	labels, _, err := s.client.installation.Issues.AddLabelsToIssue(ctx, repo.GetOwner().GetLogin(), repo.GetName(), number, []string{label})
+	labels, _, err := s.client.Installation().Issues.AddLabelsToIssue(ctx, repo.GetOwner().GetLogin(), repo.GetName(), number, []string{label})
 	if err != nil {
 		return err
 	}
