@@ -33,6 +33,10 @@ Given('repository {string} fails with {string}') do |repository, failure|
   Abgleich.github.fail_repository(repository, failure)
 end
 
+Given('reading pull request {int} in repository {string} fails with {string}') do |number, repository, failure|
+  Abgleich.github.fail_pull_read(repository, number, failure)
+end
+
 Given('GitHub limits repository {string} with a retry deadline {word} the quota reset') do |repository, order|
   reset_at = Time.at(Time.now.to_i + 120).utc
   @later_deadline = order == 'before' ? reset_at : reset_at + 120
@@ -164,6 +168,16 @@ Then('the first check should stop before pull request {int} in repository {strin
   wait_for { Abgleich.job_logs('automerge').first }.to include('error' => a_string_including(repository))
   error = Abgleich.job_logs('automerge').first.fetch('error')
   expect(error).not_to include("pull request ##{number}"), "expected throttling to skip #{repository} pull request ##{number}"
+end
+
+Then('the check should report a permission denial for pull request {int} and throttling for pull request {int}') do |denied, limited|
+  failures = Abgleich.job_logs('automerge').first.fetch('error').lines
+  expect(failures).to include(a_string_matching(/pull request ##{denied}: .*403 Resource not accessible by integration/),
+                              a_string_matching(/pull request ##{limited}: .*429 Rate limit exceeded/))
+end
+
+Then('the first check should leave repository {string} unchecked') do |repository|
+  expect(Abgleich.github.requested_path?("/repos/#{repository}")).to be(false), "expected no settings read for #{repository}"
 end
 
 Then('accepted rebases should identify their repositories') do

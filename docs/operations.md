@@ -45,7 +45,8 @@ automatically requeued; later events and scheduled sweeps reconcile fresh state.
 An event check can succeed without a rebase while waiting for final CI evidence.
 
 Collect logs and alert on repeated failures, overruns, and missing completed runs.
-When GitHub reports a secondary rate limit via HTTP 403 or 429, the worker logs
+When GitHub reports a secondary rate limit via HTTP 403, HTTP 429, or an
+HTTP 200 GraphQL error, the worker logs
 `paused GitHub installation requests` with the effective `resume_at`,
 `http_status`, `github_request_id`, `retry_after`, `rate_limit_remaining`, and
 `rate_limit_reset` (Unix seconds). Missing or unrecognized header values have

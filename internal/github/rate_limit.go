@@ -5,6 +5,7 @@ import (
 	"github.com/alexfalkowski/go-service/v3/errors"
 	"github.com/alexfalkowski/go-service/v3/io"
 	"github.com/alexfalkowski/go-service/v3/net/http"
+	"github.com/alexfalkowski/go-service/v3/slices"
 	"github.com/alexfalkowski/go-service/v3/strings"
 	"github.com/bradleyfalzon/ghinstallation/v2"
 	"github.com/google/go-github/v93/github"
@@ -13,13 +14,10 @@ import (
 // ErrRateLimited marks GitHub API throttling, including requests deferred by the client.
 var ErrRateLimited = errors.New("github: rate limit reached")
 
-// IsRateLimited recognizes throttling from GitHub API calls and installation token renewal.
+// IsRateLimited recognizes throttling from GitHub API calls and installation token renewal,
+// including when it is joined with other failures.
 func IsRateLimited(err error) bool {
 	if errors.Is(err, ErrRateLimited) {
-		return true
-	}
-
-	if tokenRateLimited(err) {
 		return true
 	}
 
@@ -31,8 +29,39 @@ func IsRateLimited(err error) bool {
 		return true
 	}
 
-	response, ok := errors.AsType[*github.ErrorResponse](err)
-	if !ok || response.Response == nil {
+	return hasRateLimitedResponse(err)
+}
+
+func hasRateLimitedResponse(err error) bool {
+	if matchesRateLimitedResponse(err) {
+		return true
+	}
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		return slices.ContainsFunc(joined.Unwrap(), hasRateLimitedResponse)
+	}
+	if wrapped, ok := err.(interface{ Unwrap() error }); ok {
+		return hasRateLimitedResponse(wrapped.Unwrap())
+	}
+	return false
+}
+
+func matchesRateLimitedResponse(err error) bool {
+	switch cause := err.(type) { //nolint:errorlint // The caller visits each wrapped cause separately.
+	case *github.ErrorResponse:
+		return apiRateLimited(cause)
+	case *ghinstallation.HTTPError:
+		return tokenRateLimited(cause)
+	case interface{ As(target any) bool }:
+		var token *ghinstallation.HTTPError
+		var api *github.ErrorResponse
+		return (cause.As(&token) && tokenRateLimited(token)) || (cause.As(&api) && apiRateLimited(api))
+	default:
+		return false
+	}
+}
+
+func apiRateLimited(response *github.ErrorResponse) bool {
+	if response == nil || response.Response == nil {
 		return false
 	}
 
@@ -42,9 +71,8 @@ func IsRateLimited(err error) bool {
 	return tooManyRequests || forbiddenRateLimit
 }
 
-func tokenRateLimited(err error) bool {
-	response, ok := errors.AsType[*ghinstallation.HTTPError](err)
-	return ok && response.Response != nil && response.Response.StatusCode == http.StatusTooManyRequests
+func tokenRateLimited(response *ghinstallation.HTTPError) bool {
+	return response != nil && response.Response != nil && response.Response.StatusCode == http.StatusTooManyRequests
 }
 
 func rateLimitMessage(message string) bool {

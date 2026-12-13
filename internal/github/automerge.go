@@ -24,12 +24,18 @@ func (s *service) EnableAutoMerge(ctx context.Context, pull *PullRequest) error 
 		PullRequestID: pull.GetNodeID(), ExpectedHeadOID: pull.GetHead().GetSHA(), MergeMethod: autoMergeSquash,
 	}
 
-	var response EnablePullRequestAutoMergeResponse
-	if err := s.graphql(ctx, body, &response); err != nil {
+	data, failures, err := s.client.graphql[enablePullRequestAutoMergeData](ctx, body)
+	if err != nil {
 		return err
 	}
+	if err := failures.Validate(); err != nil {
+		return errors.Prefix("github: auto-merge", err)
+	}
+	if data.Enable.PullRequest.ID != pull.GetNodeID() {
+		return errors.New("github: auto-merge returned no matching pull request")
+	}
 
-	return response.Validate(pull.GetNodeID())
+	return nil
 }
 
 // EnablePullRequestAutoMergeInput selects a PR and merge method for auto-merge,
@@ -57,33 +63,11 @@ type EnablePullRequestAutoMergeRequest struct {
 	} `json:"variables"`
 }
 
-// EnablePullRequestAutoMergeResponse requires validation even on HTTP success.
-type EnablePullRequestAutoMergeResponse struct {
-	// Data contains returned operation data, which still requires error and identity validation.
-	Data struct {
-		// Enable contains the enablePullRequestAutoMerge acceptance payload.
-		Enable struct {
-			// PullRequest identifies the PR accepted for auto-merge enablement.
-			PullRequest struct {
-				// ID must match the requested PR node ID to confirm acceptance.
-				ID string `json:"id"`
-			} `json:"pullRequest"`
-		} `json:"enablePullRequestAutoMerge"`
-	} `json:"data"`
-
-	// Errors retains GraphQL failures even when the HTTP response succeeds.
-	Errors Errors `json:"errors"`
-}
-
-// Validate rejects GraphQL errors and responses identifying a different PR.
-func (r *EnablePullRequestAutoMergeResponse) Validate(expectedID string) error {
-	if err := r.Errors.Validate(); err != nil {
-		return errors.Prefix("github: auto-merge", err)
-	}
-
-	if r.Data.Enable.PullRequest.ID != expectedID {
-		return errors.New("github: auto-merge returned no matching pull request")
-	}
-
-	return nil
+type enablePullRequestAutoMergeData struct {
+	// Enable identifies the PR accepted for auto-merge enablement.
+	Enable struct {
+		PullRequest struct {
+			ID string `json:"id"`
+		} `json:"pullRequest"`
+	} `json:"enablePullRequestAutoMerge"`
 }

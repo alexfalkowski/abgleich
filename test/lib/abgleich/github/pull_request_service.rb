@@ -56,15 +56,38 @@ module Abgleich
 
     private
 
+    def check_pull_read_failure(repository, number)
+      failure = Abgleich.github.pull_read_failure(repository, number)
+      halt 403, { message: 'Resource not accessible by integration' }.to_json if failure == 'permission'
+      return unless (limit = rate_limit_response(failure, repository))
+
+      code, payload, rate_headers = limit
+      headers rate_headers
+      halt code, payload.to_json
+    end
+
     def check_pull_request_mutation
-      case Abgleich.github.failure
+      failure = Abgleich.github.failure
+      check_graphql_refusal(failure)
+
+      case failure
       when 'mutation HTTP' then halt 503
-      when 'GraphQL 403 secondary limit'
-        halt 403, { errors: [{ message: 'Request forbidden' }, { message: 'You have exceeded a secondary rate limit' }] }.to_json
-      when 'GraphQL 403 permission error' then halt 403, { errors: [{ message: 'Resource not accessible by integration' }] }.to_json
       when 'an unreadable change confirmation' then halt 200, '{'
       when 'no confirmation of the requested change' then halt 200, { data: { updatePullRequestBranch: nil } }.to_json
       when 'mutation timeout' then sleep 3
+      end
+    end
+
+    def check_graphql_refusal(failure)
+      case failure
+      when 'GraphQL 403 secondary limit'
+        halt 403, { errors: [{ message: 'Request forbidden' }, { message: 'You have exceeded a secondary rate limit' }] }.to_json
+      when 'GraphQL secondary limit with retry timing'
+        headers 'Retry-After' => '30'
+        halt 200, { errors: [{ message: 'You have exceeded a secondary rate limit' }] }.to_json
+      when 'GraphQL 200 permission error', 'GraphQL 403 permission error'
+        status = failure == 'GraphQL 200 permission error' ? 200 : 403
+        halt status, { errors: [{ message: 'Resource not accessible by integration' }] }.to_json
       end
     end
 

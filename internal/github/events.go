@@ -62,15 +62,18 @@ func (s *service) ListPullRequestAutomationEvents(ctx context.Context, pull *Pul
 	var events []*IssueEvent
 
 	for {
-		var response PullRequestAutomationEventsResponse
-		if err := s.graphql(ctx, body, &response); err != nil {
+		data, failures, err := s.client.graphql[pullRequestAutomationEventsData](ctx, body)
+		if err != nil {
 			return nil, err
 		}
-		if err := response.Validate(pull.GetNodeID()); err != nil {
+		if err := failures.Validate(); err != nil {
+			return nil, errors.Prefix("github: automation events", err)
+		}
+		if err := data.validate(pull.GetNodeID()); err != nil {
 			return nil, err
 		}
 
-		page := response.Data.Node.TimelineItems
+		page := data.Node.TimelineItems
 		events = append(events, page.Nodes...)
 
 		if !*page.PageInfo.HasNextPage {
@@ -102,45 +105,32 @@ type PullRequestAutomationEventsRequest struct {
 	Query string `json:"query"`
 }
 
-// PullRequestAutomationEventsResponse decodes timeline history into SDK issue-event snapshots.
-// Call Validate before using the history, even when the HTTP request succeeds.
-type PullRequestAutomationEventsResponse struct {
-	// Data contains returned operation data, which still requires error and identity validation.
-	Data struct {
-		// Node contains the PR identity and requested automation timeline page.
-		Node struct {
-			// ID must match the requested PR node ID before its history is used.
-			ID string `json:"id"`
+type pullRequestAutomationEventsData struct {
+	// Node contains the PR identity and requested automation timeline page.
+	Node struct {
+		// ID must match the requested PR node ID before its history is used.
+		ID string `json:"id"`
 
-			// TimelineItems contains label and auto-merge-disable history used to establish consent.
-			TimelineItems struct {
-				// Nodes contains the page's automation events; nil indicates an incomplete page.
-				Nodes []*IssueEvent `json:"nodes"`
+		// TimelineItems contains label and auto-merge-disable history used to establish consent.
+		TimelineItems struct {
+			// Nodes contains the page's automation events; nil indicates an incomplete page.
+			Nodes []*IssueEvent `json:"nodes"`
 
-				// PageInfo reports whether discovery must continue before the results are complete.
-				PageInfo struct {
-					// EndCursor selects the following page when HasNextPage is true.
-					EndCursor *string `json:"endCursor"`
+			// PageInfo reports whether discovery must continue before the results are complete.
+			PageInfo struct {
+				// EndCursor selects the following page when HasNextPage is true.
+				EndCursor *string `json:"endCursor"`
 
-					// HasNextPage reports whether more results remain; nil indicates an incomplete response.
-					HasNextPage *bool `json:"hasNextPage"`
-				} `json:"pageInfo"`
-			} `json:"timelineItems"`
-		} `json:"node"`
-	} `json:"data"`
-
-	// Errors retains GraphQL failures even when the HTTP response succeeds.
-	Errors Errors `json:"errors"`
+				// HasNextPage reports whether more results remain; nil indicates an incomplete response.
+				HasNextPage *bool `json:"hasNextPage"`
+			} `json:"pageInfo"`
+		} `json:"timelineItems"`
+	} `json:"node"`
 }
 
-// Validate rejects GraphQL errors, a PR node ID different from expectedID,
-// incomplete pages, and events that cannot establish valid automation history.
-func (r *PullRequestAutomationEventsResponse) Validate(expectedID string) error {
-	if err := r.Errors.Validate(); err != nil {
-		return errors.Prefix("github: automation events", err)
-	}
-
-	node := r.Data.Node
+// validate checks the PR identity, page completeness, and automation history.
+func (d *pullRequestAutomationEventsData) validate(expectedID string) error {
+	node := d.Node
 	if node.ID != expectedID {
 		return errors.New("github: automation events returned no matching pull request")
 	}

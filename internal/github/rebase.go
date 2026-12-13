@@ -26,12 +26,18 @@ func (s *service) Rebase(ctx context.Context, pull *PullRequest) error {
 		PullRequestID: nodeID, ExpectedHeadOID: pull.GetHead().GetSHA(), UpdateMethod: updateRebase,
 	}
 
-	var response UpdatePullRequestBranchResponse
-	if err := s.graphql(ctx, body, &response); err != nil {
+	data, failures, err := s.client.graphql[updatePullRequestBranchData](ctx, body)
+	if err != nil {
 		return err
 	}
+	if err := failures.Validate(); err != nil {
+		return errors.Prefix("github: rebase", err)
+	}
+	if data.Update.PullRequest.ID != nodeID {
+		return errors.New("github: rebase returned no matching pull request")
+	}
 
-	return response.Validate(nodeID)
+	return nil
 }
 
 // UpdatePullRequestBranchInput supplies GitHub's branch-update arguments.
@@ -61,36 +67,11 @@ type UpdatePullRequestBranchRequest struct {
 	} `json:"variables"`
 }
 
-// UpdatePullRequestBranchResponse decodes GitHub's branch-update mutation.
-// HTTP success can include GraphQL errors or incomplete data; call Validate
-// before treating an update as accepted.
-type UpdatePullRequestBranchResponse struct {
-	// Data contains returned operation data, which still requires error and identity validation.
-	Data struct {
-		// Update contains the branch-update mutation's acceptance payload.
-		Update struct {
-			// PullRequest identifies the PR accepted for a branch update.
-			PullRequest struct {
-				// ID must match the requested PR node ID to confirm acceptance.
-				ID string `json:"id"`
-			} `json:"pullRequest"`
-		} `json:"updatePullRequestBranch"`
-	} `json:"data"`
-
-	// Errors retains GraphQL failures even when the HTTP response succeeds.
-	Errors Errors `json:"errors"`
-}
-
-// Validate returns joined GraphQL errors or an error when the payload does not
-// identify expectedID. A matching payload confirms acceptance, not completion.
-func (r *UpdatePullRequestBranchResponse) Validate(expectedID string) error {
-	if err := r.Errors.Validate(); err != nil {
-		return errors.Prefix("github: rebase", err)
-	}
-
-	if r.Data.Update.PullRequest.ID != expectedID {
-		return errors.New("github: rebase returned no matching pull request")
-	}
-
-	return nil
+type updatePullRequestBranchData struct {
+	// Update identifies the PR accepted for a branch update.
+	Update struct {
+		PullRequest struct {
+			ID string `json:"id"`
+		} `json:"pullRequest"`
+	} `json:"updatePullRequestBranch"`
 }

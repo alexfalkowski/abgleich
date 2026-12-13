@@ -21,15 +21,15 @@ func (s *service) ResolveReviewThread(ctx context.Context, _ *Repository, _ *Pul
 	body := ResolveReviewThreadRequest{Query: resolveReviewThreadMutation}
 	body.Variables.Input.ThreadID = thread.ID
 
-	var response ResolveReviewThreadResponse
-	if err := s.graphql(ctx, body, &response); err != nil {
+	data, failures, err := s.client.graphql[resolveReviewThreadData](ctx, body)
+	if err != nil {
 		return err
 	}
-	if err := response.Errors.Validate(); err != nil {
+	if err := failures.Validate(); err != nil {
 		return err
 	}
 
-	resolved := response.Data.Resolve.Thread
+	resolved := data.Resolve.Thread
 	sameThread := resolved != nil && resolved.ID == thread.ID
 	isResolved := resolved != nil && resolved.IsResolved != nil && *resolved.IsResolved
 
@@ -56,24 +56,16 @@ type ResolveReviewThreadRequest struct {
 	} `json:"variables"`
 }
 
-// ResolveReviewThreadResponse confirms a matching thread's resolved state.
-// GraphQL errors or missing confirmation must not be treated as acceptance.
-type ResolveReviewThreadResponse struct {
-	// Data contains returned operation data, which still requires error and identity validation.
-	Data struct {
-		// Resolve contains the resolveReviewThread acceptance payload.
-		Resolve struct {
-			// Thread confirms the target thread and its resolved state; nil cannot confirm acceptance.
-			Thread *struct {
-				// ID must match the requested thread node ID to confirm acceptance.
-				ID string `json:"id"`
+type resolveReviewThreadData struct {
+	// Resolve contains the resolveReviewThread acceptance payload.
+	Resolve struct {
+		// Thread confirms the target thread and its resolved state; nil cannot confirm acceptance.
+		Thread *struct {
+			// ID must match the requested thread node ID to confirm acceptance.
+			ID string `json:"id"`
 
-				// IsResolved must be present and true to confirm that the mutation resolved the thread.
-				IsResolved *bool `json:"isResolved"`
-			} `json:"thread"`
-		} `json:"resolveReviewThread"`
-	} `json:"data"`
-
-	// Errors retains GraphQL failures even when the HTTP response succeeds.
-	Errors Errors `json:"errors"`
+			// IsResolved must be present and true to confirm that the mutation resolved the thread.
+			IsResolved *bool `json:"isResolved"`
+		} `json:"thread"`
+	} `json:"resolveReviewThread"`
 }

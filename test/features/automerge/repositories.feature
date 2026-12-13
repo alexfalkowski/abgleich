@@ -110,6 +110,20 @@ Feature: Keep opted-in repositories up to date
       | graphql rate limit                    |
       | graphql secondary limit               |
 
+  Scenario: Stop a sweep when throttling follows a pull request permission denial
+    Given GitHub event checks are configured between hourly sweeps
+    And GitHub has repositories with stale auto-merge branches:
+      | repository            | state  | branch  |
+      | alexfalkowski/blocked | public | denied  |
+      | alexfalkowski/blocked | public | limited |
+      | alexfalkowski/ready   | public | feature |
+    And reading pull request 1 in repository "alexfalkowski/blocked" fails with "permission"
+    And reading pull request 2 in repository "alexfalkowski/blocked" fails with "rate limit"
+    When the worker checks auto-merge branches
+    Then the branch check should fail without affecting worker health
+    And the check should report a permission denial for pull request 1 and throttling for pull request 2
+    And the first check should leave repository "alexfalkowski/ready" unchecked
+
   Scenario Outline: Deliver a signed comment after GitHub refuses a scheduled rebase
     Given GitHub event checks are configured between hourly sweeps
     And GitHub has a stale auto-merge branch "contribution"
@@ -123,6 +137,22 @@ Feature: Keep opted-in repositories up to date
       | refusal                      | status |
       | GraphQL 403 secondary limit  | 429    |
       | GraphQL 403 permission error | 204    |
+      | GraphQL 200 permission error | 204    |
+
+  Scenario Outline: Defer a signed comment after a GraphQL 200 secondary limit
+    Given GitHub event checks are configured between hourly sweeps
+    And GitHub has a stale auto-merge branch "contribution"
+    And GitHub reports "<limit>"
+    And secondary throttling has interrupted the scheduled check
+    When a maintainer with "write" access comments "/ab status"
+    Then the comment delivery should return HTTP 429
+    And the comment should make no installation API requests
+    And the installation cooldown should last <seconds> seconds
+
+    Examples:
+      | limit                                     | seconds |
+      | graphql secondary limit                   | 60      |
+      | GraphQL secondary limit with retry timing | 30      |
 
   Scenario: Defer a signed comment after a successful request exhausts the primary quota
     Given GitHub event checks are configured between hourly sweeps

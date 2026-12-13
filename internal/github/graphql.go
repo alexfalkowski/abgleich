@@ -11,15 +11,34 @@ const graphQLRateLimited = "RATE_LIMITED"
 
 // graphql sends one operation through the installation client. Callers validate
 // GraphQL errors and response identity before accepting the result.
-func (s *service) graphql(ctx context.Context, body, response any) error {
-	request, err := s.client.installation.NewRequest(ctx, http.MethodPost, "graphql", body)
+func (c *Client) graphql[T any](ctx context.Context, body any) (T, Errors, error) {
+	var response GraphQLResponse[T]
+	request, err := c.installation.NewRequest(ctx, http.MethodPost, "graphql", body)
 	if err != nil {
-		return err
+		return response.Data, nil, err
 	}
 
 	request.Header.Set(http.AcceptKey, media.JSON)
-	_, err = s.client.installation.Do(request, response)
-	return err
+	result, err := c.installation.Do(request, &response)
+	if err != nil || result.StatusCode != http.StatusOK {
+		return response.Data, response.Errors, err
+	}
+	for _, failure := range response.Errors {
+		if secondaryLimitMessage(failure.Message) {
+			c.limit.pause(ctx, result.Response)
+			break
+		}
+	}
+	return response.Data, response.Errors, nil
+}
+
+// GraphQLResponse contains the operation data and any errors reported by GitHub.
+type GraphQLResponse[T any] struct {
+	// Data contains the fields selected by the operation.
+	Data T `json:"data"`
+
+	// Errors may accompany data even when the HTTP request succeeds.
+	Errors Errors `json:"errors"`
 }
 
 // Errors contains GraphQL failures that may accompany data even on HTTP success.

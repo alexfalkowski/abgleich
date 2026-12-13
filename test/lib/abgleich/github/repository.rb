@@ -64,6 +64,14 @@ module Abgleich
       @mutex.synchronize { @state[:repository_failures][repository] = failure }
     end
 
+    def fail_pull_read(repository, number, failure)
+      @mutex.synchronize { (@state[:pull_read_failures] ||= {})[[repository, number]] = failure }
+    end
+
+    def pull_read_failure(repository, number)
+      @mutex.synchronize { @state.dig(:pull_read_failures, [repository, number]) }
+    end
+
     def exhaust_repository_quota(repository, headers)
       @mutex.synchronize do
         @state[:repository_failures][repository] = 'secondary rate limit with exhausted quota'

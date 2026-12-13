@@ -11,8 +11,6 @@ import (
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
 	"github.com/alexfalkowski/go-service/v3/io"
-	"github.com/alexfalkowski/go-service/v3/net/http"
-	"github.com/alexfalkowski/go-service/v3/net/http/media"
 	"github.com/alexfalkowski/go-service/v3/slices"
 	"github.com/alexfalkowski/go-service/v3/strings"
 )
@@ -65,19 +63,15 @@ func (s *service) readSourceBatch(ctx context.Context, repo *Repository, revisio
 		return nil, err
 	}
 
-	request, err := s.client.installation.NewRequest(ctx, http.MethodPost, "graphql", payload)
+	data, failures, err := s.client.graphql[sourceFilesData](ctx, payload)
 	if err != nil {
-		return nil, errors.New("github: source request unavailable")
-	}
-
-	request.Header.Set(http.AcceptKey, media.JSON)
-
-	var response sourceFilesResponse
-	if _, err := s.client.installation.Do(request, &response); err != nil {
 		return nil, errors.New("github: source unavailable")
 	}
+	if failures.Validate() != nil || data == nil {
+		return nil, errors.New("github: source query returned missing or failed data")
+	}
 
-	return response.files(repo, files)
+	return data.files(repo, files)
 }
 
 // Source queries bind revision/path expressions as variables, never GraphQL text.
@@ -101,19 +95,12 @@ type sourceBlob struct {
 }
 
 // Missing repositories or objects cannot establish available source.
-type sourceFilesResponse struct {
-	Data   map[string]*sourceRepository `json:"data"`
-	Errors Errors                       `json:"errors"`
-}
+type sourceFilesData map[string]*sourceRepository
 
-func (r *sourceFilesResponse) files(repo *Repository, files []*TreeEntry) (map[string]string, error) {
-	if r.Errors.Validate() != nil || r.Data == nil {
-		return nil, errors.New("github: source query returned missing or failed data")
-	}
-
+func (d sourceFilesData) files(repo *Repository, files []*TreeEntry) (map[string]string, error) {
 	contents := make(map[string]string, len(files))
 	for index, file := range files {
-		current := r.Data["file"+strconv.Itoa(index)]
+		current := d["file"+strconv.Itoa(index)]
 		if current == nil {
 			return nil, errors.New("github: source returned no repository")
 		}

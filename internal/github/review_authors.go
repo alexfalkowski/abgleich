@@ -39,15 +39,18 @@ func (s *service) AppReviews(ctx context.Context, reviews []*PullRequestReview) 
 		body := PullRequestReviewAuthorsRequest{Query: reviewAuthorsQuery}
 		body.Variables.IDs = batch
 
-		var response PullRequestReviewAuthorsResponse
-		if err := s.graphql(ctx, body, &response); err != nil {
+		data, failures, err := s.client.graphql[pullRequestReviewAuthorsData](ctx, body)
+		if err != nil {
 			return nil, err
 		}
-		if err := response.Validate(batch); err != nil {
+		if err := failures.Validate(); err != nil {
+			return nil, errors.Prefix("github: review authorship", err)
+		}
+		if err := data.validate(batch); err != nil {
 			return nil, err
 		}
 
-		for _, node := range response.Data.Nodes {
+		for _, node := range data.Nodes {
 			authored[node.ID] = *node.ViewerDidAuthor
 		}
 	}
@@ -74,32 +77,21 @@ type PullRequestReviewAuthorsRequest struct {
 	} `json:"variables"`
 }
 
-// PullRequestReviewAuthorsResponse requires each requested review identity and
-// explicit authorship. Call Validate even when the HTTP request succeeds.
-type PullRequestReviewAuthorsResponse struct {
-	// Data contains returned operation data, which still requires error and identity validation.
-	Data struct {
-		// Nodes returns one authorship result for each requested review identity.
-		Nodes []*struct {
-			// ViewerDidAuthor reports authenticated viewer authorship; nil cannot establish ownership.
-			ViewerDidAuthor *bool `json:"viewer_did_author"`
+type pullRequestReviewAuthorsData struct {
+	// Nodes returns one authorship result for each requested review identity.
+	Nodes []*struct {
+		// ViewerDidAuthor reports authenticated viewer authorship; nil cannot establish ownership.
+		ViewerDidAuthor *bool `json:"viewer_did_author"`
 
-			// ID identifies the review whose authorship was returned.
-			ID string `json:"id"`
-		} `json:"nodes"`
-	} `json:"data"`
-
-	// Errors retains GraphQL failures even when the HTTP response succeeds.
-	Errors Errors `json:"errors"`
+		// ID identifies the review whose authorship was returned.
+		ID string `json:"id"`
+	} `json:"nodes"`
 }
 
-// Validate requires exactly one explicit authorship result for every requested
+// validate requires exactly one explicit authorship result for every requested
 // ID, regardless of response order. False is a valid authorship result.
-func (r *PullRequestReviewAuthorsResponse) Validate(expectedIDs []string) error {
-	if err := r.Errors.Validate(); err != nil {
-		return errors.Prefix("github: review authorship", err)
-	}
-	if len(r.Data.Nodes) != len(expectedIDs) {
+func (d *pullRequestReviewAuthorsData) validate(expectedIDs []string) error {
+	if len(d.Nodes) != len(expectedIDs) {
 		return errors.New("github: review authorship returned an incomplete batch")
 	}
 
@@ -107,7 +99,7 @@ func (r *PullRequestReviewAuthorsResponse) Validate(expectedIDs []string) error 
 	for _, id := range expectedIDs {
 		expected[id] = true
 	}
-	for _, node := range r.Data.Nodes {
+	for _, node := range d.Nodes {
 		if node == nil || !expected[node.ID] || node.ViewerDidAuthor == nil {
 			return errors.New("github: review authorship returned no matching review")
 		}
