@@ -46,10 +46,13 @@ func newThrottle(params ClientParams) (*throttle, error) {
 		}
 	}
 
-	pool := http.Transport(tlsConfig)
-	var upstream http.RoundTripper = pool
+	pool := http.NewTransport(tlsConfig)
+
+	var upstream http.RoundTripper
 	if breakerConfig := breaker.NewConfig(cfg.Breaker); breakerConfig != nil {
 		upstream = breaker.NewRoundTripper(pool, breakerConfig.Options()...)
+	} else {
+		upstream = pool
 	}
 
 	return &throttle{Transport: pool, upstream: upstream, logger: params.Logger}, nil

@@ -2,18 +2,18 @@ package github
 
 import (
 	"math"
-	"net/http"
 	"regexp"
 	"strconv"
-	"sync"
 
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
+	"github.com/alexfalkowski/go-service/v3/net/http"
 	"github.com/alexfalkowski/go-service/v3/net/http/body"
 	"github.com/alexfalkowski/go-service/v3/net/http/status"
 	"github.com/alexfalkowski/go-service/v3/strings"
 	"github.com/alexfalkowski/go-service/v3/telemetry/logger"
 	"github.com/alexfalkowski/go-service/v3/time"
+	"github.com/alexfalkowski/go-sync"
 	"github.com/google/go-github/v93/github"
 )
 
