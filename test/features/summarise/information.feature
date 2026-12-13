@@ -7,6 +7,14 @@ Feature: Summaries based on complete pull request information
     Given AI summaries are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
 
+  Scenario: Decline when the base revision is missing
+    Given the pull request has no target branch revision
+    When a maintainer with "write" access comments "/ab summarise"
+    Then the comment delivery should return HTTP 204
+    And no source should be shared with the AI service
+    And no summary should be posted
+    And the command comment should show "receipt and rejection" feedback
+
   Scenario: Find an earlier summary in a long discussion
     Given the pull request has 100 earlier comments
     And an App summary follows those comments

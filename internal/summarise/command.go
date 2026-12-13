@@ -146,6 +146,7 @@ func (c *Command) eligible(repo *github.Repository, pull *github.PullRequest) bo
 	return pull.GetState() == github.PullOpen &&
 		!pull.GetDraft() &&
 		c.github.IsSameRepository(repo, pull) &&
+		!strings.IsEmpty(pull.GetBase().GetSHA()) &&
 		github.ValidatePullRequestMetadata(pull) == nil
 }
 
