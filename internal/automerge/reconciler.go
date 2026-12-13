@@ -85,7 +85,7 @@ func (r *Reconciler) reconcileRepository(ctx context.Context, repository *github
 		return err
 	}
 
-	if !eligibleRepository(repository) {
+	if !strategy.EligibleRepository(repository) {
 		return nil
 	}
 
@@ -146,8 +146,4 @@ func (r *Reconciler) matchingStrategy(repository *github.Repository, pull *githu
 	}
 
 	return nil
-}
-
-func eligibleRepository(repository *github.Repository) bool {
-	return !repository.GetArchived() && !repository.GetDisabled() && repository.GetAllowAutoMerge()
 }

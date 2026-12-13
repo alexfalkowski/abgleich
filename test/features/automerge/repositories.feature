@@ -25,6 +25,27 @@ Feature: Keep opted-in repositories up to date
     And the branch check should succeed
     And accepted rebases should identify their repositories
 
+  Scenario: Skip pending automation when a repository opts out during a sweep
+    Given GitHub event checks are configured between hourly sweeps
+    And the Dependabot pull request for branch "dependencies" is "ready to merge"
+    And a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And branch "contribution" has the "automerge" label
+    And GitHub has a stale auto-merge branch "feature"
+    And a scheduled sweep is waiting for its repository snapshot
+    When the repository disables "auto-merge" during the sweep
+    Then the branch check should succeed
+    And no sweep mutations should reach GitHub
+
+  Scenario: Refuse squash actions when the repository disables squash merging during a sweep
+    Given GitHub event checks are configured between hourly sweeps
+    And the Dependabot pull request for branch "dependencies" is "ready to merge"
+    And a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And branch "contribution" has the "automerge" label
+    And a scheduled sweep is waiting for its repository snapshot
+    When the repository disables "squash merging" during the sweep
+    Then the branch check should fail without affecting worker health
+    And no sweep mutations should reach GitHub
+
   Scenario: Discover a repository created after a successful sweep
     Given the worker has successfully checked the existing repositories
     When GitHub adds repository "alexfalkowski/new" with stale auto-merge branch "feature"
