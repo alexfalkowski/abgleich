@@ -2,6 +2,19 @@
 
 module Abgleich
   class GitHubRepository
+    PATCHLESS_CHANGES = {
+      ['unchanged rename', 'main.go'] => { filename: 'renamed.go', previous_filename: 'main.go', status: 'renamed' },
+      ['changed rename', 'main.go'] => { filename: 'renamed.go', previous_filename: 'main.go', status: 'renamed' },
+      ['mode change', 'main.go'] => { status: 'modified' },
+      ['binary to text', 'main.go'] => { status: 'modified' },
+      ['added empty file', 'test.go'] => { filename: '.keep', status: 'added' },
+      ['empty file unavailable', 'test.go'] => { filename: '.keep', status: 'added' },
+      ['removed empty file', 'test.go'] => { filename: '.keep', status: 'removed' },
+      ['nonempty addition', 'test.go'] => { status: 'added' },
+      ['nonempty deletion', 'test.go'] => { status: 'removed' },
+      ['unknown line counts', 'main.go'] => { changes: nil }
+    }.freeze
+
     def record_gem_request(path, authorization)
       @mutex.synchronize do
         requests = @state[:gem_requests] ||= []
@@ -27,6 +40,13 @@ module Abgleich
 
       "@@ -1,2 +1,2 @@\n # ruby-repository-context\n-def worker = true\n+def worker = false\n"
     end
+
+    def source_project_change(file)
+      metadata = PATCHLESS_CHANGES[[file_mode, file[:filename]]]
+      return file unless metadata
+
+      file.except(:patch).merge(additions: 0, deletions: 0, changes: 0).merge(metadata).compact
+    end
   end
 
   class GitHubService
@@ -43,18 +63,39 @@ module Abgleich
 
     private
 
-    def source_project_paths
+    def source_project_paths(revision)
       if Abgleich.github.failure == 'source spread across nested directories'
         return %w[main.go worker.go test.go helpers helpers/nested helpers/nested/guard.go helpers/nested/deeper
                   helpers/nested/deeper/guard.go helpers-other helpers-other/guard.go go.mod go.sum]
       end
 
-      go = %w[main.go worker.go test.go helpers helpers/guard.go go.mod go.sum]
+      go = review_source_paths(%w[main.go worker.go test.go helpers helpers/guard.go go.mod go.sum], revision)
       go |= Abgleich.github.summary_paths if ['large review', 'test review'].include?(Abgleich.github.file_mode)
       ruby = %w[lib/worker.rb Gemfile Gemfile.lock features/worker.feature features/step_definitions/worker_steps.rb]
       return ruby if Abgleich.github.file_mode == 'Ruby'
 
       Abgleich.github.file_mode == 'mixed' ? go + ruby : go
+    end
+
+    def review_source_paths(paths, revision)
+      mode = Abgleich.github.file_mode
+      return paths unless ['unchanged rename', 'changed rename', 'added empty file', 'removed empty file',
+                           'nonempty addition', 'nonempty deletion'].include?(mode)
+
+      head = revision == Abgleich.github.pull_state('contribution').dig(:head, :sha)
+      case [mode, head]
+      when ['unchanged rename', true], ['changed rename', true] then paths.map { |path| path == 'main.go' ? 'renamed.go' : path }
+      when ['added empty file', true], ['removed empty file', false] then paths + ['.keep']
+      when ['nonempty addition', false], ['nonempty deletion', true] then paths - ['test.go']
+      else paths
+      end
+    end
+
+    def source_project_mode(path, revision)
+      return '120000' if Abgleich.github.failure == 'source behind a symbolic link' && path == 'helpers/guard.go'
+      return '100644' unless path == 'main.go' && Abgleich.github.file_mode == 'mode change'
+
+      revision == Abgleich.github.pull_state('contribution').dig(:head, :sha) ? '100755' : '100644'
     end
 
     def source_project_content(filename, revision)
@@ -72,9 +113,21 @@ module Abgleich
     end
 
     def source_go_content(filename, revision)
-      fixed = filename == 'worker.go' && Abgleich.github.file_mode == 'fixed follow-up' && ['c' * 40, 'e' * 40].include?(revision)
-      result = fixed ? 'true' : 'false'
+      return '' if filename == '.keep'
+      return "\x00binary" if binary_base_file?(filename, revision)
+
+      filename = 'main.go' if filename == 'renamed.go' && Abgleich.github.file_mode == 'unchanged rename'
+      result = fixed_worker?(filename, revision) ? 'true' : 'false'
       "package worker\n// complete-file-context for #{filename}\nfunc Worker() bool { return #{result} }\n"
+    end
+
+    def binary_base_file?(filename, revision)
+      filename == 'main.go' && Abgleich.github.file_mode == 'binary to text' &&
+        revision == Abgleich.github.pull_state('contribution').dig(:base, :sha)
+    end
+
+    def fixed_worker?(filename, revision)
+      filename == 'worker.go' && Abgleich.github.file_mode == 'fixed follow-up' && ['c' * 40, 'e' * 40].include?(revision)
     end
 
     def ruby_lockfile
