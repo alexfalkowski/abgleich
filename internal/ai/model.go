@@ -1,6 +1,6 @@
 package ai
 
-import "github.com/alexfalkowski/go-service/v3/strings"
+import "github.com/alexfalkowski/abgleich/internal/ai/internal/generation"
 
 // ModelConfig selects a named provider connection, model, and optional effort.
 type ModelConfig struct {
@@ -14,8 +14,8 @@ type ModelConfig struct {
 	Effort Effort `yaml:"effort,omitempty" json:"effort,omitempty" toml:"effort,omitempty" validate:"omitempty,oneof=none minimal low medium high xhigh max"`
 }
 
-// Effort selects provider effort; the zero value preserves the model default.
-type Effort string
+// Effort exposes [generation.Effort] to AI features.
+type Effort = generation.Effort
 
 // EffortNone requests no reasoning when supported by the model.
 const EffortNone Effort = "none"
@@ -37,13 +37,3 @@ const EffortExtraHigh Effort = "xhigh"
 
 // EffortMax requests maximum effort when supported by the model.
 const EffortMax Effort = "max"
-
-// String returns the configured effort, or empty for the model default.
-func (e Effort) String() string {
-	return string(e)
-}
-
-// IsDefined reports whether effort was explicitly selected.
-func (e Effort) IsDefined() bool {
-	return !strings.IsEmpty(e.String())
-}

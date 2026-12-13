@@ -1,9 +1,10 @@
-package ai
+package openai
 
 import (
 	"fmt"
 	"math"
 
+	"github.com/alexfalkowski/abgleich/internal/ai/internal/generation"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/encoding/json"
 	"github.com/alexfalkowski/go-service/v3/errors"
@@ -22,10 +23,10 @@ const (
 	contentText      = "output_text"
 )
 
-func (p *provider) generate(ctx context.Context, prompt Prompt, params responses.ResponseNewParams) (*Completion, error) {
+func (p *Provider) generate(ctx context.Context, prompt generation.Prompt, params responses.ResponseNewParams) (*generation.Completion, error) {
 	c := &conversation{
-		provider: p, prompt: prompt, params: params, usage: &Usage{},
-		tools: make(map[string]Tool), seen: make(map[string]bool),
+		provider: p, prompt: prompt, params: params, usage: &generation.Usage{},
+		tools: make(map[string]generation.Tool), seen: make(map[string]bool),
 		input: responses.ResponseInputParam{responses.ResponseInputItemParamOfMessage(prompt.Input, responses.EasyInputMessageRoleUser)},
 	}
 
@@ -46,14 +47,14 @@ func (p *provider) generate(ctx context.Context, prompt Prompt, params responses
 
 		if len(requested) == 0 {
 			if strings.IsEmpty(strings.TrimSpace(response.OutputText())) {
-				return nil, &GenerationError{
+				return nil, &generation.Error{
 					Reason:   "The AI provider returned an empty answer.",
 					Recovery: "Check provider availability and model settings.",
 					Turn:     c.turn,
 				}
 			}
 
-			return &Completion{
+			return &generation.Completion{
 				Text: response.OutputText(), Model: response.Model,
 				Usage: c.usage,
 			}, nil
@@ -68,12 +69,12 @@ func (p *provider) generate(ctx context.Context, prompt Prompt, params responses
 // conversation owns only provider protocol state; features own tool authority.
 type conversation struct {
 	params   responses.ResponseNewParams
-	provider *provider
-	tools    map[string]Tool
+	provider *Provider
+	tools    map[string]generation.Tool
 	seen     map[string]bool
-	usage    *Usage
+	usage    *generation.Usage
 	input    responses.ResponseInputParam
-	prompt   Prompt
+	prompt   generation.Prompt
 	turn     int
 }
 
@@ -118,14 +119,14 @@ func (c *conversation) request(ctx context.Context) (*responses.Response, error)
 		err = cause
 	}
 
-	var failure *GenerationError
+	var failure *generation.Error
 	if err != nil {
 		failure = requestFailure(ctx, err, raw)
 	} else {
 		failure = validateResponse(response)
 	}
 	if failure != nil {
-		failure.observeResponse(raw)
+		observeResponse(failure, raw)
 		failure.Turn = c.turn
 		return nil, failure
 	}
@@ -149,7 +150,7 @@ func (c *conversation) accept(response *responses.Response) ([]responses.Respons
 		case itemMessage:
 			for _, content := range output.AsMessage().Content {
 				if content.Type != contentText {
-					return nil, &GenerationError{
+					return nil, &generation.Error{
 						Reason:   "The AI provider refused the request or returned unexpected content.",
 						Recovery: "Check the model's supported capabilities and content policies.",
 						Turn:     c.turn,
@@ -158,7 +159,7 @@ func (c *conversation) accept(response *responses.Response) ([]responses.Respons
 			}
 		case itemReasoning:
 		default:
-			return nil, &GenerationError{
+			return nil, &generation.Error{
 				Reason:   "The AI provider returned an unsupported response item.",
 				Recovery: "Check the model's supported capabilities and the worker's provider integration.",
 				Turn:     c.turn,
@@ -182,7 +183,7 @@ func (c *conversation) remember(output responses.ResponseOutputItemUnion) error 
 
 	var item responses.ResponseInputItemUnion
 	if err := json.Unmarshal(strings.Bytes(output.RawJSON()), &item); err != nil {
-		return &GenerationError{
+		return &generation.Error{
 			Reason:   "The AI provider returned an invalid conversation item.",
 			Recovery: "Check the model's supported responses and the worker's provider integration.",
 			Turn:     c.turn,
@@ -200,7 +201,7 @@ func (c *conversation) validateCall(call responses.ResponseFunctionToolCall) err
 	hasNamespace := !strings.IsEmpty(call.Namespace)
 	duplicate := c.seen[call.CallID]
 	if !registered || missingCallID || call.Async || hasNamespace || duplicate {
-		return &GenerationError{
+		return &generation.Error{
 			Reason:   "The AI provider returned an unexpected or duplicate tool call.",
 			Recovery: "Check the model's supported tools and the worker's provider integration.",
 			Turn:     c.turn,
@@ -231,7 +232,7 @@ func (c *conversation) call(ctx context.Context, requested []responses.ResponseF
 	return nil
 }
 
-func (c *conversation) recordUsage(current *Usage) {
+func (c *conversation) recordUsage(current *generation.Usage) {
 	if c.usage == nil {
 		return
 	}
@@ -247,28 +248,28 @@ func (c *conversation) recordUsage(current *Usage) {
 	c.usage.OutputTokens += current.OutputTokens
 }
 
-func validateResponse(response *responses.Response) *GenerationError {
+func validateResponse(response *responses.Response) *generation.Error {
 	if response == nil {
-		return &GenerationError{Reason: "The AI provider returned no response.", Recovery: "Check provider availability and the AI endpoint."}
+		return &generation.Error{Reason: "The AI provider returned no response.", Recovery: "Check provider availability and the AI endpoint."}
 	}
 
 	isCompleted := response.Status == responses.ResponseStatusCompleted
-	responseCode := ProviderErrorCode(response.Error.Code)
+	responseCode := generation.ErrorCode(response.Error.Code)
 	hasErrorCode := responseCode.IsDefined()
 	hasErrorMessage := !strings.IsEmpty(response.Error.Message)
 	if !isCompleted || hasErrorCode || hasErrorMessage {
-		var code ProviderErrorCode
+		var code generation.ErrorCode
 		if response.Status == responses.ResponseStatusIncomplete {
 			code = knownProviderCode(response.IncompleteDetails.Reason)
 		} else {
 			code = knownProviderCode(responseCode.String())
 		}
 
-		failure := &GenerationError{
+		failure := &generation.Error{
 			Reason: "The AI provider returned an incomplete or failed response.", Code: code,
 			Recovery: "Check the provider code and model settings before sending another request.",
 		}
-		if slices.Contains([]ProviderErrorCode{codeRateLimit, codeServerError, codeServerOverloaded, codeSlowDown}, code) {
+		if slices.Contains([]generation.ErrorCode{codeRateLimit, codeServerError, codeServerOverloaded, codeSlowDown}, code) {
 			failure.Retryable = true
 		}
 		return failure
