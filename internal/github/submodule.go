@@ -17,7 +17,7 @@ func (s *service) GetSubmoduleRepository(ctx context.Context, repo *Repository, 
 	}
 
 	opts := &github.RepositoryContentGetOptions{Ref: revision}
-	content, _, _, err := s.client.installation.Repositories.GetContents(ctx, repo.GetOwner().GetLogin(), repo.GetName(), entry.GetPath(), opts)
+	content, _, _, err := s.client.Installation().Repositories.GetContents(ctx, repo.GetOwner().GetLogin(), repo.GetName(), entry.GetPath(), opts)
 	if err != nil {
 		return nil, errors.New("github: submodule metadata unavailable")
 	}

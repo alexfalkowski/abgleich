@@ -1,87 +1,71 @@
-package github
+package review
 
 import (
 	"strconv"
 
+	"github.com/alexfalkowski/abgleich/internal/github/internal/api"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
 	"github.com/alexfalkowski/go-service/v3/strings"
 	"github.com/google/go-github/v93/github"
 )
 
-// ReviewEvent selects the verdict requested when publishing a native review.
-type ReviewEvent string
+// Event selects the verdict requested when publishing a native review.
+type Event string
 
 // String returns the event value sent when publishing a review.
-func (e ReviewEvent) String() string {
+func (e Event) String() string {
 	return string(e)
 }
 
-// ReviewState identifies the recorded outcome of a submitted or dismissed review.
-type ReviewState string
+// State identifies the recorded outcome of a submitted or dismissed review.
+type State string
 
 // String returns the state value recorded by GitHub.
-func (s ReviewState) String() string {
+func (s State) String() string {
 	return string(s)
 }
 
-// DiffSide selects the base or head side of a pull request patch.
-type DiffSide string
+// Comment submits feedback without approving or requesting changes.
+const Comment Event = "COMMENT"
 
-// String returns the side value used for inline review placement.
-func (s DiffSide) String() string {
-	return string(s)
-}
+// Approve submits an approving review.
+const Approve Event = "APPROVE"
 
-// IsDefined reports whether a diff side is present, without validating its value.
-func (s DiffSide) IsDefined() bool {
-	return !strings.IsEmpty(s.String())
-}
+// RequestChanges submits findings that request changes.
+const RequestChanges Event = "REQUEST_CHANGES"
 
-// ReviewComment submits feedback without approving or requesting changes.
-const ReviewComment ReviewEvent = "COMMENT"
+// Commented identifies submitted feedback without a verdict.
+const Commented State = "COMMENTED"
 
-// ReviewApprove submits an approving review.
-const ReviewApprove ReviewEvent = "APPROVE"
+// Approved identifies a submitted approval.
+const Approved State = "APPROVED"
 
-// ReviewRequestChanges submits findings that request changes.
-const ReviewRequestChanges ReviewEvent = "REQUEST_CHANGES"
+// ChangesRequested identifies a submitted request for changes.
+const ChangesRequested State = "CHANGES_REQUESTED"
 
-// ReviewCommented identifies submitted feedback without a verdict.
-const ReviewCommented ReviewState = "COMMENTED"
+// Dismissed identifies a review dismissed after submission.
+const Dismissed State = "DISMISSED"
 
-// ReviewApproved identifies a submitted approval.
-const ReviewApproved ReviewState = "APPROVED"
+const userBot = "Bot"
 
-// ReviewChangesRequested identifies a submitted request for changes.
-const ReviewChangesRequested ReviewState = "CHANGES_REQUESTED"
-
-// ReviewDismissed identifies a review dismissed after submission.
-const ReviewDismissed ReviewState = "DISMISSED"
-
-// DiffLeft places a finding on the base side of a pull request patch.
-const DiffLeft DiffSide = "LEFT"
-
-// DiffRight places a finding on the head side of a pull request patch.
-const DiffRight DiffSide = "RIGHT"
-
-var reviewStates = map[ReviewEvent]ReviewState{
-	ReviewComment:        ReviewCommented,
-	ReviewApprove:        ReviewApproved,
-	ReviewRequestChanges: ReviewChangesRequested,
+var reviewStates = map[Event]State{
+	Comment:        Commented,
+	Approve:        Approved,
+	RequestChanges: ChangesRequested,
 }
 
 // AddReview submits one review pinned to pull's reviewed head. A
 // concurrent push may make it old; commit_id is not a current-head guard.
-func (s *service) AddReview(ctx context.Context, repo *Repository, pull *PullRequest, review *PullRequestReviewRequest) error {
+func (s *Service) AddReview(ctx context.Context, repo *github.Repository, pull *github.PullRequest, review *github.PullRequestReviewRequest) error {
 	publication := *review
-	expectedState, ok := reviewStates[ReviewEvent(publication.GetEvent())]
+	expectedState, ok := reviewStates[Event(publication.GetEvent())]
 	if !ok {
 		return errors.New("github: unsupported review event")
 	}
 	publication.CommitID = new(pull.GetHead().GetSHA())
 
-	created, _, err := s.client.installation.PullRequests.CreateReview(ctx, repo.GetOwner().GetLogin(), repo.GetName(), pull.GetNumber(), &publication)
+	created, _, err := s.client.Installation().PullRequests.CreateReview(ctx, repo.GetOwner().GetLogin(), repo.GetName(), pull.GetNumber(), &publication)
 	if err != nil {
 		return err
 	}
@@ -98,7 +82,7 @@ func (s *service) AddReview(ctx context.Context, repo *Repository, pull *PullReq
 		return errors.New("github: review publication returned mismatched content or submission state")
 	}
 
-	authored, err := s.HasAppReview(ctx, []*PullRequestReview{created})
+	authored, err := s.HasAppReview(ctx, []*github.PullRequestReview{created})
 	if err != nil {
 		return err
 	}
@@ -110,13 +94,13 @@ func (s *service) AddReview(ctx context.Context, repo *Repository, pull *PullReq
 }
 
 // ListReviews collects every native review page before returning history.
-func (s *service) ListReviews(ctx context.Context, repo *Repository, pull *PullRequest) ([]*PullRequestReview, error) {
-	pullRequests := s.client.installation.PullRequests
+func (s *Service) ListReviews(ctx context.Context, repo *github.Repository, pull *github.PullRequest) ([]*github.PullRequestReview, error) {
+	pullRequests := s.client.Installation().PullRequests
 	owner := repo.GetOwner().GetLogin()
 	name := repo.GetName()
 	number := pull.GetNumber()
-	var reviews []*PullRequestReview
-	opts := &github.ListOptions{PerPage: pageSize}
+	var reviews []*github.PullRequestReview
+	opts := &github.ListOptions{PerPage: api.PageSize}
 
 	for {
 		page, response, err := pullRequests.ListReviews(ctx, owner, name, number, opts)
@@ -145,9 +129,9 @@ func (s *service) ListReviews(ctx context.Context, repo *Repository, pull *PullR
 	}
 }
 
-func (s *service) validateReview(repo *Repository, pull *PullRequest, review *PullRequestReview) error {
+func (s *Service) validateReview(repo *github.Repository, pull *github.PullRequest, review *github.PullRequestReview) error {
 	pullPath := strings.Concat("repos/", repo.GetFullName(), "/pulls/", strconv.Itoa(pull.GetNumber()))
-	expectedURL := strings.ToLower(s.client.installation.BaseURL() + pullPath)
+	expectedURL := strings.ToLower(s.client.Installation().BaseURL() + pullPath)
 	reviewURL := strings.ToLower(review.GetPullRequestURL())
 	reviewID := review.GetID()
 	nodeID := review.GetNodeID()
@@ -160,18 +144,18 @@ func (s *service) validateReview(repo *Repository, pull *PullRequest, review *Pu
 
 // ListAppReviewComments reads the complete inline discussion for a previously
 // authenticated App review. Replies and comments from other authors are excluded.
-func (s *service) ListAppReviewComments(ctx context.Context, repo *Repository, pull *PullRequest, review *PullRequestReview) ([]*PullRequestComment, error) {
+func (s *Service) ListAppReviewComments(ctx context.Context, repo *github.Repository, pull *github.PullRequest, review *github.PullRequestReview) ([]*github.PullRequestComment, error) {
 	if err := s.validateReview(repo, pull, review); err != nil {
 		return nil, err
 	}
 
-	pullRequests := s.client.installation.PullRequests
+	pullRequests := s.client.Installation().PullRequests
 	owner := repo.GetOwner().GetLogin()
 	name := repo.GetName()
 	number := pull.GetNumber()
 	reviewID := review.GetID()
-	var comments []*PullRequestComment
-	opts := &github.ListOptions{PerPage: pageSize}
+	var comments []*github.PullRequestComment
+	opts := &github.ListOptions{PerPage: api.PageSize}
 
 	for {
 		page, response, err := pullRequests.ListReviewComments(ctx, owner, name, number, reviewID, opts)
@@ -202,7 +186,7 @@ func (s *service) ListAppReviewComments(ctx context.Context, repo *Repository, p
 	}
 }
 
-func isAppReviewRoot(review *PullRequestReview, comment *PullRequestComment) (bool, error) {
+func isAppReviewRoot(review *github.PullRequestReview, comment *github.PullRequestComment) (bool, error) {
 	commentID := comment.GetID()
 	parentID := comment.GetPullRequestReviewID()
 	commentURL := strings.ToLower(comment.GetPullRequestURL())
@@ -213,6 +197,6 @@ func isAppReviewRoot(review *PullRequestReview, comment *PullRequestComment) (bo
 
 	author := comment.GetUser()
 	reviewAuthorID := review.GetUser().GetID()
-	sameApp := reviewAuthorID > 0 && author.GetID() == reviewAuthorID && author.GetType() == UserBot
+	sameApp := reviewAuthorID > 0 && author.GetID() == reviewAuthorID && author.GetType() == userBot
 	return comment.GetInReplyTo() == 0 && sameApp && !strings.IsEmpty(comment.GetBody()), nil
 }

@@ -18,7 +18,7 @@ func HasCommentMetadata(comment *IssueComment) bool {
 
 // AddComment validates publication identity and body without retrying the POST.
 func (s *service) AddComment(ctx context.Context, repo *Repository, number int, body string) error {
-	comment, _, err := s.client.installation.Issues.CreateComment(ctx, repo.GetOwner().GetLogin(), repo.GetName(), number,
+	comment, _, err := s.client.Installation().Issues.CreateComment(ctx, repo.GetOwner().GetLogin(), repo.GetName(), number,
 		github.IssueCommentRequest{Body: body})
 	if err != nil {
 		return err
@@ -48,7 +48,7 @@ func (s *service) ListComments(ctx context.Context, repo *Repository, number int
 	opts.PerPage = pageSize
 
 	for {
-		page, response, err := s.client.installation.Issues.ListComments(ctx, repo.GetOwner().GetLogin(), repo.GetName(), number, opts)
+		page, response, err := s.client.Installation().Issues.ListComments(ctx, repo.GetOwner().GetLogin(), repo.GetName(), number, opts)
 		if err != nil {
 			return nil, err
 		}
@@ -72,7 +72,7 @@ func (s *service) ListComments(ctx context.Context, repo *Repository, number int
 
 // GetComment rejects mismatched comment, author, timestamp, and PR identities.
 func (s *service) GetComment(ctx context.Context, repo *Repository, number int, expected *IssueComment) (*IssueComment, error) {
-	comment, _, err := s.client.installation.Issues.GetComment(ctx, repo.GetOwner().GetLogin(), repo.GetName(), expected.GetID())
+	comment, _, err := s.client.Installation().Issues.GetComment(ctx, repo.GetOwner().GetLogin(), repo.GetName(), expected.GetID())
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +108,7 @@ func (s *service) GetCommentWithHistory(ctx context.Context, repo *Repository, n
 }
 
 func (s *service) validateComment(repo *Repository, number int, comment *IssueComment) error {
-	issueURL := strings.Concat(s.client.installation.BaseURL(), "repos/", repo.GetFullName(), "/issues/", strconv.Itoa(number))
+	issueURL := strings.Concat(s.client.Installation().BaseURL(), "repos/", repo.GetFullName(), "/issues/", strconv.Itoa(number))
 	if comment.GetID() <= 0 || strings.ToLower(comment.GetIssueURL()) != strings.ToLower(issueURL) {
 		return errors.New("github: comment returned an incomplete or mismatched identity")
 	}
@@ -127,7 +127,7 @@ func (s *service) validateComments(repo *Repository, number int, comments []*Iss
 }
 
 func (s *service) validateCommandComment(repo *Repository, number int, comment, expected *IssueComment) error {
-	issueURL := strings.Concat(s.client.installation.BaseURL(), "repos/", repo.GetFullName(), "/issues/", strconv.Itoa(number))
+	issueURL := strings.Concat(s.client.Installation().BaseURL(), "repos/", repo.GetFullName(), "/issues/", strconv.Itoa(number))
 	sameComment := comment.GetID() == expected.GetID() &&
 		comment.GetUser().GetID() == expected.GetUser().GetID() &&
 		comment.GetCreatedAt().Equal(expected.GetCreatedAt())

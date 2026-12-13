@@ -1,12 +1,14 @@
-package github
+package review
 
 import (
 	_ "embed"
 
+	"github.com/alexfalkowski/abgleich/internal/github/internal/api"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
 	"github.com/alexfalkowski/go-service/v3/slices"
 	"github.com/alexfalkowski/go-service/v3/strings"
+	"github.com/google/go-github/v93/github"
 )
 
 // Native REST reviews omit performed_via_github_app. Authenticated GraphQL
@@ -17,29 +19,29 @@ var reviewAuthorsQuery string
 
 // HasAppReview authenticates possible App reviews in batches so forged markers cannot
 // cause one API request per review. Missing or mismatched data fails closed.
-func (s *service) HasAppReview(ctx context.Context, reviews []*PullRequestReview) (bool, error) {
+func (s *Service) HasAppReview(ctx context.Context, reviews []*github.PullRequestReview) (bool, error) {
 	authored, err := s.AppReviews(ctx, reviews)
 	return len(authored) > 0, err
 }
 
 // AppReviews returns authenticated App reviews in their input order. Authorship
 // is checked in batches; incomplete or mismatched responses fail closed.
-func (s *service) AppReviews(ctx context.Context, reviews []*PullRequestReview) ([]*PullRequestReview, error) {
+func (s *Service) AppReviews(ctx context.Context, reviews []*github.PullRequestReview) ([]*github.PullRequestReview, error) {
 	var ids []string
 	for _, review := range reviews {
 		// REST can omit the user. GraphQL still checks whether the App authored the review.
 		switch review.GetUser().GetType() {
-		case UserBot, strings.Empty:
+		case userBot, strings.Empty:
 			ids = append(ids, review.GetNodeID())
 		}
 	}
 
 	authored := make(map[string]bool, len(ids))
-	for batch := range slices.Chunk(ids, pageSize) {
+	for batch := range slices.Chunk(ids, api.PageSize) {
 		body := PullRequestReviewAuthorsRequest{Query: reviewAuthorsQuery}
 		body.Variables.IDs = batch
 
-		data, failures, err := s.client.graphql[pullRequestReviewAuthorsData](ctx, body)
+		data, failures, err := s.client.GraphQL[pullRequestReviewAuthorsData](ctx, body)
 		if err != nil {
 			return nil, err
 		}
@@ -55,7 +57,7 @@ func (s *service) AppReviews(ctx context.Context, reviews []*PullRequestReview) 
 		}
 	}
 
-	var matches []*PullRequestReview
+	var matches []*github.PullRequestReview
 	for _, review := range reviews {
 		if authored[review.GetNodeID()] {
 			matches = append(matches, review)

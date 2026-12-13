@@ -24,7 +24,7 @@ func (s *service) EnableAutoMerge(ctx context.Context, pull *PullRequest) error 
 		PullRequestID: pull.GetNodeID(), ExpectedHeadOID: pull.GetHead().GetSHA(), MergeMethod: autoMergeSquash,
 	}
 
-	data, failures, err := s.client.graphql[enablePullRequestAutoMergeData](ctx, body)
+	data, failures, err := s.client.GraphQL[enablePullRequestAutoMergeData](ctx, body)
 	if err != nil {
 		return err
 	}

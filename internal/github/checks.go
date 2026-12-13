@@ -29,7 +29,7 @@ func (s *service) ListCheckRuns(ctx context.Context, repo *Repository, sha strin
 	seen := make(map[int64]bool)
 
 	for {
-		page, response, err := s.client.installation.Checks.ListCheckRunsForRef(ctx, repo.GetOwner().GetLogin(), repo.GetName(), sha, opts)
+		page, response, err := s.client.Installation().Checks.ListCheckRunsForRef(ctx, repo.GetOwner().GetLogin(), repo.GetName(), sha, opts)
 		if err != nil {
 			return nil, errors.Prefix("github: check runs", err)
 		}
@@ -64,7 +64,7 @@ func (s *service) ListCommitStatuses(ctx context.Context, repo *Repository, sha 
 	seen := make(map[string]bool)
 
 	for {
-		page, response, err := s.client.installation.Repositories.GetCombinedStatus(ctx, repo.GetOwner().GetLogin(), repo.GetName(), sha, opts)
+		page, response, err := s.client.Installation().Repositories.GetCombinedStatus(ctx, repo.GetOwner().GetLogin(), repo.GetName(), sha, opts)
 		if err != nil {
 			return nil, errors.Prefix("github: commit statuses", err)
 		}

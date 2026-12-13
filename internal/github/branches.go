@@ -23,7 +23,7 @@ func (s *service) ListBranches(ctx context.Context, repo *Repository) ([]*Branch
 	seen := make(map[string]string)
 
 	for {
-		page, response, err := s.client.installation.Repositories.ListBranches(ctx, repo.GetOwner().GetLogin(), repo.GetName(), opts)
+		page, response, err := s.client.Installation().Repositories.ListBranches(ctx, repo.GetOwner().GetLogin(), repo.GetName(), opts)
 		if err != nil {
 			return nil, errors.Prefix("github: list branches", err)
 		}
@@ -63,14 +63,14 @@ func (s *service) GetBranch(ctx context.Context, repo *Repository, name string) 
 	defer cancel()
 
 	path := strings.Concat("repos/", url.PathEscape(repo.GetOwner().GetLogin()), "/", url.PathEscape(repo.GetName()), "/branches/", url.PathEscape(name))
-	request, err := s.client.installation.NewRequest(ctx, http.MethodGet, path, nil)
+	request, err := s.client.Installation().NewRequest(ctx, http.MethodGet, path, nil)
 	if err != nil {
 		return nil, errors.Prefix("github: get branch", err)
 	}
 
 	// Read one response without following a rename. The SDK's GetBranch discards
 	// the error body that distinguishes a secondary limit from a permission denial.
-	response, err := s.client.installation.Client().Transport.RoundTrip(request)
+	response, err := s.client.Installation().Client().Transport.RoundTrip(request)
 	if err != nil {
 		return nil, errors.Prefix("github: get branch", err)
 	}
@@ -109,7 +109,7 @@ func (s *service) ListBranchPullRequests(ctx context.Context, repo *Repository, 
 	var pulls []*PullRequest
 
 	for {
-		page, response, err := s.client.installation.PullRequests.List(ctx, repo.GetOwner().GetLogin(), repo.GetName(), opts)
+		page, response, err := s.client.Installation().PullRequests.List(ctx, repo.GetOwner().GetLogin(), repo.GetName(), opts)
 		if err != nil {
 			return nil, errors.Prefix("github: branch pull requests", err)
 		}

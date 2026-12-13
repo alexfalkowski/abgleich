@@ -12,7 +12,7 @@ const (
 
 // HasWritePermission reads effective permissions, including maintain and admin.
 func (s *service) HasWritePermission(ctx context.Context, repo *Repository, author *User) (bool, error) {
-	permission, _, err := s.client.installation.Repositories.GetPermissionLevel(ctx, repo.GetOwner().GetLogin(), repo.GetName(),
+	permission, _, err := s.client.Installation().Repositories.GetPermissionLevel(ctx, repo.GetOwner().GetLogin(), repo.GetName(),
 		author.GetLogin())
 	if err != nil {
 		return false, err

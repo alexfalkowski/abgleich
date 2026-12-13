@@ -31,7 +31,7 @@ func (r Reaction) String() string {
 // AddCommentReaction validates the returned reaction after the command has
 // validated installation ownership.
 func (s *service) AddCommentReaction(ctx context.Context, repo *Repository, comment *IssueComment, content Reaction) error {
-	reaction, _, err := s.client.installation.Reactions.CreateIssueCommentReaction(ctx, repo.GetOwner().GetLogin(), repo.GetName(), comment.GetID(), content.String())
+	reaction, _, err := s.client.Installation().Reactions.CreateIssueCommentReaction(ctx, repo.GetOwner().GetLogin(), repo.GetName(), comment.GetID(), content.String())
 	if err != nil {
 		return err
 	}
@@ -53,7 +53,7 @@ func (s *service) HasAuthorizedThumbsDown(ctx context.Context, repo *Repository,
 	opts := &github.ListReactionOptions{Content: ReactionThumbsDown.String()}
 	opts.PerPage = pageSize
 	for {
-		page, response, err := s.client.installation.Reactions.ListPullRequestCommentReactions(
+		page, response, err := s.client.Installation().Reactions.ListPullRequestCommentReactions(
 			ctx, repo.GetOwner().GetLogin(), repo.GetName(), comment.GetID(), opts,
 		)
 		if err != nil {

@@ -1,8 +1,9 @@
-package github
+package review
 
 import (
 	"github.com/alexfalkowski/go-service/v3/errors"
 	"github.com/alexfalkowski/go-service/v3/strings"
+	"github.com/google/go-github/v93/github"
 )
 
 const (
@@ -11,9 +12,9 @@ const (
 	graphQLMerged = "MERGED"
 )
 
-// ReviewThread contains the state and authenticated ownership needed to maintain
+// Thread contains the state and authenticated ownership needed to maintain
 // an existing conversation. IsAppAuthor requires both its root and parent review.
-type ReviewThread struct {
+type Thread struct {
 	// ID is the GraphQL node identity used for final rechecks and resolution.
 	ID string
 
@@ -42,7 +43,7 @@ type threadPullRequest struct {
 	Number int `json:"number"`
 }
 
-func (p *threadPullRequest) matches(repo *Repository, pull *PullRequest) bool {
+func (p *threadPullRequest) matches(repo *github.Repository, pull *github.PullRequest) bool {
 	sameNodeID := p.ID == pull.GetNodeID()
 	sameNumber := p.Number == pull.GetNumber()
 	sameRepository := strings.ToLower(p.Repository.NameWithOwner) == strings.ToLower(repo.GetFullName())
@@ -77,7 +78,7 @@ type reviewThreadNode struct {
 	} `json:"comments"`
 }
 
-func (n *reviewThreadNode) validate(repo *Repository, pull *PullRequest) (*ReviewThread, error) {
+func (n *reviewThreadNode) validate(repo *github.Repository, pull *github.PullRequest) (*Thread, error) {
 	if n == nil || strings.IsEmpty(n.ID) || n.IsOutdated == nil || n.IsResolved == nil || n.ViewerCanResolve == nil || !n.PullRequest.matches(repo, pull) {
 		return nil, errors.New("github: review thread returned incomplete or mismatched state")
 	}
@@ -87,16 +88,16 @@ func (n *reviewThreadNode) validate(repo *Repository, pull *PullRequest) (*Revie
 	return n.snapshot(), nil
 }
 
-func (n *reviewThreadNode) snapshot() *ReviewThread {
+func (n *reviewThreadNode) snapshot() *Thread {
 	root := n.Comments.Nodes[0]
 	review := root.Review
-	return &ReviewThread{
+	return &Thread{
 		ID: n.ID, ReviewBody: *review.Body, IsOutdated: *n.IsOutdated, IsResolved: *n.IsResolved, ViewerCanResolve: *n.ViewerCanResolve,
-		IsAppAuthor: *root.ViewerDidAuthor && *review.ViewerDidAuthor && root.Author.Type == UserBot && review.Author.Type == UserBot,
+		IsAppAuthor: *root.ViewerDidAuthor && *review.ViewerDidAuthor && root.Author.Type == userBot && review.Author.Type == userBot,
 	}
 }
 
-func (n *reviewThreadNode) validateOwnership(repo *Repository, pull *PullRequest) error {
+func (n *reviewThreadNode) validateOwnership(repo *github.Repository, pull *github.PullRequest) error {
 	if len(n.Comments.Nodes) != 1 || n.Comments.Nodes[0] == nil {
 		return errors.New("github: review thread returned no root comment")
 	}

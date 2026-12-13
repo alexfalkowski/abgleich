@@ -21,7 +21,7 @@ func (s *service) ListRepositories(ctx context.Context) ([]*Repository, error) {
 	var repositories []*Repository
 
 	for {
-		page, response, err := s.client.installation.Apps.ListRepos(ctx, opts)
+		page, response, err := s.client.Installation().Apps.ListRepos(ctx, opts)
 		if err != nil {
 			return nil, errors.Prefix("github: list repositories", err)
 		}
@@ -73,7 +73,7 @@ func (s *service) FindRepository(ctx context.Context, name string) (*Repository,
 // AllowSquashMerge, which GitHub omits from repository lists. A mismatched
 // repository identity is an error rather than permission to process its PRs.
 func (s *service) GetRepository(ctx context.Context, repo *Repository) (*Repository, error) {
-	current, _, err := s.client.installation.Repositories.Get(ctx, repo.GetOwner().GetLogin(), repo.GetName())
+	current, _, err := s.client.Installation().Repositories.Get(ctx, repo.GetOwner().GetLogin(), repo.GetName())
 	if err != nil {
 		return nil, errors.Prefix("github: get repository", err)
 	}

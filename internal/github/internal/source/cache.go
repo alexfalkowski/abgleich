@@ -1,10 +1,11 @@
-package github
+package source
 
 import (
 	"github.com/alexfalkowski/go-service/v3/cache"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/strings"
 	"github.com/alexfalkowski/go-service/v3/time"
+	"github.com/google/go-github/v93/github"
 )
 
 const (
@@ -17,26 +18,26 @@ type cachedSourceFile struct {
 	Binary  bool   `json:"binary"`
 }
 
-type cachingService struct {
-	Service
+type cachingReader struct {
+	Reader
 	cache *cache.Cache
 }
 
 // ListSourceFiles reuses validated trees by repository identity and revision.
-// Cache misses or failures fall back to the wrapped Service; successful reads
+// Cache misses or failures fall back to the wrapped reader; successful reads
 // are retained when the cache accepts them.
-func (s *cachingService) ListSourceFiles(ctx context.Context, repo *Repository, revision string) ([]*TreeEntry, error) {
+func (s *cachingReader) ListSourceFiles(ctx context.Context, repo *github.Repository, revision string) ([]*github.TreeEntry, error) {
 	if err := validateSourceRequest(repo, revision, nil); err != nil {
 		return nil, err
 	}
 
 	key := strings.Concat("review-source:", repo.GetNodeID(), ":tree:", revision)
-	var cached []*TreeEntry
+	var cached []*github.TreeEntry
 	if ok, _ := s.cache.Get(ctx, key, &cached); ok {
 		return cached, ctx.Err()
 	}
 
-	entries, err := s.Service.ListSourceFiles(ctx, repo, revision)
+	entries, err := s.Reader.ListSourceFiles(ctx, repo, revision)
 	if err == nil {
 		_ = s.cache.Persist(ctx, key, &entries, sourceCacheTTL)
 	}
@@ -45,8 +46,8 @@ func (s *cachingService) ListSourceFiles(ctx context.Context, repo *Repository, 
 
 // ReadSourceFiles reuses validated text and binary exclusions by repository
 // identity and blob SHA. Cache misses are fetched together from the wrapped
-// Service; cache failures do not prevent source reads.
-func (s *cachingService) ReadSourceFiles(ctx context.Context, repo *Repository, revision string, files []*TreeEntry) (map[string]string, error) {
+// reader; cache failures do not prevent source reads.
+func (s *cachingReader) ReadSourceFiles(ctx context.Context, repo *github.Repository, revision string, files []*github.TreeEntry) (map[string]string, error) {
 	if err := validateSourceRequest(repo, revision, files); err != nil {
 		return nil, err
 	}
@@ -54,7 +55,7 @@ func (s *cachingService) ReadSourceFiles(ctx context.Context, repo *Repository, 
 	prefix := strings.Concat("review-source:", repo.GetNodeID(), ":blob:")
 	contents := make(map[string]string, len(files))
 
-	var missing []*TreeEntry
+	var missing []*github.TreeEntry
 	for _, file := range files {
 		var source cachedSourceFile
 		ok, _ := s.cache.Get(ctx, prefix+file.GetSHA(), &source)
@@ -70,7 +71,7 @@ func (s *cachingService) ReadSourceFiles(ctx context.Context, repo *Repository, 
 		return contents, ctx.Err()
 	}
 
-	current, err := s.Service.ReadSourceFiles(ctx, repo, revision, missing)
+	current, err := s.Reader.ReadSourceFiles(ctx, repo, revision, missing)
 	if err != nil {
 		return nil, err
 	}

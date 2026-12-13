@@ -35,7 +35,7 @@ func (s *service) DeleteBranch(ctx context.Context, repo *Repository, branch *Br
 		{Name: branchPrefix + branch.GetName(), BeforeOID: branch.GetCommit().GetSHA(), AfterOID: deletedOID},
 	}
 
-	data, failures, err := s.client.graphql[updateRefsData](ctx, body)
+	data, failures, err := s.client.GraphQL[updateRefsData](ctx, body)
 	if err != nil {
 		return err
 	}

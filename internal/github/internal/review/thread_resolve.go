@@ -1,10 +1,11 @@
-package github
+package review
 
 import (
 	_ "embed"
 
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
+	"github.com/google/go-github/v93/github"
 )
 
 // resolveReviewThreadMutation returns the thread ID and resolved state so the
@@ -17,11 +18,11 @@ var resolveReviewThreadMutation string
 
 // ResolveReviewThread confirms matching resolved state without retrying failures.
 // Callers own eligibility and must refresh the PR and thread before mutation.
-func (s *service) ResolveReviewThread(ctx context.Context, _ *Repository, _ *PullRequest, thread *ReviewThread) error {
+func (s *Service) ResolveReviewThread(ctx context.Context, _ *github.Repository, _ *github.PullRequest, thread *Thread) error {
 	body := ResolveReviewThreadRequest{Query: resolveReviewThreadMutation}
 	body.Variables.Input.ThreadID = thread.ID
 
-	data, failures, err := s.client.graphql[resolveReviewThreadData](ctx, body)
+	data, failures, err := s.client.GraphQL[resolveReviewThreadData](ctx, body)
 	if err != nil {
 		return err
 	}
