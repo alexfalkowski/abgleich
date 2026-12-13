@@ -44,8 +44,9 @@ criteria and chooses when to recheck consent.
 
 AI features embed `ai.ModelConfig` for provider, model, and effort selection.
 `ai.Registry` constructs named connections and resolves each feature's selection
-at startup. Provider adapters implement `ai.Provider` inside `ai`; adding an
-adapter does not change review or summary processing. OpenAI uses its native SDK.
+at startup. The [OpenAI adapter](../internal/ai/internal/openai/doc.go) owns the
+Responses API protocol and SDK. The registry and adapter share generation types
+that summaries and reviews access through `ai`.
 Each connection owns its credentials and HTTP client; features retain their
 instructions, source authorization, and generation deadlines.
 

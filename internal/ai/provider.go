@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"github.com/alexfalkowski/abgleich/internal/ai/internal/openai"
 	"github.com/alexfalkowski/go-service/v3/bytes"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
@@ -10,10 +11,6 @@ import (
 	"github.com/alexfalkowski/go-service/v3/telemetry/logger"
 	transporthttp "github.com/alexfalkowski/go-service/v3/transport/http"
 	"github.com/alexfalkowski/go-signal/v2"
-	"github.com/openai/openai-go/v3"
-	"github.com/openai/openai-go/v3/option"
-	"github.com/openai/openai-go/v3/responses"
-	"github.com/openai/openai-go/v3/shared"
 )
 
 // Provider runs one conversation without retries or persistent response storage.
@@ -79,15 +76,7 @@ func NewRegistry(params RegistryParams) (*Registry, error) {
 		var backend Provider
 		switch config.Kind {
 		case ProviderOpenAI:
-			// Construct the service directly so only explicit worker configuration
-			// supplies credentials, endpoints, and headers. Inference never retries.
-			service := responses.NewResponseService(
-				option.WithAPIKey(apiKey),
-				option.WithBaseURL(endpoint.String()),
-				option.WithHTTPClient(connection),
-				option.WithMaxRetries(0),
-			)
-			backend = &provider{service: &service, name: name}
+			backend = openai.NewProvider(name, apiKey, endpoint.String(), connection)
 		default:
 			return nil, errors.New("ai: unsupported provider kind")
 		}
@@ -116,80 +105,4 @@ func (r *Registry) Select(name string) (Provider, error) {
 		return nil, errors.New("ai: unknown or missing provider connection")
 	}
 	return selected, nil
-}
-
-type provider struct {
-	service *responses.ResponseService
-	name    string
-}
-
-// Generate performs one cancellable conversation and rejects partial,
-// refused, failed, empty, or unexpected output.
-// Task configuration and request budgets belong to the calling feature.
-func (p *provider) Generate(ctx context.Context, prompt Prompt) (*Completion, error) {
-	ctx, cancel := context.WithTimeoutCause(ctx, prompt.GetTimeout(), errInferenceDeadline)
-	defer cancel()
-
-	params := responses.ResponseNewParams{
-		Model:        prompt.Model,
-		Instructions: openai.String(prompt.Instructions),
-		Input:        responses.ResponseNewParamsInputUnion{OfString: openai.String(prompt.Input)},
-		Store:        openai.Bool(false),
-		Background:   openai.Bool(false),
-		ToolChoice: responses.ResponseNewParamsToolChoiceUnion{
-			OfToolChoiceMode: openai.Opt(responses.ToolChoiceOptionsNone),
-		},
-	}
-
-	if prompt.MaxOutputTokens > 0 {
-		params.MaxOutputTokens = openai.Int(prompt.MaxOutputTokens)
-	}
-
-	if prompt.Effort.IsDefined() {
-		params.Reasoning.Effort = shared.ReasoningEffort(prompt.Effort)
-	}
-
-	completion, err := p.generate(ctx, prompt, params)
-	if err != nil {
-		if errors.Is(err, context.DeadlineExceeded) && errors.Is(context.Cause(ctx), errInferenceDeadline) {
-			return nil, requestFailure(ctx, errInferenceDeadline, nil)
-		}
-		return nil, err
-	}
-
-	if strings.IsEmpty(completion.Model) {
-		completion.Model = prompt.Model
-	}
-	completion.Provider = p.name
-	return completion, nil
-}
-
-// Missing or inconsistent usage metadata must not suppress a valid summary.
-func responseUsage(response *responses.Response) *Usage {
-	usage := response.Usage
-	hasInputTokens := usage.JSON.InputTokens.Valid()
-	hasOutputTokens := usage.JSON.OutputTokens.Valid()
-	hasCachedTokens := usage.InputTokensDetails.JSON.CachedTokens.Valid()
-	if !hasInputTokens || !hasOutputTokens || !hasCachedTokens {
-		return nil
-	}
-
-	cached, written := usage.InputTokensDetails.CachedTokens, usage.InputTokensDetails.CacheWriteTokens
-	validInput := usage.InputTokens >= 0
-	validOutput := usage.OutputTokens >= 0
-	validCached := cached >= 0 && cached <= usage.InputTokens
-	if !validInput || !validOutput || !validCached {
-		return nil
-	}
-
-	validWritten := written >= 0 && written <= usage.InputTokens-cached
-	if !validWritten {
-		return nil
-	}
-	return &Usage{
-		InputTokens:       usage.InputTokens,
-		CachedInputTokens: cached,
-		CacheWriteTokens:  written,
-		OutputTokens:      usage.OutputTokens,
-	}
 }
