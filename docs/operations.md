@@ -29,14 +29,20 @@ Each completed job logs `job` (`automerge`, `cleanup`, `summarise`, `codereview`
 Timeouts cancel active work. Overruns preserve the handler's outcome and set
 `overrun: true`; subsequent scheduled starts while that job is still running
 are skipped without queuing.
-Individual branch failures contribute to the job error while other branches
-continue. Failures include repository and PR identity where available; GraphQL
-errors count even with HTTP 200.
+Auto-merge and cleanup continue after ordinary failures while the job has time
+remaining. Job errors include repository and PR or branch identity where
+available. GraphQL errors count even with HTTP 200.
 
 When an accepted summary or review request fails, its `job finished` error
 includes the repository, pull request number, original comment ID, and processing
 stage. One job record can include failures for several requests. Use the request
 identity to find the affected PR and check for a result before reissuing the command.
+
+When GitHub reports an exhausted GraphQL quota during initial review source
+collection, the job error includes `github: rate limit reached`. This also
+applies when one batch uses the last available point and the client defers
+the next batch until the quota resets. The source collection failure comment
+directs maintainers to the worker logs.
 
 Event checks log `automerge event finished` with `repository`, `duration`, and
 an error on failure. These outcomes are separate from scheduled `job finished`
@@ -46,7 +52,10 @@ An event check can succeed without a rebase while waiting for final CI evidence.
 
 Collect logs and alert on repeated failures, overruns, and missing completed runs.
 When GitHub reports a secondary rate limit via HTTP 403, HTTP 429, or an
-HTTP 200 GraphQL error, the worker logs
+HTTP 200 GraphQL error, the worker pauses installation requests. The same pause
+applies when installation-token renewal returns HTTP 429 or HTTP 403 with
+evidence of throttling. A valid `Retry-After` on a renewal 403 starts the
+pause even if the response body stalls. The worker logs
 `paused GitHub installation requests` with the effective `resume_at`,
 `http_status`, `github_request_id`, `retry_after`, `rate_limit_remaining`, and
 `rate_limit_reset` (Unix seconds). Missing or unrecognized header values have

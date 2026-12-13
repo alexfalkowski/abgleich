@@ -40,6 +40,13 @@ the sweep the first turn, or advance to its successor if it already went first.
 Keep each job's position in memory, rediscover repositories on every run, and
 preserve oldest-first PR processing within a repository.
 
+Auto-merge gives each PR the time remaining in the sweep or event check. A
+single deadline lets a healthy PR finish its sequence of GitHub calls without
+imposing a separate per-PR limit. If a PR repeatedly consumes the remaining
+time, later PRs in the same repository can be deferred across checks. Revisit
+per-PR deadlines if production logs show repeated starvation or deployments
+need short sweep deadlines.
+
 Eligible PRs are open and non-draft with both branches in the discovered
 repository. Fork contributions lack CI in this workflow. Apply the same
 boundary to Dependabot, the exact `automerge` label, `/ab automerge`, and
@@ -52,8 +59,8 @@ matching strategy owns the result, including a no-op or error. Recheck
 eligibility, identity, and branch state before acting. Guard rebases and
 auto-merge enablement with `expectedHeadOid` and immediate merges with the
 expected head SHA. Attempt at most one mutation per PR per sweep or event
-check and continue processing other PRs after an individual failure. Leave
-PR approval to reviewers and merge-rule enforcement to GitHub.
+check. Continue after ordinary failures while the check has time remaining.
+Leave PR approval to reviewers and merge-rule enforcement to GitHub.
 
 [Reconciler](../../../internal/automerge/reconciler.go) ·
 [Event coordinator](../../../internal/automerge/coordinator.go) ·

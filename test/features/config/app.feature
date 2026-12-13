@@ -51,31 +51,65 @@ Feature: Shared App installation access
     And the installation token should be renewed
     And the branch check should succeed
 
-  Scenario: Stop a check at throttled token renewal and recover on a later schedule
+  Scenario Outline: Defer scheduled checks and signed comments during a token renewal cooldown
     Given GitHub has repositories with stale auto-merge branches:
       | repository             | branch  | state  |
       | alexfalkowski/infraops | feature | active |
       | alexfalkowski/infraops | second  | active |
       | alexfalkowski/later    | another | active |
-    And installation-token renewal becomes "rate limited" during a check
-    And the first check stopped at throttled installation-token renewal
+    And a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And installation-token renewal becomes "<condition>" during a check
+    And GitHub App comment commands are configured
+    And the first check stops at throttled installation-token renewal with HTTP <status>
     When GitHub becomes available again
-    Then branch "feature" should be rebased
+    And a maintainer with "write" access comments "/ab status"
+    Then the comment delivery should return HTTP 429
+    And the comment should make no installation API requests
+    And a later scheduled check should defer installation-token renewal during the cooldown
+    And the installation cooldown should last 5 seconds
+    And branch "feature" should be rebased
     And branch "second" should be rebased
     And branch "another" in repository "alexfalkowski/later" should be rebased
     And the branch check should succeed
+    And the installation token should be renewed
+    And the worker should log one resumption at or after the cooldown deadline
     And the worker should remain healthy
 
-  Scenario: Continue reporting ordinary token-renewal failures
+    Examples:
+      | condition                         | status |
+      | rate limited                      | 429    |
+      | secondarily limited               | 403    |
+      | primary quota spent               | 403    |
+      | stalled after a retry instruction | 403    |
+
+  Scenario Outline: Pause for a minute when token renewal is throttled without a retry deadline
+    Given GitHub has a stale auto-merge branch "feature"
+    And installation-token renewal becomes "<condition>" during a check
+    When the first check stops at throttled installation-token renewal with HTTP 403
+    Then the installation cooldown should last 60 seconds
+
+    Examples:
+      | condition                          |
+      | secondarily limited without timing |
+      | primary quota spent without timing |
+
+  Scenario Outline: Continue reporting ordinary token-renewal failures
     Given GitHub has repositories with stale auto-merge branches:
       | repository             | branch  | state  |
       | alexfalkowski/infraops | feature | active |
       | alexfalkowski/infraops | second  | active |
       | alexfalkowski/later    | another | active |
-    And installation-token renewal becomes "unavailable" during a check
+    And installation-token renewal becomes "<condition>" during a check
     When the worker checks auto-merge branches
-    Then the first check should report ordinary renewal failures across pull requests and repositories
+    Then the first check should report HTTP <status> renewal failures across pull requests and repositories
     And the worker should remain healthy
+
+    Examples:
+      | condition                         | status |
+      | unavailable                       | 503    |
+      | permission denied                 | 403    |
+      | denied with an invalid retry time | 403    |
+      | validation refused                | 422    |
 
   Scenario: Renew installation tokens between comment commands without restarting
     Given GitHub App comment commands are configured

@@ -1,6 +1,11 @@
 # frozen_string_literal: true
 
 module Abgleich
+  SOURCE_QUERY_FAILURES = {
+    'source query errors' => { errors: [{ message: 'Source query failed for upstream-only-source-path.go' }] },
+    'source an exhausted quota' => { errors: [{ type: 'RATE_LIMITED', message: 'Quota exhausted for upstream-only-source-path.go' }] }
+  }.freeze
+
   class GitHubService
     SOURCE_BLOB_CHANGES = {
       'source from another revision' => { sha: 'bad-blob' },
@@ -125,21 +130,20 @@ module Abgleich
     def source_files_response(variables)
       GitHubService.record_source_read
       failure = Abgleich.github.failure
-      fail_source_query(failure)
+      prepare_source_query(failure)
 
       repository = Abgleich.github.repository("#{variables.fetch('owner')}/#{variables.fetch('repository')}")
       data = source_objects(variables, repository)
       halt 502 if failure == 'source large requests time out' && data.length > 50
-      return { data:, errors: [{ message: 'Source query failed' }] } if failure == 'source query errors'
-
-      { data: }
+      { data: }.merge(SOURCE_QUERY_FAILURES.fetch(failure, {}))
     end
 
-    def fail_source_query(failure)
+    def prepare_source_query(failure)
       case failure
       when 'source unavailable' then halt 503
       when 'source malformed response' then halt 200, '{'
       when 'source missing response data' then halt 200, { data: nil }.to_json
+      when 'source an exhausted quota', 'source quota spent on the first batch' then headers primary_limit_headers(reset_in: 120)
       end
     end
 

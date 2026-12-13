@@ -40,6 +40,16 @@ Feature: Require complete and verified repository source
       | command   | kind     |
       | secreview | security |
 
+  @codereview
+  Scenario: Diagnose quota exhaustion between source batches without sharing partial results
+    Given the contribution changes more than one hundred source files
+    And related source is "quota spent on the first batch"
+    When a maintainer with "write" access comments "/ab codereview"
+    Then code review collection should fail before sharing source
+    And GitHub should receive only the first batch of source requests
+    And its failure comment should explain "The pull request source could not be collected or validated." with recovery advice
+    And the code review job should report "a rate limit" for the source failure
+
   Scenario Outline: Stop before inference when repository source cannot be retrieved completely
     Given related source is "<problem>"
     When a maintainer with "write" access comments "/ab <command>"
@@ -59,7 +69,6 @@ Feature: Require complete and verified repository source
       | codereview | code     | from another repository                |
       | codereview | code     | malformed response                     |
       | codereview | code     | missing repository                     |
-      | codereview | code     | query errors                           |
 
     @secreview
     Examples:
@@ -68,6 +77,19 @@ Feature: Require complete and verified repository source
       | secreview  | security | incorrect byte size                    |
       | secreview  | security | digest mismatch                        |
       | secreview  | security | missing response data                  |
+
+  @codereview
+  Scenario Outline: Diagnose a GitHub source query failure in the job log
+    Given related source is "<problem>"
+    When a maintainer with "write" access comments "/ab codereview"
+    Then code review collection should fail before sharing source
+    And its failure comment should explain "The pull request source could not be collected or validated." with recovery advice
+    And the code review job should report "<reason>" for the source failure
+
+    Examples:
+      | problem            | reason                 |
+      | query errors       | missing or failed data |
+      | an exhausted quota | a rate limit           |
 
   Scenario Outline: Stop investigation instead of publishing with incomplete repository source
     Given the reviewer needs "a batch of related files"

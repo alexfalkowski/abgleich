@@ -17,7 +17,10 @@ import (
 	"github.com/google/go-github/v93/github"
 )
 
-const installationRequest context.Key = "github installation request"
+const (
+	installationRequest        context.Key = "github installation request"
+	installationRenewalRequest context.Key = "github installation renewal request"
+)
 
 const (
 	fallbackDelay        = time.Minute
@@ -29,7 +32,7 @@ var (
 	quotaNumber     = regexp.MustCompile(`^[0-9]{1,19}$`)
 )
 
-// throttle pauses installation API calls after a secondary rate limit.
+// throttle pauses installation API calls after secondary limits and throttled token renewals.
 type throttle struct {
 	*http.Transport
 	upstream http.RoundTripper
@@ -40,6 +43,9 @@ type throttle struct {
 
 func (t *throttle) RoundTrip(req *http.Request) (*http.Response, error) {
 	ctx := req.Context()
+	if ctx.Value(installationRenewalRequest) != nil {
+		return t.roundTripTokenRenewal(req)
+	}
 	if ctx.Value(installationRequest) == nil {
 		return t.upstream.RoundTrip(req)
 	}
@@ -60,6 +66,23 @@ func (t *throttle) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, status.LocalError(status.SafeError(response.StatusCode, errors.Join(ErrRateLimited, limit)))
 	}
 	return response, nil
+}
+
+func (t *throttle) roundTripTokenRenewal(req *http.Request) (*http.Response, error) {
+	ctx := req.Context()
+	if err := t.check(ctx, nil); err != nil {
+		body.Close(req.Body)
+		return nil, err
+	}
+
+	response, err := t.upstream.RoundTrip(req)
+	if err != nil || !tokenRenewalRateLimited(response) {
+		return response, err
+	}
+	defer body.Close(response.Body)
+
+	t.pause(ctx, response)
+	return nil, status.LocalError(status.SafeError(response.StatusCode, ErrRateLimited))
 }
 
 // Only an authenticated request can end the pause. Token acquisition also

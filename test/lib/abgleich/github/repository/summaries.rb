@@ -8,18 +8,18 @@ module Abgleich
         @mutex.synchronize do
           id = 10_000 + @state[:replies].length
           reply = { id:, body:,
-                    issue_url: "http://localhost:11001/github/repos/#{repository}/issues/#{number}",
+                    issue_url: "#{repository_url(repository)}/issues/#{number}",
                     html_url: "https://github.com/#{repository}/pull/#{number}#issuecomment-#{id}",
                     user: { id: 9000, login: 'abgleich[bot]', type: 'Bot' }, performed_via_github_app: { id: APP_ID },
                     created_at: Time.now.utc.iso8601, updated_at: Time.now.utc.iso8601 }
-          @state[:comments][reply[:id]] = { comment: reply, reactions: {} }
+          @state[:comments][id] = { comment: reply, reactions: {} }
           @state[:replies].push(reply).last
         end
       end
 
       def issue_comments(repository, number)
         @mutex.synchronize do
-          url = "http://localhost:11001/github/repos/#{repository}/issues/#{number}"
+          url = "#{repository_url(repository)}/issues/#{number}"
           entries = @state[:comments].values.reject { |entry| entry[:permission] && @state[:failure] == 'review deleted comment' }
           entries.map { |entry| entry[:comment] }.select { |comment| comment[:issue_url] == url }
         end

@@ -7,7 +7,7 @@ import (
 	"github.com/alexfalkowski/go-service/v3/net/http"
 	"github.com/alexfalkowski/go-service/v3/slices"
 	"github.com/alexfalkowski/go-service/v3/strings"
-	"github.com/bradleyfalzon/ghinstallation/v2"
+	"github.com/alexfalkowski/go-service/v3/time"
 	"github.com/google/go-github/v93/github"
 )
 
@@ -49,12 +49,9 @@ func matchesRateLimitedResponse(err error) bool {
 	switch cause := err.(type) { //nolint:errorlint // The caller visits each wrapped cause separately.
 	case *github.ErrorResponse:
 		return apiRateLimited(cause)
-	case *ghinstallation.HTTPError:
-		return tokenRateLimited(cause)
 	case interface{ As(target any) bool }:
-		var token *ghinstallation.HTTPError
 		var api *github.ErrorResponse
-		return (cause.As(&token) && tokenRateLimited(token)) || (cause.As(&api) && apiRateLimited(api))
+		return cause.As(&api) && apiRateLimited(api)
 	default:
 		return false
 	}
@@ -71,8 +68,17 @@ func apiRateLimited(response *github.ErrorResponse) bool {
 	return tooManyRequests || forbiddenRateLimit
 }
 
-func tokenRateLimited(response *ghinstallation.HTTPError) bool {
-	return response != nil && response.Response != nil && response.Response.StatusCode == http.StatusTooManyRequests
+func tokenRenewalRateLimited(response *http.Response) bool {
+	switch response.StatusCode {
+	case http.StatusTooManyRequests:
+		return true
+	case http.StatusForbidden:
+		// A stalled response body must not hide a retry deadline already in the headers.
+		retryAt, _ := retryAfter(response.Header.Get(http.RetryAfterKey), time.Now())
+		return !retryAt.IsZero() || response.Header.Get(github.HeaderRateRemaining) == "0" || secondaryError(response) != nil
+	default:
+		return false
+	}
 }
 
 func rateLimitMessage(message string) bool {

@@ -157,6 +157,10 @@ module Abgleich
       summary_files
     end
 
+    def repository_url(repository)
+      "#{Abgleich.config.github.client.endpoint}repos/#{repository}"
+    end
+
     def read_reviews(pull_url)
       pause_request(:reviews)
       native_reviews.select { |review| review[:pull_request_url] == pull_url }

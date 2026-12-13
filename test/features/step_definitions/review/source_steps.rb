@@ -282,6 +282,11 @@ Then('the review should use at most {int} pull request checks') do |budget|
   expect(counts.fetch(:comment_reads)).to eq(0), 'expected fresh discussion reads to also authorize the request'
 end
 
+Then('GitHub should receive only the first batch of source requests') do
+  expect(Abgleich::GitHubService.request_counts.fetch(:source_reads)).to eq(1), 'expected no source requests after quota exhaustion'
+  expect(Abgleich.github.source_requests.size).to be_between(1, Abgleich.github.summary_paths.size - 1)
+end
+
 Then('the review should use at most {int} GitHub source reads') do |budget|
   count = Abgleich::GitHubService.request_counts.fetch(:source_reads)
   expect(count).to be <= budget, 'expected grouped source access to fit within the GitHub request budget'

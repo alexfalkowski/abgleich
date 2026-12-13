@@ -1,7 +1,8 @@
 environment: development
 github:
   client:
-    endpoint: http://localhost:11001/github/
+    # The GitHub SDK tracks GraphQL quota separately only at /graphql.
+    endpoint: http://localhost:11001/
     timeout: 1m
     retry:
       attempts: 2
