@@ -51,7 +51,7 @@ module Abgleich
       halt 404 if source_tree_unavailable?(revision)
 
       halt submodule_tree.to_json if params.fetch('repository') == 'bin' && Abgleich.github.submodule
-      paths = source_project_paths
+      paths = source_project_paths(revision)
       paths << 'helpers/defaults.go' if source_defaults(revision)
       paths << 'bin' if Abgleich.github.submodule
       paths << 'image.png' if Abgleich.github.summary_paths.include?('image.png')
@@ -64,7 +64,7 @@ module Abgleich
       paths << 'helpers/empty' if Abgleich.github.failure == 'source an empty directory'
       { sha: 'source-tree', truncated: Abgleich.github.failure == 'source missing part of the repository listing',
         tree: paths.map do |path|
-          mode = Abgleich.github.failure == 'source behind a symbolic link' && path == 'helpers/guard.go' ? '120000' : '100644'
+          mode = source_project_mode(path, revision)
           mode = '160000' if path == 'bin' || (Abgleich.github.failure == 'source a submodule' && path == 'helpers/guard.go')
           mode = '040000' if %w[helpers helpers/empty helpers/nested helpers/nested/deeper helpers-other].include?(path)
           type = { '160000' => 'commit', '040000' => 'tree' }.fetch(mode, 'blob')

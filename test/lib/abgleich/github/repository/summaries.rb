@@ -66,7 +66,7 @@ module Abgleich
         when ['duplicate file', 'test.go'] then file[:filename] = 'main.go'
         end
         file[:patch] = nil if file[:filename] == 'image.png'
-        file
+        source_project_change(file)
       end
 
       def summary_patch(path)

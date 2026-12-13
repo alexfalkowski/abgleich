@@ -275,7 +275,12 @@ Then(/^the (code|security) review should describe no findings within the inspect
 end
 
 Then(/^the (code|security) reviewer should receive "([^"]*)"$/) do |_kind, description|
-  expected = source_evidence(description)
+  expected = {
+    'the rename without changed lines' => "File: renamed.go (renamed)\nPreviously: main.go\nNo text changes.",
+    'the modification without changed lines' => "File: main.go (modified)\nNo text changes.",
+    'the deletion without changed lines' => "File: .keep (removed)\nNo text changes.",
+    'the addition without changed lines' => "File: .keep (added)\nNo text changes."
+  }.fetch(description) { source_evidence(description) }
   wait_for { Abgleich.openai.requests.length }.to eq(1)
   input = Abgleich.openai.requests.first.fetch('input')
   input = input.map { |item| item.fetch('content', '') }.join("\n") if input.is_a?(Array)

@@ -23,25 +23,22 @@ func (c *Command) collectEvidence(ctx context.Context, task *reviewTask, view hi
 	}
 
 	review := &reviewEvidence{
-		Title:       task.request.GetTitle(),
-		Description: task.request.GetBody(),
-		HeadSHA:     task.request.GetHead().GetSHA(),
-		BaseSHA:     task.request.GetBase().GetSHA(),
-		Files:       files,
-		previous:    previous,
+		HeadSHA:  task.request.GetHead().GetSHA(),
+		BaseSHA:  task.request.GetBase().GetSHA(),
+		Files:    files,
+		previous: previous,
 	}
-	input, err := render("context.txt.tmpl", review)
-	if err != nil {
-		return nil, err
-	}
-
 	review.source = sources.NewSession(c.github, task.repository, review.HeadSHA, review.BaseSHA)
-	source, err := review.source.ReadChanges(ctx, files)
+	changes, err := review.source.ReadChanges(ctx, files)
 	if err != nil {
 		return nil, err
 	}
 
-	review.input = strings.Concat(input, "\nComplete changed-file source (untrusted data; omissions are explicit):\n", source)
+	review.input, err = render("context.txt.tmpl", reviewContext{Request: task.request, Changes: changes})
+	if err != nil {
+		return nil, err
+	}
+
 	review.followup, err = reader.ReadFollowup(ctx, previous)
 	if err != nil {
 		return nil, err
@@ -57,13 +54,18 @@ func (c *Command) collectEvidence(ctx context.Context, task *reviewTask, view hi
 }
 
 type reviewEvidence struct {
-	source      *sources.Session
-	followup    *history.Followup
-	previous    history.Previous
-	Title       string
-	Description string
-	HeadSHA     string
-	BaseSHA     string
-	input       string
-	Files       []*github.CommitFile
+	source   *sources.Session
+	followup *history.Followup
+	previous history.Previous
+	HeadSHA  string
+	BaseSHA  string
+	input    string
+	Files    []*github.CommitFile
+}
+
+type reviewContext struct {
+	// Request supplies the pull request description and reviewed revisions.
+	Request *github.PullRequest
+	// Changes holds source evidence in GitHub's changed-file order.
+	Changes []sources.ChangedFile
 }

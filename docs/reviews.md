@@ -151,6 +151,12 @@ confidence in the changed repository code. Material unresolved questions still
 require an incomplete assessment.
 Confirmed binary files are outside the text review scope. **Excluded binary files**
 lists them separately; their omitted contents and patches do not prevent approval.
+When GitHub omits a patch, the worker requires explicit zeros for additions,
+deletions, and changes before it can treat the text diff as empty. It verifies
+that an added file is empty at the head or a deleted file is empty at the base.
+For modifications and renames, the verified text must have the same regular-file
+blob ID at the reviewed base and head, using the previous path for renames.
+Otherwise the missing text patch prevents approval.
 Every body contains escaped model text, with links and mentions inactive.
 Dollar signs remain literal text rather than starting mathematical expressions.
 Indented model examples remain plain text instead of forming Markdown code blocks.

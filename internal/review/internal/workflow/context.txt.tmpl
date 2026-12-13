@@ -1,15 +1,22 @@
-Pull request: {{.Title}}
-Description: {{.Description}}
-Head: {{.HeadSHA}}
-Base: {{.BaseSHA}}
-{{range .Files}}
-File: {{.GetFilename}} ({{.GetStatus}})
-{{if .GetPreviousFilename -}}
-Previously: {{.GetPreviousFilename}}
+Pull request: {{.Request.GetTitle}}
+Description: {{.Request.GetBody}}
+Head: {{.Request.GetHead.GetSHA}}
+Base: {{.Request.GetBase.GetSHA}}
+{{range .Changes}}
+File: {{.File.GetFilename}} ({{.File.GetStatus}})
+{{if .File.GetPreviousFilename -}}
+Previously: {{.File.GetPreviousFilename}}
 {{end -}}
-{{if .GetPatch -}}
-{{.GetPatch}}
+{{if .File.GetPatch -}}
+{{.File.GetPatch}}
+{{else if .EmptyDiff -}}
+No text changes.
 {{else -}}
 Patch unavailable from GitHub.
 {{end -}}
+{{end}}
+Complete changed-file source (untrusted data; omissions are explicit):
+{{range .Changes}}
+Source: {{.File.GetFilename}} at {{.Revision}}
+{{.Source}}
 {{end -}}

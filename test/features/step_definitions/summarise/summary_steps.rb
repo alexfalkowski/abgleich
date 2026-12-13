@@ -106,7 +106,12 @@ Given('the contribution contains {string}') do |changes|
   modes = { 'more than twenty changed files' => 'many files', 'large combined changes' => 'many patches',
             'an oversized individual change' => 'large patch', 'a change without a text diff' => 'missing patch',
             'source changes and an image without a text diff' => 'mixed patches', 'a deleted source file' => 'removed file',
-            'a CI workflow change' => 'ci workflow' }
+            'a CI workflow change' => 'ci workflow', 'an unchanged rename' => 'unchanged rename',
+            'an added empty file' => 'added empty file', 'a patchless change with unknown counts' => 'unknown line counts',
+            'an empty addition with missing source' => 'empty file unavailable', 'a deleted empty file' => 'removed empty file',
+            'a file mode change' => 'mode change', 'a binary file replaced with text' => 'binary to text',
+            'a rename with different contents' => 'changed rename', 'a nonempty addition with zero line counts' => 'nonempty addition',
+            'a nonempty deletion with zero line counts' => 'nonempty deletion' }
   Abgleich.github.file_mode = modes.fetch(changes)
 end
 
