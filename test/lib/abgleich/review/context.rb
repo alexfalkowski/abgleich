@@ -3,11 +3,17 @@
 module Abgleich
   # Review request setup and checks shared by Cucumber step definitions.
   module ReviewContext
+    def review_command(kind)
+      "review #{kind}"
+    end
+
     def all_review_deliveries
-      commands = { 'review' => %w[code security test], 'codereview' => %w[code], 'secreview' => %w[security], 'testreview' => %w[test] }
+      commands = { 'review' => %w[code security test], 'review code' => %w[code],
+                   'review security' => %w[security], 'review test' => %w[test] }
       commands.map do |command, kinds|
-        Abgleich.github.add_pull(command, auto_merge: false, current: true)
-        [command, kinds, Abgleich.github.add_comment(command, body: "/ab #{command}")]
+        branch = command.tr(' ', '-')
+        Abgleich.github.add_pull(branch, auto_merge: false, current: true)
+        [branch, kinds, Abgleich.github.add_comment(branch, body: "/ab #{command}")]
       end
     end
 
@@ -62,20 +68,20 @@ module Abgleich
     end
 
     def fill_review_queue(kind)
-      Abgleich.use_config("#{review_command(kind)}_pending")
+      Abgleich.use_config("review_#{kind}_pending")
       Abgleich.openai.pause_responses
       4.times { |index| queue_branch_review(kind, "#{kind}-review-queued-#{index}") }
       wait_for { Abgleich.openai.requests.length }.to eq(1), 'expected one active review while the remaining requests wait'
     end
 
     def interrupt_review_request(kind)
-      Abgleich.use_config("#{review_command(kind)}_pending")
+      Abgleich.use_config("review_#{kind}_pending")
       hold_review_worker(kind)
       @comment_event = queue_review(kind)
 
       Abgleich.restart do
         Abgleich.openai.reset
-        Abgleich.use_config(review_command(kind))
+        Abgleich.use_config("review_#{kind}")
       end
 
       expect_lost_review_requests(kind)

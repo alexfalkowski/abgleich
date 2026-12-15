@@ -14,15 +14,15 @@ Feature: Review Ruby with relevant guidance and pinned dependency source
 
     @codereview
     Examples:
-      | project     | command    | kind | guides             |
-      | Go          | codereview | code | Go                 |
-      | Ruby        | codereview | code | Ruby, Cucumber     |
-      | Go and Ruby | codereview | code | Go, Ruby, Cucumber |
+      | project     | command     | kind | guides             |
+      | Go          | review code | code | Go                 |
+      | Ruby        | review code | code | Ruby, Cucumber     |
+      | Go and Ruby | review code | code | Go, Ruby, Cucumber |
 
     @secreview
     Examples:
-      | project | command   | kind     | guides         |
-      | Ruby    | secreview | security | Ruby, Cucumber |
+      | project | command         | kind     | guides         |
+      | Ruby    | review security | security | Ruby, Cucumber |
 
   Scenario Outline: Discover and read only the requested gem source at its locked version
     Given the reviewed project uses "Ruby"
@@ -33,26 +33,26 @@ Feature: Review Ruby with relevant guidance and pinned dependency source
 
     @codereview
     Examples:
-      | command    | kind |
-      | codereview | code |
+      | command     | kind |
+      | review code | code |
 
     @secreview
     Examples:
-      | command   | kind     |
-      | secreview | security |
+      | command         | kind     |
+      | review security | security |
 
   @codereview
   Scenario: Verify an older lockfile's gem against registry metadata
     Given the reviewed project uses "Ruby"
     And Ruby dependency lookup encounters "registry checksum only"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code reviewer should inspect the locked Ruby gem with "RubyGems registry checksum" verification
 
   @codereview
   Scenario: Select the explicitly requested locked platform
     Given the reviewed project uses "Ruby"
     And the reviewer needs "Ruby platform gem"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code reviewer should inspect the locked Ruby gem with "reviewed lockfile checksum" verification
     And RubyGems should receive the locked artifact "example-1.2.3-x86_64-linux.gem"
 
@@ -60,7 +60,7 @@ Feature: Review Ruby with relevant guidance and pinned dependency source
   Scenario Outline: Withhold unverified or unsupported dependency source
     Given the reviewed project uses "Ruby"
     And Ruby dependency lookup encounters "<condition>"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should disclose external source note "<limitation>"
     And unverified Ruby source should be withheld after <requests> registry requests
     And the code review decision should be "APPROVED"
@@ -88,7 +88,7 @@ Feature: Review Ruby with relevant guidance and pinned dependency source
   Scenario Outline: Retry transient registry failures through the HTTP client
     Given the reviewed project uses "Ruby"
     And Ruby dependency lookup encounters "<condition>"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then Ruby source lookup should recover through the HTTP client
     And the code review decision should be "APPROVED"
 
@@ -108,14 +108,14 @@ Feature: Review Ruby with relevant guidance and pinned dependency source
   Scenario: Correct an absent gem path without limiting the assessment
     Given the reviewed project uses "Ruby"
     And the reviewer needs "Ruby missing path"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code reviewer should inspect the locked Ruby gem with "reviewed lockfile checksum" verification
 
   @codereview
   Scenario: Refuse a gem absent from the reviewed lockfile
     Given the reviewed project uses "Ruby"
     And the reviewer needs "Ruby undeclared gem"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should disclose external source note "dependency or platform is not locked"
     And unverified Ruby source should be withheld after 0 registry requests
 
@@ -123,7 +123,7 @@ Feature: Review Ruby with relevant guidance and pinned dependency source
   Scenario Outline: Keep oversized or corrupt gems from exhausting the worker
     Given the reviewed project uses "Ruby"
     And Ruby dependency lookup encounters "<condition>"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should disclose external source note "<limitation>"
     And unverified Ruby source should be withheld after <requests> registry requests
     And the code review decision should be "APPROVED"
@@ -144,7 +144,7 @@ Feature: Review Ruby with relevant guidance and pinned dependency source
   Scenario: Read the selected source without retaining unrelated gem files
     Given the reviewed project uses "Ruby"
     And Ruby dependency lookup encounters "large unrelated file"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code reviewer should inspect the locked Ruby gem with "reviewed lockfile checksum" verification
     And the worker should remain healthy
 
@@ -152,7 +152,7 @@ Feature: Review Ruby with relevant guidance and pinned dependency source
   Scenario: Keep repeated cached lookups within the same review budget
     Given the reviewed project uses "Ruby"
     And Ruby dependency lookup encounters "repeated archive lookup"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should disclose external source note "Ruby gem byte budget exceeded"
     And Ruby archive rescans should share the review byte budget
     And the worker should remain healthy
@@ -161,7 +161,7 @@ Feature: Review Ruby with relevant guidance and pinned dependency source
   Scenario: Charge work before a provider failure to the retried review's gem budget
     Given the reviewed project uses "Ruby"
     And the AI provider fails once after reading a large Ruby gem
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should disclose external source note "Ruby gem byte budget exceeded"
     And only the first conversation should receive the verified Ruby source
     And exactly 4 requests should reach the AI service

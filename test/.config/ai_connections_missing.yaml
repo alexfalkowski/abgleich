@@ -68,7 +68,7 @@ review:
     effort: high
     interval: 100ms
     timeout: 3s
-  sec:
+  security:
     model: test-security
     effort: medium
     interval: 100ms

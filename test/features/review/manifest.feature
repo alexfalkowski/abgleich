@@ -16,19 +16,19 @@ Feature: Resolve dependencies from reviewed Go manifests
 
     @codereview
     Examples:
-      | command    | kind     | lookup                         | problem               |
-      | codereview | code     | the declared Go language rules | unavailable           |
-      | codereview | code     | a nested dependency package    | missing checksum file |
+      | command     | kind | lookup                         | problem               |
+      | review code | code | the declared Go language rules | unavailable           |
+      | review code | code | a nested dependency package    | missing checksum file |
 
     @secreview
     Examples:
-      | command    | kind     | lookup                         | problem               |
-      | secreview  | security | a nested dependency package    | unavailable           |
+      | command         | kind     | lookup                      | problem     |
+      | review security | security | a nested dependency package | unavailable |
 
   @codereview
   Scenario: Constrain model-requested dependency source access
     Given the reviewer needs "an undeclared Go dependency"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should disclose external source note "not required by the reviewed manifest"
     And the code review decision should be "APPROVED"
     And the rejected path or dependency should not be fetched
@@ -36,7 +36,7 @@ Feature: Resolve dependencies from reviewed Go manifests
   @codereview
   Scenario: Inspect the version-specific replacement before a wildcard replacement
     Given related source is "selected by a version-specific replacement"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should explain the related implementation
     And the reviewer should receive complete files at the reviewed revisions
     And public dependency access should omit credentials
@@ -51,14 +51,14 @@ Feature: Resolve dependencies from reviewed Go manifests
 
     @codereview
     Examples:
-      | command    | kind | location                |
-      | codereview | code | beside its manifest     |
-      | codereview | code | in its parent directory |
+      | command     | kind | location                |
+      | review code | code | beside its manifest     |
+      | review code | code | in its parent directory |
 
   @codereview
   Scenario: Keep public dependency lookup available outside an unrelated workspace
     Given the reviewed module has a workspace "in an unrelated directory"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should explain the related implementation
     And the reviewer should receive complete files at the reviewed revisions
     And public dependency access should omit credentials

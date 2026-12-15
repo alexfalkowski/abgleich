@@ -8,17 +8,22 @@ import (
 	"github.com/alexfalkowski/abgleich/internal/review/internal/sources"
 	"github.com/alexfalkowski/abgleich/internal/review/internal/threads"
 	"github.com/alexfalkowski/go-service/v3/context"
+	"github.com/alexfalkowski/go-service/v3/strings"
 	"github.com/alexfalkowski/go-sync"
 )
 
 // ReviewCommand is the exact /ab suffix authorizing all configured review features.
 const ReviewCommand = "review"
 
+// ReviewCommandName returns the exact /ab suffix for the given review feature.
+func ReviewCommandName(name string) string {
+	return strings.Concat(ReviewCommand, " ", name)
+}
+
 // ReviewProfile supplies the identity, model, and instructions for
 // one review command. Feature packages own these values and registration.
-// Name is the exact /ab command suffix and the persisted result namespace.
 type ReviewProfile struct {
-	// Name is the exact /ab command suffix and the successful result namespace.
+	// Name identifies the feature in commands, jobs, and saved review results.
 	Name string
 
 	// Title labels the review in published replies and failure feedback.
@@ -31,13 +36,6 @@ type ReviewProfile struct {
 	Instructions string
 }
 
-type reviewTask struct {
-	repository *github.Repository
-	request    *github.PullRequest
-	comment    *github.IssueComment
-	command    string
-}
-
 func newReviewTask(event *github.IssueCommentEvent, command string) *reviewTask {
 	return &reviewTask{
 		repository: event.GetRepo(),
@@ -47,8 +45,15 @@ func newReviewTask(event *github.IssueCommentEvent, command string) *reviewTask 
 	}
 }
 
+type reviewTask struct {
+	repository *github.Repository
+	request    *github.PullRequest
+	comment    *github.IssueComment
+	command    string
+}
+
 // Command owns shared review consent, revision checks, deduplication, and queued
-// work. Each instance has independent state; successful results retain its name.
+// work. Each instance has independent state; successful results retain its feature name.
 type Command struct {
 	github      github.Service
 	provider    ai.Provider
@@ -69,7 +74,7 @@ func (c *Command) Handle(ctx context.Context, event *github.IssueCommentEvent) (
 		return false, nil
 	}
 
-	return c.admission.handle(ctx, event, c.profile.Name, []*Command{c})
+	return c.admission.handle(ctx, event, ReviewCommandName(c.profile.Name), []*Command{c})
 }
 
 func (c *Command) history(task *reviewTask) history.Reader {

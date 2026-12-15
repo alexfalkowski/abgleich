@@ -10,9 +10,9 @@ Then('the App should post a help guide listing every command and its safeguards'
   expect(replies.length).to eq(1), 'expected one help guide in the PR conversation'
   body = replies.first.fetch(:body)
   expect(body).to start_with("### 🤖 Abgleich commands\n")
-  commands = body.scan(%r{^\| [^|]+ \| `(/ab [a-z]+)` \| [^|]+ \|$}).flatten
+  commands = body.scan(%r{^\| [^|]+ \| `(/ab [a-z]+(?: [a-z]+)*)` \| [^|]+ \|$}).flatten
   expect(commands).to match_array(['/ab help', '/ab status', '/ab automerge', '/ab summarise',
-                                   '/ab review', '/ab codereview', '/ab secreview', '/ab testreview'])
+                                   '/ab review', '/ab review code', '/ab review security', '/ab review test'])
   expect(body).to include('disable any active auto-merge', 'Leave command comments unedited')
   expect_no_automation_mutations
 end

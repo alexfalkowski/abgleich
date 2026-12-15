@@ -1,4 +1,4 @@
-package sec
+package security
 
 import (
 	"github.com/alexfalkowski/abgleich/internal/ai"

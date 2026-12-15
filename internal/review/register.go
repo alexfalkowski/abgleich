@@ -7,7 +7,7 @@ import (
 	"github.com/alexfalkowski/abgleich/internal/review/code"
 	"github.com/alexfalkowski/abgleich/internal/review/internal/sources"
 	"github.com/alexfalkowski/abgleich/internal/review/internal/workflow"
-	"github.com/alexfalkowski/abgleich/internal/review/sec"
+	"github.com/alexfalkowski/abgleich/internal/review/security"
 	"github.com/alexfalkowski/abgleich/internal/review/test"
 	"github.com/alexfalkowski/abgleich/internal/scheduler"
 	"github.com/alexfalkowski/go-service/v3/os"
@@ -61,7 +61,7 @@ func Register(params RegisterParams) error {
 		return err
 	}
 
-	securityCommand, err := sec.NewCommand(sec.CommandParams{Config: secConfig(params.Config), Workflow: factory})
+	securityCommand, err := security.NewCommand(security.CommandParams{Config: securityConfig(params.Config), Workflow: factory})
 	if err != nil {
 		return err
 	}
@@ -75,7 +75,7 @@ func Register(params RegisterParams) error {
 		return err
 	}
 
-	if err := sec.Register(params.Dispatcher, params.Scheduler, securityCommand); err != nil {
+	if err := security.Register(params.Dispatcher, params.Scheduler, securityCommand); err != nil {
 		return err
 	}
 

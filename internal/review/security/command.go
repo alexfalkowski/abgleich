@@ -1,4 +1,4 @@
-package sec
+package security
 
 import (
 	_ "embed"
@@ -9,7 +9,7 @@ import (
 	"github.com/alexfalkowski/go-signal/v2"
 )
 
-const securityReviewCommand = "secreview"
+const reviewName = "security"
 
 //go:embed prompt.txt
 var instructions string
@@ -34,7 +34,7 @@ func NewCommand(params CommandParams) (*Command, error) {
 	}
 
 	command, err := params.Workflow.NewCommand(workflow.ReviewProfile{
-		Name:         securityReviewCommand,
+		Name:         reviewName,
 		Title:        "Security review",
 		ModelConfig:  params.Config.ModelConfig,
 		Instructions: instructions,

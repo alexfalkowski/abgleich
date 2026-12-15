@@ -58,7 +58,7 @@ type reviewFailure struct {
 
 func (c *Command) failureReply(task *reviewTask, stage failureStage, err error) (string, error) {
 	failure := reviewFailure{
-		Title: c.profile.Title, Command: c.profile.Name, Model: c.profile.Model, Connection: c.profile.Provider,
+		Title: c.profile.Title, Command: ReviewCommandName(c.profile.Name), Model: c.profile.Model, Connection: c.profile.Provider,
 		RequestID: task.comment.GetID(), HeadSHA: task.request.GetHead().GetSHA(), BaseSHA: task.request.GetBase().GetSHA(),
 		Stage: stage, Reason: "The review conversation could not finish.",
 		Recovery: "Check the worker logs for source lookup or authorization failures.",

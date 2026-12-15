@@ -7,7 +7,7 @@ Feature: Keep review source and results authorized
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the pull request has no target branch revision
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then no code review source should be shared
     And no completed code review should be posted
 
@@ -16,7 +16,7 @@ Feature: Keep review source and results authorized
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the code review request loses eligibility through "<change>" before review preparation
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then no code review source should be shared
     And no completed code review should be posted
 
@@ -35,7 +35,7 @@ Feature: Keep review source and results authorized
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the code review request loses eligibility through "<change>" during review preparation
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then no completed code review should be posted
     And exactly 1 request should reach the AI service
 
@@ -58,17 +58,17 @@ Feature: Keep review source and results authorized
 
     @codereview
     Examples:
-      | command    | kind     | change                   |
-      | codereview | code     | permission revoked       |
-      | codereview | code     | head changed             |
-      | codereview | code     | request edited           |
-      | codereview | code     | request identity changed |
+      | command     | kind | change                   |
+      | review code | code | permission revoked       |
+      | review code | code | head changed             |
+      | review code | code | request edited           |
+      | review code | code | request identity changed |
 
     @secreview
     Examples:
-      | command    | kind     | change                   |
-      | secreview  | security | base changed             |
-      | secreview  | security | request deleted          |
+      | command         | kind     | change          |
+      | review security | security | base changed    |
+      | review security | security | request deleted |
 
   @review-results
   Scenario Outline: Stop source lookup when consent or the reviewed revision changes
@@ -80,28 +80,28 @@ Feature: Keep review source and results authorized
 
     @codereview
     Examples:
-      | command    | kind     | change             |
-      | codereview | code     | permission revoked |
-      | codereview | code     | head changed       |
+      | command     | kind | change             |
+      | review code | code | permission revoked |
+      | review code | code | head changed       |
 
     @secreview
     Examples:
-      | command    | kind     | change             |
-      | secreview  | security | base changed       |
+      | command         | kind     | change       |
+      | review security | security | base changed |
 
   @codereview
   Scenario: Keep review available on hold without repository opt-in
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the reviewed repository has hold and automatic merging disabled
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should identify the request and revisions
 
   @codereview
   Scenario: Require current write access
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
-    When a maintainer with "read" access comments "/ab codereview"
+    When a maintainer with "read" access comments "/ab review code"
     Then the request should be refused without write access
     And no code review source should be shared
 
@@ -109,7 +109,7 @@ Feature: Keep review source and results authorized
   Scenario Outline: Ignore contributions that are not reviewable
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "<state>"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then no code review source should be shared
 
     Examples:
@@ -122,7 +122,7 @@ Feature: Keep review source and results authorized
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the request changes through "<change>" before any source is shared
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then no code review source should be shared
     And no completed code review should be posted
 
@@ -136,7 +136,7 @@ Feature: Keep review source and results authorized
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And permission for the review is withdrawn through "<change>" while the answer is prepared
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then no completed code review should be posted
     And exactly 1 request should reach the AI service
 
@@ -150,6 +150,6 @@ Feature: Keep review source and results authorized
     Given AI security reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the security review request loses eligibility through "missing head revision" before review preparation
-    When a maintainer with "write" access comments "/ab secreview"
+    When a maintainer with "write" access comments "/ab review security"
     Then no security review source should be shared
     And no completed security review should be posted

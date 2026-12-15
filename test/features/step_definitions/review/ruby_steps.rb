@@ -19,7 +19,7 @@ Given('Ruby dependency source is still downloading') do
   Abgleich.github.fail_with('Ruby slow download')
   Abgleich.openai.mode = 'review source Ruby single lookup'
   Nonnative.start
-  event = Abgleich.github.add_comment('contribution', body: '/ab codereview')
+  event = Abgleich.github.add_comment('contribution', body: '/ab review code')
   expect(Abgleich.deliver_comment(event).code).to eq(204)
   wait_for { Abgleich.github.gem_requests.any? { |item| item[:path].end_with?('.gem') } }.to be(true)
 end

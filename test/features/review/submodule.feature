@@ -15,18 +15,18 @@ Feature: Inspect shared tooling pinned by a submodule
 
     @codereview
     Examples:
-      | command    | kind |
-      | codereview | code |
+      | command     | kind |
+      | review code | code |
 
     @secreview
     Examples:
-      | command   | kind     |
-      | secreview | security |
+      | command         | kind     |
+      | review security | security |
 
   @codereview
   Scenario Outline: Disclose shared tooling that cannot be read safely
     Given the shared tooling submodule is "<condition>"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should disclose "bin"
     And the code review decision should be "COMMENTED"
     And the incomplete review should have no success marker
@@ -48,14 +48,14 @@ Feature: Inspect shared tooling pinned by a submodule
   @codereview
   Scenario: Discard a review when the pinned shared tooling tree cannot be read
     Given the shared tooling submodule is "missing its tree"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should fail without publishing findings
 
   @codereview
   Scenario: Read parent repository source without opening its submodule
     Given shared tooling is available from the submodule URL "git@github.com:alexfalkowski/bin.git"
     And the reviewer needs "a related source file"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the reviewer should receive the complete related file
     And the review should use at most 2 GitHub source reads
 
@@ -63,7 +63,7 @@ Feature: Inspect shared tooling pinned by a submodule
   Scenario: Read submodule paths through normal file lookup
     Given shared tooling is available from the submodule URL "git@github.com:alexfalkowski/bin.git"
     And the reviewer needs "shared tooling paths"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the reviewer should receive shared tooling through normal file lookup
     And the code review decision should be "APPROVED"
     And the code review should have no context limitations
@@ -72,7 +72,7 @@ Feature: Inspect shared tooling pinned by a submodule
   Scenario: Correct a nonexistent path inside the shared tooling
     Given shared tooling is available from the submodule URL "git@github.com:alexfalkowski/bin.git"
     And the reviewer needs "a corrected submodule path"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should finish after correcting the submodule path
     And the code review decision should be "APPROVED"
 
@@ -81,7 +81,7 @@ Feature: Inspect shared tooling pinned by a submodule
     Given shared tooling is available from the submodule URL "git@github.com:alexfalkowski/bin.git"
     And the reviewer needs "a corrected submodule path"
     And review authorization changes through "permission revoked" during investigation
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should stop before sharing related source
     And the review should use at most 1 GitHub source reads
 
@@ -89,7 +89,7 @@ Feature: Inspect shared tooling pinned by a submodule
   Scenario: Reject a path escaping the submodule
     Given shared tooling is available from the submodule URL "git@github.com:alexfalkowski/bin.git"
     And the reviewer needs "an invalid submodule path"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should disclose "invalid submodule path"
     And the code review decision should be "COMMENTED"
     And no shared tooling source should be submitted
@@ -98,7 +98,7 @@ Feature: Inspect shared tooling pinned by a submodule
   Scenario: Leave nested submodules outside the source scope
     Given shared tooling is available from the submodule URL "git@github.com:alexfalkowski/bin.git"
     And the reviewer needs "a nested submodule"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should disclose "nested/private.go"
     And the code review decision should be "COMMENTED"
     And the excluded repository path "nested" should not be fetched
@@ -114,20 +114,20 @@ Feature: Inspect shared tooling pinned by a submodule
 
     @codereview
     Examples:
-      | command    | kind |
-      | codereview | code |
+      | command     | kind |
+      | review code | code |
 
     @secreview
     Examples:
-      | command   | kind     |
-      | secreview | security |
+      | command         | kind     |
+      | review security | security |
 
   @codereview
   Scenario Outline: Withhold approval until changed shared tooling source is inspected
     Given shared tooling is available from the submodule URL "git@github.com:alexfalkowski/bin.git"
     And the contribution updates the shared tooling submodule
     And the reviewer needs "<lookup>"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should disclose "bin (regular file unavailable)"
     And the code review decision should be "COMMENTED"
     And the incomplete review should have no success marker
@@ -142,7 +142,7 @@ Feature: Inspect shared tooling pinned by a submodule
     Given shared tooling is available from the submodule URL "git@github.com:alexfalkowski/bin.git"
     And the contribution updates the shared tooling submodule
     And the AI code review answer has "low-severity findings"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code reviewer should receive "the shared tooling patch"
     And the code review decision should be "COMMENTED"
     And the code review assessment should be "Review completed with limitations"
@@ -155,7 +155,7 @@ Feature: Inspect shared tooling pinned by a submodule
     Given shared tooling is available from the submodule URL "git@github.com:alexfalkowski/bin.git"
     And the contribution updates the shared tooling submodule
     And the changed submodule patch is unavailable
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should disclose "patch for bin"
     And the code review decision should be "COMMENTED"
     And the incomplete review should have no success marker

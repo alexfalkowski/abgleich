@@ -2,6 +2,7 @@ package test
 
 import (
 	"github.com/alexfalkowski/abgleich/internal/commands"
+	"github.com/alexfalkowski/abgleich/internal/review/internal/workflow"
 	"github.com/alexfalkowski/abgleich/internal/scheduler"
 	"github.com/alexfalkowski/go-signal/v2"
 )
@@ -13,12 +14,12 @@ var Module = signal.Module(signal.Constructor(NewCommand), signal.Register(Regis
 // queue-triggered job before startup. A nil command only registers the
 // disabled handler for rejection feedback.
 func Register(dispatcher *commands.Dispatcher, schedules *scheduler.Scheduler, command *Command) error {
-	if err := dispatcher.RegisterConcurrent(testReviewCommand, command); err != nil {
+	if err := dispatcher.RegisterConcurrent(workflow.ReviewCommandName(reviewName), command); err != nil {
 		return err
 	}
 	if command == nil {
 		return nil
 	}
 
-	return schedules.RegisterTriggered(testReviewCommand, command.config, command)
+	return schedules.RegisterTriggered(reviewName, command.config, command)
 }

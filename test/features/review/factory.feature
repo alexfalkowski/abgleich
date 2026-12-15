@@ -7,6 +7,22 @@ Feature: Request every configured review
     Given AI code reviews are configured for this repository
     And both review commands are enabled
 
+  Scenario Outline: Request only the selected review when all reviews are enabled
+    Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And all three review commands are enabled
+    When a maintainer with "write" access comments "/ab review <kind>"
+    Then the command comment should show "receipt and acceptance" feedback
+    And the <kind> review should identify the request and revisions
+    And no completed <other> review should be posted
+    And no completed <remaining> review should be posted
+    And exactly 1 request should reach the AI service
+
+    Examples:
+      | kind     | other    | remaining |
+      | code     | security | test      |
+      | security | code     | test      |
+      | test     | code     | security  |
+
   Scenario: Request every configured review on hold without repository opt-in
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the reviewed repository has hold and automatic merging disabled
@@ -126,7 +142,7 @@ Feature: Request every configured review
   Scenario: Keep aggregate results reusable by individual commands
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And every configured review has already completed
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the command comment should show "receipt and acceptance" feedback
     And each configured review should have exactly one result
     And exactly 2 requests should reach the AI service
@@ -166,17 +182,26 @@ Feature: Request every configured review
     And no code review source should be shared
     And no security review source should be shared
 
-  Scenario Outline: Ignore unsupported aggregate command spellings and arguments
+  Scenario Outline: Ignore retired and invalid review commands
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And all three review commands are enabled
     When a maintainer with "write" access comments "<command>"
-    Then no code review source should be shared
-    And no security review source should be shared
+    Then the comment delivery should return HTTP 204
+    And the command comment should show "no" feedback
+    And the AI service should remain unused
 
     Examples:
-      | command           |
-      | /ab Review        |
-      | /ab reviews       |
-      | /ab review please |
+      | command                 |
+      | /ab codereview          |
+      | /ab secreview           |
+      | /ab testreview          |
+      | /ab Review              |
+      | /ab reviews             |
+      | /ab review docs         |
+      | /ab review please       |
+      | /ab review Security     |
+      | /ab review  security    |
+      | /ab review security now |
 
   Scenario Outline: Preserve consent checks before sharing source
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"

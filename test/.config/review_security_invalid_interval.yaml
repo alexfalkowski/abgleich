@@ -51,8 +51,8 @@ review:
     endpoint: http://localhost:11001/modules
   gem_registry:
     endpoint: http://localhost:11001/rubygems
-  sec:
+  security:
     provider: openai
     model: test-security
-    interval: 1s
+    interval: invalid
     timeout: 3s

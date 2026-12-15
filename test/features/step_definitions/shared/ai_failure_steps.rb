@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 When('GitHub suspends the installation while two accepted {string} requests are pending') do |command|
-  @failed_job = command
+  @failed_job = command.delete_prefix('review ')
   Abgleich.github.add_pull('waiting-contribution', auto_merge: false, current: true)
   Abgleich.openai.pause_responses
   Nonnative.start

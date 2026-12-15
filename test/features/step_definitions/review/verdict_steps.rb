@@ -3,11 +3,11 @@
 require 'digest'
 
 Given('both review commands are enabled') do
-  Abgleich.use_config('secreview_all')
+  Abgleich.use_config('review_security_all')
 end
 
 Given('all three review commands are enabled') do
-  Abgleich.use_config('testreview_all')
+  Abgleich.use_config('review_test_all')
 end
 
 Given('the pull request has these earlier review assessments:') do |table|
@@ -18,7 +18,7 @@ Given('the pull request has these earlier review assessments:') do |table|
 end
 
 Given('the worker restarts with only code reviews enabled') do
-  Abgleich.restart { Abgleich.use_config('codereview') }
+  Abgleich.restart { Abgleich.use_config('review_code') }
 end
 
 Given('a retired review feature has outstanding findings') do
@@ -28,10 +28,10 @@ Given('a retired review feature has outstanding findings') do
                                  { 'body' => body, 'commit_id' => pull.dig(:head, :sha), 'event' => 'REQUEST_CHANGES' })
 end
 
-Given('an earlier security review requested changes for a low-severity finding before the upgrade') do
+Given('an earlier security review requested changes for a low-severity finding') do
   pull = Abgleich.github.pull_state('contribution')
   repository = Abgleich::GitHubRepository::DEFAULT_REPOSITORY
-  identity = ['secreview', repository.downcase, pull.fetch(:number), pull.fetch(:node_id), pull.dig(:head, :sha), pull.dig(:base, :sha)]
+  identity = ['security', repository.downcase, pull.fetch(:number), pull.fetch(:node_id), pull.dig(:head, :sha), pull.dig(:base, :sha)]
   digest = Digest::SHA256.hexdigest(identity.join("\n"))
   body = <<~BODY
     ### 🤖 Abgleich security review
@@ -42,7 +42,7 @@ Given('an earlier security review requested changes for a low-severity finding b
 
     🐛 **P3 · Clarify the status label**
 
-    <!-- abgleich:secreview:v2:#{digest} -->
+    <!-- abgleich:security:v2:#{digest} -->
   BODY
   payload = { 'body' => body, 'commit_id' => pull.dig(:head, :sha), 'event' => 'REQUEST_CHANGES' }
   @earlier_security_review = Abgleich.github.publish_review(repository, pull.fetch(:number), payload)
@@ -117,7 +117,7 @@ Then(/^the (code|security|test) review decision should be "([^"]*)"$/) do |kind,
 end
 
 Then(/^the (code|security) review should fail because authorship cannot be verified$/) do |kind|
-  wait_for { Abgleich.job_logs(review_command(kind)) }.to include(
+  wait_for { Abgleich.job_logs(kind) }.to include(
     a_hash_including('level' => 'error', 'error' => a_string_including('review authorship returned an incomplete batch'))
   ), "expected the #{kind} review to finish with an authorship verification failure"
   expect(reviews_for(kind)).to be_empty, "expected no completed #{kind} review after unverified authorship"
@@ -186,7 +186,7 @@ Then('the incomplete review should have no success marker') do
 end
 
 Then(/^the (code|security) review publication should be reported as failed$/) do |kind|
-  wait_for { Abgleich.job_logs(review_command(kind)) }.to include(
+  wait_for { Abgleich.job_logs(kind) }.to include(
     a_hash_including('level' => 'error', 'error' => a_string_including('mismatched content or submission state'))
   )
   expect_review_check(kind)

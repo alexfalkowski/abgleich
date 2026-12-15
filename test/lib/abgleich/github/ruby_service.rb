@@ -28,7 +28,7 @@ module Abgleich
     end
 
     def source_project_patch(path)
-      return File.read('fixtures/testreview.patch') if file_mode == 'test review' && path == 'worker_test.go'
+      return File.read('fixtures/review_test.patch') if file_mode == 'test review' && path == 'worker_test.go'
 
       if file_mode == 'fixed follow-up'
         return Reviews::PATCH unless path == 'worker.go'

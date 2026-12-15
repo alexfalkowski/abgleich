@@ -17,7 +17,7 @@ or Ingress.
 
 ## 📊 Telemetry
 
-Each completed job logs `job` (`automerge`, `cleanup`, `summarise`, `codereview`, `secreview`, or `testreview`), `duration`,
+Each completed job logs `job` (`automerge`, `cleanup`, `summarise`, `code`, `security`, or `test`), `duration`,
 `interval`, `overrun`, and `trigger` (`schedule` or `queue`):
 
 | Outcome | Log level | Details |
@@ -83,7 +83,7 @@ comment contents.
 `published pull request review` includes repository, PR, reviewed head SHA, and
 the submitted `event` (`COMMENT`, `APPROVE`, or `REQUEST_CHANGES`).
 
-Monitor `ai generation` for task (including `codereview`, `secreview`, and `testreview`),
+Monitor `ai generation` for task (including `code`, `security`, and `test`),
 `provider` (connection name), `provider_kind` (adapter kind), model, duration,
 and successful token usage.
 `largest_tool` and `largest_tool_output_bytes` identify the largest successful tool
@@ -146,7 +146,7 @@ the provider's delay, accepting `Retry-After-Ms` or `Retry-After` in seconds
 review budget stops automatic recovery. These headers apply even if the
 response body stalls.
 
-Post a new `/ab codereview` after a restart loses pending work or a failure comment
+Post a new `/ab review code` after a restart loses pending work or a failure comment
 asks for another request.
 If the worker names a busy review on the PR, wait for it to finish before
 posting the command again. Use `/ab review` to request all configured reviews
@@ -190,18 +190,18 @@ findings remain historical output. See [review behavior](reviews.md#-ai-code-rev
 
 ### 🛡️ Security-review recovery
 
-Post a new `/ab secreview` after pending work is lost on restart or a failure
+Post a new `/ab review security` after pending work is lost on restart or a failure
 comment asks for another request. The [code-review recovery rules](#-code-review-recovery) also apply here:
 complete discussion lookup, authenticated App results, revision-specific reuse,
 and no automatic retry of ambiguous publication. Security results use their own
-`secreview` marker, so other tasks do not suppress a security review.
+`security` marker, so other tasks do not suppress a security review.
 
 ### 🧪 Test-review recovery
 
-Post a new `/ab testreview` after pending work is lost on restart or a failure
+Post a new `/ab review test` after pending work is lost on restart or a failure
 comment asks for another request. Use `/ab review` to request remaining configured reviews. The
 [code-review recovery rules](#-code-review-recovery) apply, with independent
-`testreview` result markers. Outstanding requests for changes from disabled
+`test` result markers. Outstanding requests for changes from disabled
 features still apply when another feature considers approval. A later assessment
 that meets the severity and context requirements for approval or a human
 dismissal clears that feature's request for changes.

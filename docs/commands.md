@@ -6,7 +6,8 @@
 
 With [webhooks configured](configuration.md#-comment-webhooks), post a new PR comment containing
 exactly `/ab help`, `/ab automerge`, `/ab status`, `/ab summarise`, `/ab review`,
-`/ab codereview`, `/ab secreview`, or `/ab testreview`. Commands are case-sensitive and allow surrounding whitespace.
+`/ab review code`, `/ab review security`, or `/ab review test`. Commands are
+case-sensitive and allow surrounding whitespace.
 The worker ignores extra text, unknown commands, and bot-authored comments
 before taking a delivery slot or adding reactions. Edited comments do not authorize
 requests. Mention-based commands are unsupported. The worker re-reads the comment
@@ -24,6 +25,8 @@ The guide includes the optional AI commands and explains when they are available
 
 Use [`/ab review`](reviews.md#-request-all-configured-reviews) to request every
 configured review with one comment.
+See [upgrade instructions](configuration.md#-upgrade-review-commands-and-configuration)
+for the retired command names and the security settings migration.
 
 `/ab automerge` adds the durable `automerge` label for the next automation check
 when both branches belong to the repository. Fork requests are rejected, including

@@ -33,17 +33,17 @@ Feature: Explain canceled or stale reviews
 
     @codereview
     Examples:
-      | kind     | command    | state  | reason                          |
-      | code     | codereview | merged | the pull request was merged     |
-      | code     | codereview | closed | the pull request was closed     |
-      | code     | codereview | draft  | the pull request became a draft |
+      | kind | command     | state  | reason                          |
+      | code | review code | merged | the pull request was merged     |
+      | code | review code | closed | the pull request was closed     |
+      | code | review code | draft  | the pull request became a draft |
 
     @secreview
     Examples:
-      | kind     | command    | state  | reason                          |
-      | security | secreview  | merged | the pull request was merged     |
-      | security | secreview  | closed | the pull request was closed     |
-      | security | secreview  | draft  | the pull request became a draft |
+      | kind     | command         | state  | reason                          |
+      | security | review security | merged | the pull request was merged     |
+      | security | review security | closed | the pull request was closed     |
+      | security | review security | draft  | the pull request became a draft |
 
   Scenario Outline: Explain cancellation after generation starts
     Given AI <kind> reviews are configured for this repository
@@ -56,17 +56,17 @@ Feature: Explain canceled or stale reviews
 
     @codereview
     Examples:
-      | kind     | command    | state  | reason                          |
-      | code     | codereview | merged | the pull request was merged     |
-      | code     | codereview | closed | the pull request was closed     |
-      | code     | codereview | draft  | the pull request became a draft |
+      | kind | command     | state  | reason                          |
+      | code | review code | merged | the pull request was merged     |
+      | code | review code | closed | the pull request was closed     |
+      | code | review code | draft  | the pull request became a draft |
 
     @secreview
     Examples:
-      | kind     | command    | state  | reason                          |
-      | security | secreview  | merged | the pull request was merged     |
-      | security | secreview  | closed | the pull request was closed     |
-      | security | secreview  | draft  | the pull request became a draft |
+      | kind     | command         | state  | reason                          |
+      | security | review security | merged | the pull request was merged     |
+      | security | review security | closed | the pull request was closed     |
+      | security | review security | draft  | the pull request became a draft |
 
   Scenario Outline: Explain cancellation during source investigation
     Given repository source and public Go dependencies are available for review
@@ -78,13 +78,13 @@ Feature: Explain canceled or stale reviews
 
     @codereview
     Examples:
-      | kind     | command    | state  | reason                      |
-      | code     | codereview | merged | the pull request was merged |
+      | kind | command     | state  | reason                      |
+      | code | review code | merged | the pull request was merged |
 
     @secreview
     Examples:
-      | kind     | command    | state  | reason                      |
-      | security | secreview  | closed | the pull request was closed |
+      | kind     | command         | state  | reason                      |
+      | security | review security | closed | the pull request was closed |
 
   Scenario Outline: Respect withdrawn consent when reporting cancellation
     Given AI <kind> reviews are configured for this repository
@@ -97,17 +97,17 @@ Feature: Explain canceled or stale reviews
 
     @codereview
     Examples:
-      | kind     | command    | change             |
-      | code     | codereview | permission revoked |
-      | code     | codereview | request edited     |
-      | code     | codereview | request deleted    |
+      | kind | command     | change             |
+      | code | review code | permission revoked |
+      | code | review code | request edited     |
+      | code | review code | request deleted    |
 
     @secreview
     Examples:
-      | kind     | command    | change             |
-      | security | secreview  | permission revoked |
-      | security | secreview  | request edited     |
-      | security | secreview  | request deleted    |
+      | kind     | command         | change             |
+      | security | review security | permission revoked |
+      | security | review security | request edited     |
+      | security | review security | request deleted    |
 
   Scenario Outline: Keep cancellation feedback after GitHub loses its response
     Given AI <kind> reviews are configured for this repository
@@ -121,13 +121,13 @@ Feature: Explain canceled or stale reviews
 
     @codereview
     Examples:
-      | kind     | command    |
-      | code     | codereview |
+      | kind | command     |
+      | code | review code |
 
     @secreview
     Examples:
-      | kind     | command    |
-      | security | secreview  |
+      | kind     | command         |
+      | security | review security |
 
   Scenario Outline: Discard a result after either branch changes
     Given AI <kind> reviews are configured for this repository
@@ -139,12 +139,12 @@ Feature: Explain canceled or stale reviews
 
     @codereview
     Examples:
-      | kind | command    | change                     |
-      | code | codereview | a new pull request commit  |
-      | code | codereview | a new target branch commit |
+      | kind | command     | change                     |
+      | code | review code | a new pull request commit  |
+      | code | review code | a new target branch commit |
 
     @secreview
     Examples:
-      | kind     | command   | change                     |
-      | security | secreview | a new pull request commit  |
-      | security | secreview | a new target branch commit |
+      | kind     | command         | change                     |
+      | security | review security | a new pull request commit  |
+      | security | review security | a new target branch commit |

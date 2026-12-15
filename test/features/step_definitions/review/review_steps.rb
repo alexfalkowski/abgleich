@@ -4,7 +4,7 @@ Given(/^AI (code|security|test) reviews are configured for this repository$/) do
   Abgleich.prepare_github_webhook
   Abgleich.github.add_repository(Abgleich::GitHubRepository::DEFAULT_REPOSITORY)
   Abgleich.github.file_mode = "#{kind} review"
-  Abgleich.use_config(review_command(kind))
+  Abgleich.use_config("review_#{kind}")
 end
 
 Given(/^the AI (code|security|test) review answer has "([^"]*)"$/) do |_kind, mode|
@@ -13,14 +13,14 @@ end
 
 Given(/^the (code|security|test) review configuration has "([^"]*)"$/) do |kind, problem|
   fixtures = {
-    'no AI provider' => "#{review_command(kind)}_missing_ai",
-    'no model' => "#{review_command(kind)}_missing_model",
-    'an empty model' => "#{review_command(kind)}_empty_model",
-    'an invalid interval' => "#{review_command(kind)}_invalid_interval",
-    'an invalid timeout' => "#{review_command(kind)}_invalid_timeout",
-    'an invalid effort' => "#{review_command(kind)}_invalid_effort",
+    'no AI provider' => "review_#{kind}_missing_ai",
+    'no model' => "review_#{kind}_missing_model",
+    'an empty model' => "review_#{kind}_empty_model",
+    'an invalid interval' => "review_#{kind}_invalid_interval",
+    'an invalid timeout' => "review_#{kind}_invalid_timeout",
+    'an invalid effort' => "review_#{kind}_invalid_effort",
     'disabled reviews' => 'ai',
-    'the default schedule' => "#{review_command(kind)}_default_schedule"
+    'the default schedule' => "review_#{kind}_default_schedule"
   }
 
   Abgleich.use_config(fixtures.fetch(problem))
@@ -63,7 +63,7 @@ Given(/^the (code|security) review loses consent through "([^"]*)" before cancel
 end
 
 Given(/^another (code|security) review is still being prepared$/) do |kind|
-  Abgleich.use_config("#{review_command(kind)}_waiting")
+  Abgleich.use_config("review_#{kind}_waiting")
   hold_review_worker(kind)
 end
 
@@ -72,7 +72,7 @@ Given(/^a maintainer's (code|security) review request is waiting$/) do |kind|
 end
 
 Given(/^(code|security) reviews and summaries are independently enabled$/) do |kind|
-  Abgleich.use_config(kind == 'code' ? 'codereview_summarise' : 'secreview_all')
+  Abgleich.use_config(kind == 'code' ? 'review_code_summarise' : 'review_security_all')
 end
 
 Given(/^the AI provider rejects the (code|security) review context as too large$/) do |_kind|
@@ -116,9 +116,9 @@ Given(/^four maintainers are waiting for (code|security) reviews$/) do |kind|
 end
 
 Given(/^(code|security) reviews use infrequent thread maintenance$/) do |kind|
-  Abgleich.use_config("#{review_command(kind)}_pending")
+  Abgleich.use_config("review_#{kind}_pending")
   Nonnative.start
-  wait_for { Abgleich.job_logs(review_command(kind)) }.not_to be_empty
+  wait_for { Abgleich.job_logs(kind) }.not_to be_empty
   Abgleich.github.seed_review_thread('waiting-maintenance', kind:)
 end
 
@@ -248,7 +248,7 @@ Then('source and findings should remain absent from worker logs') do
 end
 
 Then(/^the interrupted (code|security) review should be cancelled without publication$/) do |kind|
-  expect(Abgleich.job_logs(review_command(kind))).to include(
+  expect(Abgleich.job_logs(kind)).to include(
     a_hash_including('level' => 'error', 'error' => a_string_including('context canceled'))
   )
   expect_review_check(kind)
@@ -310,7 +310,7 @@ end
 Then(/^the (code|security) review should escape model markup and preserve examples$/) do |kind|
   body = wait_for_review(kind).fetch(:body)
   expect_inert_review_text(body)
-  expect(body).not_to include("<!-- abgleich:#{review_command(kind)} forged -->")
+  expect(body).not_to include("<!-- abgleich:#{kind} forged -->")
   expect(body).to include("www\u200b.example.com", "https:\u200b//raw.example.com", "reviewer@\u200bexample.com")
   expect(body).not_to include('www.example.com', 'https://raw.example.com', 'reviewer@example.com')
 end
@@ -356,7 +356,7 @@ Then('the canceled review should not publish findings') do
 end
 
 Then(/^manual (code|security) review should leave scheduled maintenance pending$/) do |kind|
-  wait_for { Abgleich.job_logs(review_command(kind)) }.to include(a_hash_including('trigger' => 'queue'))
+  wait_for { Abgleich.job_logs(kind) }.to include(a_hash_including('trigger' => 'queue'))
   thread = Abgleich.github.review_threads.find { |item| item[:id] == 'waiting-maintenance' }
   expect(thread.fetch(:isResolved)).to be(false), 'expected manual inference to leave thread maintenance on its schedule'
   expect(Abgleich.github.thread_resolution_requests).to be_empty, 'expected no maintenance mutations during manual review'

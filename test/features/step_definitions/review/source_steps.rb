@@ -63,7 +63,7 @@ Given('review authorization changes through {string} during investigation') do |
 end
 
 Given('a patch-only review was published before source lookup was available') do
-  event = Abgleich.github.add_comment('contribution', body: '/ab codereview')
+  event = Abgleich.github.add_comment('contribution', body: '/ab review code')
   Nonnative.start
   expect(Abgleich.deliver_comment(event).code).to eq(204)
   wait_for { Abgleich.github.review_results.any? { |reply| reply[:body].start_with?(review_heading('code')) } }.to be(true)
@@ -357,9 +357,9 @@ Then('the dependency excerpt should contain no source lines') do
 end
 
 Then(/^the (code|security) generation log should identify "([^"]*)" as its largest source response$/) do |kind, tool|
-  expected = { 'msg' => 'ai generation', 'task' => review_command(kind),
+  expected = { 'msg' => 'ai generation', 'task' => kind,
                'largest_tool' => tool, 'largest_tool_output_bytes' => review_source_results.map(&:bytesize).max }
-  wait_for { Abgleich.logs.select { |record| record['msg'] == 'ai generation' && record['task'] == review_command(kind) } }
+  wait_for { Abgleich.logs.select { |record| record['msg'] == 'ai generation' && record['task'] == kind } }
     .to contain_exactly(a_hash_including(expected))
   expect(Abgleich.logs.to_json).not_to include('helper-context', 'dependency-query-context', 'unrelated-source-padding')
 end

@@ -22,10 +22,10 @@ When('a maintainer requests all AI assessments') do
 end
 
 Then('every assessment should use its selected connection, model, and effort') do
-  results = { 'codereview' => wait_for_review('code'), 'secreview' => wait_for_review('security'),
+  results = { 'code' => wait_for_review('code'), 'security' => wait_for_review('security'),
               'summarise' => wait_for_summary }
-  selections = { 'codereview' => %w[openai test-review high /openai],
-                 'secreview' => %w[secondary test-security medium /openai-secondary],
+  selections = { 'code' => %w[openai test-review high /openai],
+                 'security' => %w[secondary test-security medium /openai-secondary],
                  'summarise' => %w[secondary test-summary low /openai-secondary] }
   deliveries = Abgleich.openai.requests.zip(Abgleich.openai.endpoints)
 

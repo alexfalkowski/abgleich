@@ -21,7 +21,7 @@ Feature: Choose whether maintainers can request code reviews
     Given AI code reviews are configured for this repository
     And the code review configuration has "disabled reviews"
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the command comment should show "receipt and rejection" feedback
     And the AI service should remain unused
 
@@ -29,6 +29,6 @@ Feature: Choose whether maintainers can request code reviews
     Given AI code reviews are configured for this repository
     And the code review configuration has "the default schedule"
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then a code review should arrive within 40 seconds
     And the code review should identify the request and revisions

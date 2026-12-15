@@ -6,7 +6,7 @@ end
 
 Given('a security review previously failed at the provider') do
   Abgleich.openai.mode = 'refusal'
-  @comment_event = Abgleich.github.add_comment('contribution', body: '/ab secreview')
+  @comment_event = Abgleich.github.add_comment('contribution', body: '/ab review security')
   Nonnative.start
   expect(Abgleich.deliver_comment(@comment_event).code).to eq(204)
   expect_review_failure('security')
@@ -24,7 +24,7 @@ end
 Then('ordinary automation should complete a check while a security review is being prepared') do
   wait_for { Abgleich.job_logs('automerge').length }.to be > @security_automation_checks
   expect_successful_check('automerge')
-  expect(Abgleich.logs).not_to include(a_hash_including('msg' => 'ai generation', 'task' => 'secreview'))
+  expect(Abgleich.logs).not_to include(a_hash_including('msg' => 'ai generation', 'task' => 'security'))
 end
 
 Then('the security reviewer should have read-only access') do

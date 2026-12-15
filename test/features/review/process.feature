@@ -32,7 +32,7 @@ Feature: Process accepted reviews independently
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And four maintainers are waiting for code reviews
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the request should be temporarily declined
     And ordinary automation should continue while those code reviews wait
 
@@ -41,7 +41,7 @@ Feature: Process accepted reviews independently
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And a code review request was interrupted by restart
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should identify the request and revisions
     And exactly 1 request should reach the AI service
 
@@ -61,13 +61,13 @@ Feature: Process accepted reviews independently
 
     @codereview
     Examples:
-      | kind     | command    |
-      | code     | codereview |
+      | kind | command     |
+      | code | review code |
 
     @secreview
     Examples:
-      | kind     | command    |
-      | security | secreview  |
+      | kind     | command         |
+      | security | review security |
 
   Scenario Outline: Process a manual request between scheduled maintenance runs
     Given AI <kind> reviews are configured for this repository
@@ -81,13 +81,13 @@ Feature: Process accepted reviews independently
 
     @codereview
     Examples:
-      | kind     | command    |
-      | code     | codereview |
+      | kind | command     |
+      | code | review code |
 
     @secreview
     Examples:
-      | kind     | command    |
-      | security | secreview  |
+      | kind     | command         |
+      | security | review security |
 
   Scenario Outline: Drain requests queued behind active inference
     Given AI <kind> reviews are configured for this repository
@@ -132,7 +132,7 @@ Feature: Process accepted reviews independently
     Given AI security reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And four maintainers are waiting for security reviews
-    When a maintainer with "write" access comments "/ab secreview"
+    When a maintainer with "write" access comments "/ab review security"
     Then the request should be temporarily declined
     And ordinary automation should continue while those security reviews wait
 
@@ -142,7 +142,7 @@ Feature: Process accepted reviews independently
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And another security review is still being prepared
     And a maintainer's security review request is waiting
-    When another maintainer requests "/ab secreview" on the same pull request
+    When another maintainer requests "/ab review security" on the same pull request
     Then the competing request should identify the busy security review and explain how to retry
     And the queued security review should finish for the original request
     And exactly 2 requests should reach the AI service

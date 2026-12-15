@@ -19,11 +19,6 @@ module Abgleich
       wait_for { Abgleich.job_logs('summarise').length }.to be >= next_check, 'expected a completed summary check after the request'
     end
 
-    # Review kinds keep their distinct command and result identities in shared steps.
-    def review_command(kind)
-      { 'code' => 'codereview', 'security' => 'secreview', 'test' => 'testreview' }.fetch(kind)
-    end
-
     def review_heading(kind)
       "### 🤖 Abgleich #{kind} review\n"
     end
@@ -84,11 +79,10 @@ module Abgleich
       }.fetch(description)
     end
 
-    # Observe this command's scheduled work before asserting absent results or source.
+    # Observe this review's scheduled work before asserting absent results or source.
     def expect_review_check(kind)
-      command = review_command(kind)
-      next_check = Abgleich.job_logs(command).length + 1
-      wait_for { Abgleich.job_logs(command).length }.to be >= next_check, "expected a completed #{kind} review check"
+      next_check = Abgleich.job_logs(kind).length + 1
+      wait_for { Abgleich.job_logs(kind).length }.to be >= next_check, "expected a completed #{kind} review check"
     end
 
     def wait_for_review_cancellation(kind)

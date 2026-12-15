@@ -9,7 +9,7 @@ import (
 	"github.com/alexfalkowski/go-signal/v2"
 )
 
-const testReviewCommand = "testreview"
+const reviewName = "test"
 
 //go:embed prompt.txt
 var instructions string
@@ -34,7 +34,7 @@ func NewCommand(params CommandParams) (*Command, error) {
 	}
 
 	command, err := params.Workflow.NewCommand(workflow.ReviewProfile{
-		Name:         testReviewCommand,
+		Name:         reviewName,
 		Title:        "Test review",
 		ModelConfig:  params.Config.ModelConfig,
 		Instructions: instructions,
