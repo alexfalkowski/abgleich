@@ -7,7 +7,7 @@ Feature: Review whether tests protect changed behavior
 
   Scenario: Explain a weakened behavioral assertion
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
-    When a maintainer with "write" access comments "/ab testreview"
+    When a maintainer with "write" access comments "/ab review test"
     Then the request should be accepted
     And the test review should identify the request and revisions
     And the test reviewer should receive the weakened assertion
@@ -19,7 +19,7 @@ Feature: Review whether tests protect changed behavior
   Scenario Outline: Select a verdict from the completed assessment
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the AI test review answer has "<answer>"
-    When a maintainer with "write" access comments "/ab testreview"
+    When a maintainer with "write" access comments "/ab review test"
     Then the test review decision should be "<decision>"
 
     Examples:
@@ -44,13 +44,13 @@ Feature: Review whether tests protect changed behavior
 
   Scenario: Decline requests without write permission
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
-    When a maintainer with "read" access comments "/ab testreview"
+    When a maintainer with "read" access comments "/ab review test"
     Then the request should be refused without write access
     And no test review source should be shared
 
   Scenario: Decline fork contributions
     Given a pull request from "a fork" for branch "contribution" is "waiting for checks"
-    When a maintainer with "write" access comments "/ab testreview"
+    When a maintainer with "write" access comments "/ab review test"
     Then the command comment should show "receipt and rejection" feedback
     And no test review source should be shared
     And no native review should be submitted
@@ -58,7 +58,7 @@ Feature: Review whether tests protect changed behavior
   Scenario Outline: Recheck eligibility before sharing source
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the test review request loses eligibility through "<change>" before review preparation
-    When a maintainer with "write" access comments "/ab testreview"
+    When a maintainer with "write" access comments "/ab review test"
     Then no test review source should be shared
     And no completed test review should be posted
 
@@ -70,7 +70,7 @@ Feature: Review whether tests protect changed behavior
   Scenario Outline: Discard a result after consent or revisions change
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the test review request loses eligibility through "<change>" during review preparation
-    When a maintainer with "write" access comments "/ab testreview"
+    When a maintainer with "write" access comments "/ab review test"
     Then no completed test review should be posted
     And exactly 1 request should reach the AI service
 
@@ -103,11 +103,11 @@ Feature: Review whether tests protect changed behavior
     And its decision should explain that the other review still requests changes
 
     Examples:
-      | first    | second   | kind     | command    |
-      | test     | security | code     | codereview |
-      | security | test     | code     | codereview |
-      | code     | test     | security | secreview  |
-      | code     | security | test     | testreview |
+      | first    | second   | kind     | command         |
+      | test     | security | code     | review code     |
+      | security | test     | code     | review code     |
+      | code     | test     | security | review security |
+      | code     | security | test     | review test     |
 
   Scenario: Preserve security findings after a low-severity code reassessment
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
@@ -121,7 +121,7 @@ Feature: Review whether tests protect changed behavior
       | kind | answer                |
       | code | low-severity findings |
     And the AI test review answer has "no findings"
-    When a maintainer with "write" access comments "/ab testreview"
+    When a maintainer with "write" access comments "/ab review test"
     Then the test review decision should be "COMMENTED"
     And its decision should explain that the other review still requests changes
 
@@ -131,7 +131,7 @@ Feature: Review whether tests protect changed behavior
     And the pull request has already received a test review
     And the worker restarts with only code reviews enabled
     And the AI code review answer has "no findings"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review decision should be "COMMENTED"
     And its decision should explain that the other review still requests changes
 
@@ -139,7 +139,7 @@ Feature: Review whether tests protect changed behavior
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And a retired review feature has outstanding findings
     And the AI test review answer has "no findings"
-    When a maintainer with "write" access comments "/ab testreview"
+    When a maintainer with "write" access comments "/ab review test"
     Then the test review decision should be "COMMENTED"
     And its decision should explain that the other review still requests changes
 
@@ -157,7 +157,7 @@ Feature: Review whether tests protect changed behavior
       | code     | no findings |
       | security | no findings |
     And the AI test review answer has "no findings"
-    When a maintainer with "write" access comments "/ab testreview"
+    When a maintainer with "write" access comments "/ab review test"
     Then the test review decision should be "APPROVED"
 
   Scenario: An incomplete reassessment preserves that feature's earlier findings
@@ -170,7 +170,7 @@ Feature: Review whether tests protect changed behavior
       | test     | incomplete  |
       | security | no findings |
     And the AI code review answer has "no findings"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review decision should be "COMMENTED"
     And its decision should explain that the other review still requests changes
 
@@ -183,7 +183,7 @@ Feature: Review whether tests protect changed behavior
       | kind     | answer      |
       | security | no findings |
     And the AI code review answer has "no findings"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review decision should be "APPROVED"
 
   Scenario Outline: Ignore unauthenticated test-review markers
@@ -191,7 +191,7 @@ Feature: Review whether tests protect changed behavior
     And all three review commands are enabled
     And a native test review lookalike was posted by "<author>"
     And the AI code review answer has "no findings"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review decision should be "APPROVED"
 
     Examples:

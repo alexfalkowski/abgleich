@@ -13,18 +13,18 @@ Feature: Inspect selected dependency source lines
 
     @codereview
     Examples:
-      | command    | kind |
-      | codereview | code |
+      | command     | kind |
+      | review code | code |
 
     @secreview
     Examples:
-      | command   | kind     |
-      | secreview | security |
+      | command         | kind     |
+      | review security | security |
 
   @codereview
   Scenario: Reject an invalid excerpt before fetching source
     Given the reviewer needs "an invalid excerpt"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should disclose external source note "invalid source line range"
     And the code review decision should be "APPROVED"
     And the excerpt should not claim inspection of the related file
@@ -33,7 +33,7 @@ Feature: Inspect selected dependency source lines
   @codereview
   Scenario: Preserve an empty dependency excerpt without inventing inspected lines
     Given the reviewer needs "an empty excerpt"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should have no context limitations
     And the dependency excerpt should contain no source lines
     And the excerpt should not claim inspection of the related file

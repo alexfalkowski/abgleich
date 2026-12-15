@@ -56,7 +56,7 @@ review:
     effort: high
     interval: 100ms
     timeout: 20s
-  sec:
+  security:
     provider: openai
     model: test-security
     effort: high

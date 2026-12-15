@@ -13,12 +13,12 @@ Feature: Choose whether maintainers can request test reviews
   Scenario: Leave disabled test review commands unused
     Given the test review configuration has "disabled reviews"
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
-    When a maintainer with "write" access comments "/ab testreview"
+    When a maintainer with "write" access comments "/ab review test"
     Then the command comment should show "receipt and rejection" feedback
     And the AI service should remain unused
 
   Scenario: Request a test review with the default schedule
     Given the test review configuration has "the default schedule"
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
-    When a maintainer with "write" access comments "/ab testreview"
+    When a maintainer with "write" access comments "/ab review test"
     Then the test review should identify the request and revisions

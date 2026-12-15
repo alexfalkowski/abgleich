@@ -17,19 +17,19 @@ Feature: Reduce GitHub source reads across reviews
 
     @codereview
     Examples:
-      | previous | command    | kind     |
-      | security | codereview | code     |
+      | previous | command     | kind |
+      | security | review code | code |
 
     @secreview
     Examples:
-      | previous | command    | kind     |
-      | code     | secreview  | security |
+      | previous | command         | kind     |
+      | code     | review security | security |
 
   @codereview
   Scenario: Reuse unchanged files after new commits
     Given the pull request has already received a code review
     And the reviewed contribution has new commits
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should account for all reused source
     And GitHub should have served 2 source trees and 2 source downloads
 
@@ -38,7 +38,7 @@ Feature: Reduce GitHub source reads across reviews
     Given related source is "behind a symbolic link"
     And the reviewer needs "a file beneath an excluded path"
     And the pull request has already received a code review
-    When a maintainer with "write" access comments "/ab secreview"
+    When a maintainer with "write" access comments "/ab review security"
     Then the code review should disclose "helpers/guard.go/private.go"
     And the code review decision should be "COMMENTED"
     And the security review should disclose "helpers/guard.go/private.go"
@@ -51,7 +51,7 @@ Feature: Reduce GitHub source reads across reviews
   Scenario: Fetch changed source after new commits
     Given the pull request has already received a code review
     And the contribution updates its related helper
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should account for all reused source
     And the reviewer should receive the updated helper
     And GitHub should have served 2 source trees and 3 source downloads
@@ -69,14 +69,14 @@ Feature: Reduce GitHub source reads across reviews
     Given the pull request has already received a code review
     And the reviewed contribution has new commits
     And related source is "behind a symbolic link"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should exclude the previously read symbolic link
     And GitHub should have served 2 source trees and 2 source downloads
 
   @secreview
   Scenario: Recover after a failed source download
     Given a previous code review could not retrieve repository source
-    When a maintainer with "write" access comments "/ab secreview"
+    When a maintainer with "write" access comments "/ab review security"
     Then the security review should account for all reused source
     And GitHub should have served 1 source tree and 3 source downloads
 
@@ -84,7 +84,7 @@ Feature: Reduce GitHub source reads across reviews
   Scenario: Disclose binary exclusions again when source is reused
     Given related source is "binary"
     And the pull request has already received a code review
-    When a maintainer with "write" access comments "/ab secreview"
+    When a maintainer with "write" access comments "/ab review security"
     Then the code review decision should be "APPROVED"
     And the code review should disclose the excluded binary file "main.go"
     And the security review should disclose the excluded binary file "main.go"
@@ -96,7 +96,7 @@ Feature: Reduce GitHub source reads across reviews
   Scenario: Recheck consent even when the requested source is already available
     Given the pull request has already received a code review
     And the security requester loses write access during investigation
-    When a maintainer with "write" access comments "/ab secreview"
+    When a maintainer with "write" access comments "/ab review security"
     Then the security review should stop before sharing reused related source
     And GitHub should have served 1 source tree and 2 source downloads
 
@@ -110,7 +110,7 @@ Feature: Reduce GitHub source reads across reviews
   Scenario: Keep reviews available without shared caching
     Given review source caching is omitted
     And the pull request has already received a code review
-    When a maintainer with "write" access comments "/ab secreview"
+    When a maintainer with "write" access comments "/ab review security"
     Then the security review should account for all reused source
     And GitHub should have served 2 source trees and 4 source downloads
 
@@ -118,7 +118,7 @@ Feature: Reduce GitHub source reads across reviews
   Scenario: Read complete source that exceeds the cache value limit
     Given review source exceeds the cache value limit
     And the pull request has already received a code review
-    When a maintainer with "write" access comments "/ab secreview"
+    When a maintainer with "write" access comments "/ab review security"
     Then the security review should account for all reused source
     And GitHub should have served 2 source trees and 4 source downloads
 
@@ -126,6 +126,6 @@ Feature: Reduce GitHub source reads across reviews
   Scenario: Keep reviews available with another shared cache backend
     Given a different shared cache backend is configured
     And the pull request has already received a code review
-    When a maintainer with "write" access comments "/ab secreview"
+    When a maintainer with "write" access comments "/ab review security"
     Then the security review should account for all reused source
     And GitHub should have served 2 source trees and 4 source downloads

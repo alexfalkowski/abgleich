@@ -76,7 +76,7 @@ Then('the code review should exclude the previously read symbolic link') do
 end
 
 Then('the security review should stop before sharing reused related source') do
-  wait_for { Abgleich.job_logs('secreview') }.to include(
+  wait_for { Abgleich.job_logs('security') }.to include(
     a_hash_including('level' => 'error', 'error' => a_string_including('needs repository write access'))
   )
   expect_review_check('security')

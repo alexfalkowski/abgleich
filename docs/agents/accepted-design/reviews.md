@@ -4,8 +4,8 @@ Part of the [accepted-design index](../accepted-design.md).
 
 ## Per-feature requests and consent
 
-Keep `/ab codereview`, `/ab secreview`, and `/ab testreview` optional under
-`review.code`, `review.sec`, and `review.test`. Each uses the shared workflow
+Keep `/ab review code`, `/ab review security`, and `/ab review test` optional under
+`review.code`, `review.security`, and `review.test`. Each uses the shared workflow
 with its own queue and job. Require a fresh, unedited human comment, current
 write or admin permission, and an open, non-draft PR with both branches in
 the repository. Eligibility is independent of topics, `hold`, and auto-merge
@@ -130,6 +130,12 @@ API-authenticated App attribution. Source-enabled reviews use v2 markers so
 patch-only results do not suppress them. New revisions allow new requests.
 Re-review also remains possible when a newer assessment supersedes the result
 for a restored revision. Summaries keep independent history.
+
+Use `code`, `security`, and `test` as the review job names, AI generation task
+names, and result namespaces. Reuse, follow-up evidence, and thread ownership
+require the current feature namespace. Generic approval checks still honor
+authenticated requests for changes under earlier namespaces. See the
+[upgrade instructions](../../configuration.md#-upgrade-review-commands-and-configuration).
 
 Carry earlier blockers from the latest authenticated same-feature assessment
 when it has a usable follow-up record. Verify the saved blockers against the

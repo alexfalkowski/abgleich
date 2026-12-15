@@ -5,7 +5,7 @@ Given('a contribution from {string} by a maintainer') do |source|
 end
 
 Given('the App has posted a bare review command on a pull request') do
-  Abgleich.use_config('codereview')
+  Abgleich.use_config('review_code')
   pull = Abgleich.github.add_pull('contribution', auto_merge: false, current: true)
   number = pull.fetch(:number)
   reminder = Abgleich.github.publish_reply(Abgleich::GitHubRepository::DEFAULT_REPOSITORY, number, '/ab review')
@@ -49,9 +49,9 @@ Then('the App should have posted {int} review guides') do |count|
   bodies.each do |body|
     expect(body).to start_with('### 🤖 Request an Abgleich review')
     expect(body).to include('post a new PR comment containing only the command', '**Conversation**',
-                            '| 🔍 All enabled reviews | `/ab review` |', '| 🔬 Code | `/ab codereview` | Correctness and regressions',
-                            '| 🛡️ Security | `/ab secreview` | Security issues',
-                            '| 🧪 Test quality | `/ab testreview` | Whether tests cover changed behavior')
+                            '| 🔍 All enabled reviews | `/ab review` |', '| 🔬 Code | `/ab review code` | Correctness and regressions',
+                            '| 🛡️ Security | `/ab review security` | Security issues',
+                            '| 🧪 Test quality | `/ab review test` | Whether tests cover changed behavior')
     warning = body.split("\n\n").last
     expect(warning).to start_with("> [!WARNING]\n> ")
     expect(warning).to include('Editing it cancels queued or running reviews', 'post a new comment with the same command')

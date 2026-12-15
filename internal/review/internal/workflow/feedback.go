@@ -13,11 +13,22 @@ import (
 const staleRevisionReason = "The pull request revision changed. Any findings for the previous revision were discarded."
 
 type staleReview struct {
-	Title     string
-	Command   string
-	Reason    string
-	HeadSHA   string
-	BaseSHA   string
+	// Title names the review in the reply heading and request link.
+	Title string
+
+	// Command is the /ab suffix for requesting a fresh review of this type.
+	Command string
+
+	// Reason explains why the review stopped.
+	Reason string
+
+	// HeadSHA records the pull request head commit captured for the review.
+	HeadSHA string
+
+	// BaseSHA records the pull request base commit captured for the review.
+	BaseSHA string
+
+	// RequestID identifies the authorizing comment linked from the reply.
 	RequestID int64
 }
 
@@ -84,7 +95,7 @@ func (c *Command) publishStaleReview(ctx context.Context, task *reviewTask, reas
 
 func (c *Command) staleMessage(task *reviewTask, reason string) (string, error) {
 	return render("stale.md.tmpl", staleReview{
-		Title: c.profile.Title, Command: c.profile.Name, Reason: reason,
+		Title: c.profile.Title, Command: ReviewCommandName(c.profile.Name), Reason: reason,
 		HeadSHA: task.request.GetHead().GetSHA(), BaseSHA: task.request.GetBase().GetSHA(),
 		RequestID: task.comment.GetID(),
 	})

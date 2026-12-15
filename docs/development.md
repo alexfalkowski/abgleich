@@ -29,9 +29,15 @@ targets, such as `make features-codereview-followups`, `make features-codereview
 `make features-secreview-results`, or `make features-reconciliation-events`.
 The broader targets, including `make features-codereview-results` and
 `make features-reconciliation`, run their full groups locally.
-Shared review scenarios are grouped by domain in
-[`test/features/review`](../test/features/review). Names such as
-`authorization.feature`, `inspection.feature`, `manifest.feature`, and
+Individual review features live in [`code`](../test/features/review/code),
+[`security`](../test/features/review/security), and [`test`](../test/features/review/test)
+under [`test/features/review`](../test/features/review). Feature-specific step
+definitions use the same folders under [`step_definitions/review`](../test/features/step_definitions/review).
+Shared review scenarios and steps live in their respective review parent
+directories and are grouped by domain. Steps used across features live under
+[`step_definitions/shared`](../test/features/step_definitions/shared).
+
+Review feature files such as `authorization.feature`, `inspection.feature`, `manifest.feature`, and
 `verdict.feature` match the corresponding files in
 [`workflow`](../internal/review/internal/workflow). Run one domain from the
 repository root:
@@ -87,7 +93,7 @@ Each provider's module contributes a `provider.Registration` to the
 
 ## 🛡️ Security-review evaluation
 
-The [security prompt](../internal/review/sec/prompt.txt) adapts review methods from
+The [security prompt](../internal/review/security/prompt.txt) adapts review methods from
 [Cloudflare's attack classes](https://github.com/cloudflare/security-audit-skill/blob/c1c8a8c1471069fb0e188eeaff69b8e8db6564a8/skills/security-audit/ATTACK-CLASSES.md),
 [UnitOneAI's threat modeling](https://github.com/UnitOneAI/SecuritySkills/blob/70bc259bb01abb3015ad2ad859ad5253cbf0bcab/skills/appsec/threat-modeling/SKILL.md),
 and [Red Hat's finding verification](https://github.com/RedHatProductSecurity/prodsec-skills/blob/b55c6b9c3392645f62da59a447c29473c413e371/module/skills/fp-check/SKILL.md)

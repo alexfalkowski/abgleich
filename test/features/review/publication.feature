@@ -9,7 +9,7 @@ Feature: Publish independent review results safely
     And security reviews and summaries are independently enabled
     And the reviewer reports "findings on added and removed lines"
     And the pull request has already received a code review
-    When a maintainer with "write" access comments "/ab secreview"
+    When a maintainer with "write" access comments "/ab review security"
     Then both review commands should have their own conversations
 
   @codereview
@@ -33,10 +33,10 @@ Feature: Publish independent review results safely
 
     @codereview
     Examples:
-      | kind | command    | answer      |
-      | code | codereview | no findings |
+      | kind | command     | answer      |
+      | code | review code | no findings |
 
     @secreview
     Examples:
-      | kind     | command   | answer          |
-      | security | secreview | inline findings |
+      | kind     | command         | answer          |
+      | security | review security | inline findings |

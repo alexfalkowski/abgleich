@@ -7,7 +7,7 @@ remote access, and response validation. [`cmd`](../internal/cmd/module.go) compo
 modules. Package docs describe [cleanup](../internal/cleanup/doc.go), [help](../internal/help/doc.go),
 [status](../internal/status/doc.go), [summaries](../internal/summarise/doc.go),
 [code reviews](../internal/review/code/doc.go),
-[security reviews](../internal/review/sec/doc.go), and
+[security reviews](../internal/review/security/doc.go), and
 [test reviews](../internal/review/test/doc.go).
 
 [`review`](../internal/review/doc.go) composes the code, security, and test feature modules
@@ -112,9 +112,9 @@ sequenceDiagram
     F->>G: Re-read comment and PR<br/>Check permissions
     alt /ab help, /ab automerge, or /ab status
         F->>G: Add automerge label or publish help/status reply
-    else /ab summarise, /ab review, /ab codereview, /ab secreview, or /ab testreview
+    else /ab summarise, /ab review, /ab review code, /ab review security, or /ab review test
         F->>F: Queue request in memory
-        opt /ab review, /ab codereview, /ab secreview, or /ab testreview
+        opt /ab review, /ab review code, /ab review security, or /ab review test
             F->>S: Wake the existing review job
         end
     end

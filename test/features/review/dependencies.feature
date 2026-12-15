@@ -15,13 +15,13 @@ Feature: Inspect verified public dependency source
 
     @codereview
     Examples:
-      | command    | kind     |
-      | codereview | code     |
+      | command     | kind |
+      | review code | code |
 
     @secreview
     Examples:
-      | command    | kind     |
-      | secreview  | security |
+      | command         | kind     |
+      | review security | security |
 
   Scenario Outline: Inspect selected dependency files after discovering their paths
     Given the reviewer needs "a nested dependency package"
@@ -31,25 +31,25 @@ Feature: Inspect verified public dependency source
 
     @codereview
     Examples:
-      | command    | kind |
-      | codereview | code |
+      | command     | kind |
+      | review code | code |
 
     @secreview
     Examples:
-      | command   | kind     |
-      | secreview | security |
+      | command         | kind     |
+      | review security | security |
 
   @codereview
   Scenario: Reuse a verified dependency shared by two Go modules
     Given two reviewed Go modules declare matching checksums for a shared dependency
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then both dependency lookups should return verified source
     And public dependency access should omit credentials
 
   @codereview
   Scenario: Withhold cached dependency source when the second Go module declares a different checksum
     Given two reviewed Go modules declare conflicting checksums for a shared dependency
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then only the first dependency lookup should return verified source
     And the code review should disclose external source note "checksum mismatch"
 
@@ -63,22 +63,22 @@ Feature: Inspect verified public dependency source
 
     @codereview
     Examples:
-      | command    | kind     | problem                                    | limitation            | scope      | proxy requests |
-      | codereview | code     | unverified against the dependency checksum | checksum mismatch     | dependency | 1              |
-      | codereview | code     | managed by a Go workspace                  | workspace or vendored | dependency | 0              |
-      | codereview | code     | public dependency unavailable              | source unavailable    | dependency | 1              |
+      | command     | kind | problem                                    | limitation            | scope      | proxy requests |
+      | review code | code | unverified against the dependency checksum | checksum mismatch     | dependency | 1              |
+      | review code | code | managed by a Go workspace                  | workspace or vendored | dependency | 0              |
+      | review code | code | public dependency unavailable              | source unavailable    | dependency | 1              |
 
     @secreview
     Examples:
-      | command    | kind     | problem                                    | limitation            | scope      | proxy requests |
-      | secreview  | security | vendored in the repository                 | workspace or vendored | dependency | 0              |
-      | secreview  | security | public dependency rate limited             | source unavailable    | dependency | 1              |
+      | command         | kind     | problem                        | limitation            | scope      | proxy requests |
+      | review security | security | vendored in the repository     | workspace or vendored | dependency | 0              |
+      | review security | security | public dependency rate limited | source unavailable    | dependency | 1              |
 
   @codereview
   Scenario: Retry a Go module proxy failure when configured
     Given the Go module proxy is configured to retry
     And related source is "public dependency unavailable"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should disclose external source note "public dependency source unavailable"
     And the code review decision should be "APPROVED"
     And the public dependency proxy should receive 2 requests without credentials
@@ -86,7 +86,7 @@ Feature: Inspect verified public dependency source
   @codereview
   Scenario: Refuse a dependency redirect to an unrelated origin
     Given related source is "redirected to an unrelated origin"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should disclose external source note "public dependency source unavailable"
     And the code review decision should be "APPROVED"
     And no unverified dependency source should be shared
@@ -101,19 +101,19 @@ Feature: Inspect verified public dependency source
 
     @codereview
     Examples:
-      | command    | kind     |
-      | codereview | code     |
+      | command     | kind |
+      | review code | code |
 
     @secreview
     Examples:
-      | command    | kind     |
-      | secreview  | security |
+      | command         | kind     |
+      | review security | security |
 
   @secreview
   Scenario: Keep an uncertain review incomplete when external source is unavailable
     Given related source is "public dependency unavailable"
     And the reviewer remains uncertain after inspecting available source
-    When a maintainer with "write" access comments "/ab secreview"
+    When a maintainer with "write" access comments "/ab review security"
     Then the security review should disclose external source note "source unavailable"
     And the security review assessment should be "Review unfinished"
     And the security review decision should be "COMMENTED"

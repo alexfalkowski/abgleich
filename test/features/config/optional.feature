@@ -18,15 +18,15 @@ Feature: Leave optional commands and jobs disabled unless configured
 
     @codereview
     Examples:
-      | command    | provider   |
-      | codereview | configured |
-      | codereview | omitted    |
+      | command     | provider   |
+      | review code | configured |
+      | review code | omitted    |
 
     @secreview
     Examples:
-      | command    | provider   |
-      | secreview  | configured |
-      | secreview  | omitted    |
+      | command         | provider   |
+      | review security | configured |
+      | review security | omitted    |
 
     @summaries
     Examples:

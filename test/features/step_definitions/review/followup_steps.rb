@@ -132,9 +132,9 @@ end
 
 Given('GitHub could not read the original inline findings when the maintainer requested a follow-up') do
   Abgleich.github.fail_with('saved review comments unavailable')
-  @comment_event = Abgleich.github.add_comment('contribution', body: '/ab codereview')
+  @comment_event = Abgleich.github.add_comment('contribution', body: '/ab review code')
   expect(Abgleich.deliver_comment(@comment_event).code).to eq(204), 'expected the follow-up to enter the review queue'
-  wait_for { Abgleich.job_logs('codereview') }.to include(a_hash_including('level' => 'error', 'error' => a_string_including('503')))
+  wait_for { Abgleich.job_logs('code') }.to include(a_hash_including('level' => 'error', 'error' => a_string_including('503')))
   expect(Abgleich.openai.requests.length).to eq(@completed_review_requests), 'expected no follow-up inference during the outage'
 end
 
@@ -292,7 +292,7 @@ Then('the follow-up should report a source collection failure before sending any
   wait_for { Abgleich.github.replies.map { |reply| reply.fetch(:body) } }.to include(
     a_string_including('Code review failed', 'Source collection', request)
   )
-  wait_for { Abgleich.job_logs('codereview') }.to include(
+  wait_for { Abgleich.job_logs('code') }.to include(
     a_hash_including('level' => 'error', 'error' => a_string_including('review authorship returned an incomplete batch'))
   )
   expect(Abgleich.openai.requests.length).to eq(@completed_review_requests), 'expected no inference without verified review history'
@@ -371,7 +371,7 @@ When('the requester loses write access while the worker rechecks the saved findi
 end
 
 Then('only the first follow-up request should reach the AI service') do
-  wait_for { Abgleich.job_logs('codereview') }.to include(
+  wait_for { Abgleich.job_logs('code') }.to include(
     a_hash_including('level' => 'error', 'error' => a_string_including('needs repository write access'))
   )
   expect(Abgleich.openai.requests.length).to eq(@completed_review_requests + 1)
@@ -442,7 +442,7 @@ When('a maintainer dismisses the remaining finding and requests another code rev
   @comment_event = queue_review('code')
   wait_for { Abgleich.openai.requests.length }.to eq(@completed_review_requests + 1)
   Abgleich.github.react_to_review_comment(@original_review.fetch(:id), 1, 'maintainer')
-  request_competing_review('/ab codereview')
+  request_competing_review('/ab review code')
 ensure
   Abgleich.openai.resume_responses
 end

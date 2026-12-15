@@ -42,9 +42,9 @@ Feature: Carry previous blockers into a follow-up review
     And the original code review should remain without another model call
 
     Examples:
-      | command        |
-      | /ab codereview |
-      | /ab review     |
+      | command         |
+      | /ab review code |
+      | /ab review      |
 
   Scenario: Retry a follow-up after GitHub cannot read the original inline findings
     Given AI code reviews are configured for this repository
@@ -155,7 +155,7 @@ Feature: Carry previous blockers into a follow-up review
     And the AI code review answer has "incomplete with findings"
     And the pull request has already received a code review
     And the AI security review answer has "no findings"
-    When a maintainer with "write" access comments "/ab secreview"
+    When a maintainer with "write" access comments "/ab review security"
     Then the security review decision should be "COMMENTED"
     And its decision should explain that the other review still requests changes
 

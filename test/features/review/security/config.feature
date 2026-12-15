@@ -21,7 +21,7 @@ Feature: Choose whether maintainers can request security reviews
     Given AI security reviews are configured for this repository
     And the security review configuration has "disabled reviews"
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
-    When a maintainer with "write" access comments "/ab secreview"
+    When a maintainer with "write" access comments "/ab review security"
     Then the command comment should show "receipt and rejection" feedback
     And the AI service should remain unused
 
@@ -29,6 +29,17 @@ Feature: Choose whether maintainers can request security reviews
     Given AI security reviews are configured for this repository
     And the security review configuration has "the default schedule"
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
-    When a maintainer with "write" access comments "/ab secreview"
+    When a maintainer with "write" access comments "/ab review security"
     Then a security review should arrive within 40 seconds
     And the security review should identify the request and revisions
+
+  Scenario: Keep code reviews available when security settings are omitted
+    Given AI code reviews are configured for this repository
+    And a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    When a maintainer with "write" access comments "/ab review security"
+    Then the command comment should show "receipt and rejection" feedback
+    And the AI service should remain unused
+    When a maintainer with "write" access comments "/ab review"
+    Then the command comment should show "receipt and acceptance" feedback
+    And the code review should identify the request and revisions
+    And exactly 1 request should reach the AI service

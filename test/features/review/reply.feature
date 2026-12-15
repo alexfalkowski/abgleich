@@ -7,7 +7,7 @@ Feature: Render review replies safely with provenance
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the AI service reports "<information>" token usage
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should show "<expected>" in its usage details
 
     Examples:
@@ -22,7 +22,7 @@ Feature: Render review replies safely with provenance
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the reviewer reports "no supported findings"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should describe no findings within the inspected scope
     And the native review should have no inline findings
 
@@ -38,22 +38,22 @@ Feature: Render review replies safely with provenance
 
     @codereview
     Examples:
-      | kind | command    | answer                                          | placement   |
-      | code | codereview | examples with untrusted markup                  | inline      |
-      | code | codereview | examples with untrusted markup outside the diff | in overview |
+      | kind | command     | answer                                          | placement   |
+      | code | review code | examples with untrusted markup                  | inline      |
+      | code | review code | examples with untrusted markup outside the diff | in overview |
 
     @secreview
     Examples:
-      | kind     | command   | answer                                          | placement   |
-      | security | secreview | examples with untrusted markup                  | inline      |
-      | security | secreview | examples with untrusted markup outside the diff | in overview |
+      | kind     | command         | answer                                          | placement   |
+      | security | review security | examples with untrusted markup                  | inline      |
+      | security | review security | examples with untrusted markup outside the diff | in overview |
 
   @review-results @secreview
   Scenario: Report unavailable total usage when one source round omits it
     Given repository source and public Go dependencies are available for review
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the AI service omits usage for one round of investigation
-    When a maintainer with "write" access comments "/ab secreview"
+    When a maintainer with "write" access comments "/ab review security"
     Then the security review should show "Unavailable" in its usage details
     And public dependency access should omit credentials
 
@@ -62,5 +62,5 @@ Feature: Render review replies safely with provenance
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the AI code review answer has "hostile text"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should escape model markup and preserve examples

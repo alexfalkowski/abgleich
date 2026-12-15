@@ -37,6 +37,13 @@ transport:
     address: tcp://:11000
     timeout: 5s
     max_receive_size: 1048576B
+ai:
+  providers:
+    openai:
+      kind: openai
+      api_key: file:secrets/openai-api-key
+      client:
+        endpoint: http://localhost:11001/openai/v1/
 review:
   go_docs:
     endpoint: http://localhost:11001/modules/docs
@@ -44,8 +51,8 @@ review:
     endpoint: http://localhost:11001/modules
   gem_registry:
     endpoint: http://localhost:11001/rubygems
-  sec:
+  security:
     provider: openai
-    model: test-security
+    model: ''
     interval: 100ms
     timeout: 3s

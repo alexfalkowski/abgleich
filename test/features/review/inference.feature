@@ -7,7 +7,7 @@ Feature: Complete bounded review conversations
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the AI service supplies "<answer>"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should fail without publishing findings
     And exactly 1 request should reach the AI service
 
@@ -23,7 +23,7 @@ Feature: Complete bounded review conversations
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the AI provider rejects the code review context as too large
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should fail without publishing findings
     And the code reviewer should receive "the change to test.go"
     And exactly 1 request should reach the AI service
@@ -41,7 +41,7 @@ Feature: Complete bounded review conversations
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the AI code review answer has "<answer>"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should fail without publishing findings
     And exactly 1 request should reach the AI service
 
@@ -56,7 +56,7 @@ Feature: Complete bounded review conversations
     Given repository source and public Go dependencies are available for review
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the reviewer needs "several rounds of investigation"
-    When a maintainer with "write" access comments "/ab secreview"
+    When a maintainer with "write" access comments "/ab review security"
     Then the security review should use all requested source
 
   @review-results @codereview
@@ -64,7 +64,7 @@ Feature: Complete bounded review conversations
     Given repository source and public Go dependencies are available for review
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the reviewer needs "several related files"
-    When a maintainer with "write" access comments "/ab codereview"
+    When a maintainer with "write" access comments "/ab review code"
     Then the code review should use all requested source
 
   @secreview
@@ -80,6 +80,6 @@ Feature: Complete bounded review conversations
     Given AI security reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And a security review previously failed at the provider
-    When a maintainer with "write" access comments "/ab secreview"
+    When a maintainer with "write" access comments "/ab review security"
     Then the security review should identify the request and revisions
     And exactly 2 requests should reach the AI service

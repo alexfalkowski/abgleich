@@ -35,7 +35,7 @@ run reconciles fresh remote state; pending summary and review requests are held 
 | `internal/summarise` | Summary authorization, all changed-file patches returned by GitHub, queued processing, reply publication, and registration of its own job and command. |
 | `internal/review` | Composition of review configuration, shared source access, feature modules, and aggregate review command registration. |
 | `internal/review/code` | Code-review prompt, model configuration, and registration of its own job and command. |
-| `internal/review/sec` | Security-review prompt, model configuration, and registration of its own job and command. |
+| `internal/review/security` | Security-review prompt, model configuration, and registration of its own job and command. |
 | `internal/review/test` | Test-quality review prompt, model configuration, and registration of its own job and command. |
 | `internal/review/internal/workflow` | Review admission, PR eligibility, consent and revision rechecks, per-feature queues, inference, feedback, and serialized publication. |
 | `internal/review/internal/history` | Authenticated App review history, result markers, follow-up records, prior blocker evidence, and cross-feature approval checks. |
@@ -64,7 +64,7 @@ run reconciles fresh remote state; pending summary and review requests are held 
   authorization in `summarise` and provider access and OpenAI SDK imports in `ai`.
   GitHub, AI, and review source packages build their outbound HTTP clients from
   package-owned settings using go-service and register pool cleanup with the lifecycle.
-- `review.Module` composes `review/code`, `review/sec`, `review/test`, and shared source access.
+- `review.Module` composes `review/code`, `review/security`, `review/test`, and shared source access.
   Each feature configures a separate `workflow.Command` instance and owns its
   prompt, model/schedule configuration, and registration. Workflow coordinates
   consent, revisions, inference, and publication using `sources`, `history`,
@@ -113,7 +113,7 @@ run reconciles fresh remote state; pending summary and review requests are held 
   Auto-merge job timing belongs under `scheduler`; the summary model and its job
   timing belong under `summarise`; the code-review model and its independent job
   timing belong under `review.code`; security-review settings belong under
-  `review.sec`; test-review settings belong under `review.test`. Shared source
+  `review.security`; test-review settings belong under `review.test`. Shared source
   settings stay alongside these sections under `review`; `review.Config` composes the feature-owned types and shared
   `sources/provider.Config`. Summaries remain patch-only. Keep HTTP request, inference,
   complete job, webhook, and health-check timeouts independent.

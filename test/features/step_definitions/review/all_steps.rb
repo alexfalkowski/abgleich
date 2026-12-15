@@ -227,28 +227,30 @@ end
 
 When('two review requests are waiting for GitHub and maintainers submit more commands') do
   @review_deliveries = all_review_deliveries
-  pending, competing = @review_deliveries.partition { |command, _kinds, _event| %w[review codereview].include?(command) }
-  paused = pending.map { |_command, _kinds, event| [event, [:discussion, event.fetch(:issue).fetch(:number)]] }
+  pending, competing = @review_deliveries.partition { |branch, _kinds, _event| %w[review review-code].include?(branch) }
+  paused = pending.map { |_branch, _kinds, event| [event, [:discussion, event.fetch(:issue).fetch(:number)]] }
   status = Abgleich.github.add_comment('contribution', body: '/ab status')
   Nonnative.start
 
   while_webhooks_wait_for_github(*paused) do
-    competing.each do |command, _kinds, event|
+    competing.each do |_branch, _kinds, event|
+      command = event.fetch(:comment).fetch('body')
       response = Abgleich.deliver_comment(event)
-      expect(response.code).to eq(503), "expected /ab #{command} to be declined while both review slots are occupied"
+      expect(response.code).to eq(503), "expected #{command} to be declined while both review slots are occupied"
       paths = Abgleich.github.request_paths_for(response.headers.fetch(:request_id))
-      expect(paths).to be_empty, "expected rejected /ab #{command} to make no GitHub calls"
-      expect(Abgleich.github.comment_reactions(event.fetch(:comment).fetch('id'))).to be_empty, "expected no feedback for /ab #{command}"
+      expect(paths).to be_empty, "expected rejected #{command} to make no GitHub calls"
+      expect(Abgleich.github.comment_reactions(event.fetch(:comment).fetch('id'))).to be_empty, "expected no feedback for #{command}"
     end
     expect(Abgleich.deliver_comment(status).code).to eq(204), 'expected status to be available during review overload'
     expect(Abgleich.github.comment_reactions(status.fetch(:comment).fetch('id'))).to eq(%w[eyes +1])
   end
 
-  competing.each do |command, _kinds, event|
+  competing.each do |_branch, _kinds, event|
+    command = event.fetch(:comment).fetch('body')
     response = Abgleich.deliver_comment(event)
-    expect(response.code).to eq(204), "expected /ab #{command} to be accepted after the review slots reopened"
+    expect(response.code).to eq(204), "expected #{command} to be accepted after the review slots reopened"
     paths = Abgleich.github.request_paths_for(response.headers.fetch(:request_id))
-    expect(paths).to include("/app/installations/#{Abgleich::INSTALLATION_ID}"), "expected installation validation for /ab #{command}"
+    expect(paths).to include("/app/installations/#{Abgleich::INSTALLATION_ID}"), "expected installation validation for #{command}"
   end
 end
 

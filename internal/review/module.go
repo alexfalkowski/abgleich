@@ -5,7 +5,7 @@ import (
 	"github.com/alexfalkowski/abgleich/internal/review/code"
 	"github.com/alexfalkowski/abgleich/internal/review/internal/sources"
 	"github.com/alexfalkowski/abgleich/internal/review/internal/workflow"
-	"github.com/alexfalkowski/abgleich/internal/review/sec"
+	"github.com/alexfalkowski/abgleich/internal/review/security"
 	"github.com/alexfalkowski/abgleich/internal/review/test"
 	"github.com/alexfalkowski/go-signal/v2"
 )
@@ -13,11 +13,11 @@ import (
 // Module composes optional review commands, their aggregate, and shared source access.
 // Each feature registers its own handler and independently scheduled queue.
 var Module = signal.Module(
-	signal.Constructor(codeConfig, secConfig, testConfig, sourceConfig),
+	signal.Constructor(codeConfig, securityConfig, testConfig, sourceConfig),
 	sources.Module,
 	workflow.Module,
 	code.Module,
-	sec.Module,
+	security.Module,
 	test.Module,
 	signal.Register(registerAggregate),
 )

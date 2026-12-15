@@ -188,7 +188,7 @@ the configured key and authorized source. Requests stay on the selected connecti
 
 **Migration:** Replace `ai.provider`, `ai.openai`, and `ai.client` with named
 connections as above. Put existing client settings under the connection's `client`
-block. Add `provider` to every enabled `summarise`, `review.code`, and `review.sec`
+block. Add `provider` to every enabled `summarise`, `review.code`, and `review.security`
 block, and rename `reasoning_effort` to `effort`. The old keys are unsupported;
 update the configuration and restart the worker.
 
@@ -219,7 +219,7 @@ one `review` mapping. Include the source endpoints and the feature blocks you ne
 review without an additional configuration block.
 
 Configure an [AI connection](#-ai-connections), configure
-[webhooks](#-comment-webhooks), and add this independent block for `/ab codereview`:
+[webhooks](#-comment-webhooks), and add this independent block for `/ab review code`:
 
 ```yaml
 review:
@@ -244,11 +244,11 @@ and [evaluation requirements](development.md#-code-review-evaluation) before ena
 ## 🛡️ Security-review settings
 
 Configure an [AI connection](#-ai-connections), configure
-[webhooks](#-comment-webhooks), and add this independent block for `/ab secreview`:
+[webhooks](#-comment-webhooks), and add this independent block for `/ab review security`:
 
 ```yaml
 review:
-  sec:
+  security:
     provider: openai
     model: gpt-6-astra
     effort: xhigh
@@ -257,7 +257,7 @@ review:
 ```
 
 `provider` and `model` are required and operator-selected. `effort` follows the
-[code-review setting](#-code-review-settings). Omit `review.sec` to disable its command
+[code-review setting](#-code-review-settings). Omit `review.security` to disable its command
 and job. Configured security reviews require a usable AI provider or startup fails;
 no new provider or credential is needed. Code reviews and summaries can remain
 disabled. Read the [source-sharing notice and limits](reviews.md#-ai-security-reviews) and
@@ -266,7 +266,7 @@ disabled. Read the [source-sharing notice and limits](reviews.md#-ai-security-re
 ## 🧪 Test-review settings
 
 Configure an [AI connection](#-ai-connections), configure
-[webhooks](#-comment-webhooks), and add this independent block for `/ab testreview`:
+[webhooks](#-comment-webhooks), and add this independent block for `/ab review test`:
 
 ```yaml
 review:
@@ -284,6 +284,31 @@ command and job. Test reviews can run independently of code reviews, security
 reviews, and summaries. Configured test reviews require a usable AI provider or
 startup fails. Read the [scope and source-sharing safeguards](reviews.md#-ai-test-reviews)
 and [evaluation guidance](development.md#-test-review-evaluation) before enabling.
+
+## ⬆️ Upgrade review commands and configuration
+
+Update saved commands and integrations that post review requests.
+
+| Retired command | Replacement |
+| --- | --- |
+| `/ab codereview` | `/ab review code` |
+| `/ab secreview` | `/ab review security` |
+| `/ab testreview` | `/ab review test` |
+
+`/ab review` requests every enabled review.
+
+Before starting the upgraded worker, rename `review.sec` to `review.security`
+in your configuration. Keep its `provider`, `model`, `effort`, `interval`, and
+`timeout` settings. The worker rejects the old key at startup. If you omit the
+block, the worker disables security reviews.
+
+Update monitoring filters to use `code`, `security`, and `test` for review jobs
+and AI generation tasks. The worker uses these same names to identify review
+results and manage outdated threads. A fresh request starts a new assessment
+when the only results are from before the upgrade. Manage outdated threads from
+those earlier reviews in GitHub. Existing GitHub review verdicts still apply.
+An earlier authenticated request for changes can withhold worker approval until
+it is dismissed in GitHub.
 
 ## 📚 Review source access
 
@@ -565,11 +590,11 @@ scheduler:
 | `review.code.effort` | Provider default | Optional model-supported reasoning effort. |
 | `review.code.interval` | `30s` | Time between scheduled thread maintenance and recovery runs; manual requests wake the job immediately. |
 | `review.code.timeout` | `2m` | Deadline for a complete code-review job run. |
-| `review.sec.provider` | None | Required named AI connection when security reviews are configured. |
-| `review.sec.model` | None | Required model when security reviews are configured. |
-| `review.sec.effort` | Provider default | Optional model-supported reasoning effort. |
-| `review.sec.interval` | `30s` | Time between scheduled thread maintenance and recovery runs; manual requests wake the job immediately. |
-| `review.sec.timeout` | `2m` | Deadline for a complete security-review job run. |
+| `review.security.provider` | None | Required named AI connection when security reviews are configured. |
+| `review.security.model` | None | Required model when security reviews are configured. |
+| `review.security.effort` | Provider default | Optional model-supported reasoning effort. |
+| `review.security.interval` | `30s` | Time between scheduled thread maintenance and recovery runs; manual requests wake the job immediately. |
+| `review.security.timeout` | `2m` | Deadline for a complete security-review job run. |
 | `review.test.provider` | None | Required named AI connection when test reviews are configured. |
 | `review.test.model` | None | Required model when test reviews are configured. |
 | `review.test.effort` | Provider default | Optional model-supported reasoning effort. |

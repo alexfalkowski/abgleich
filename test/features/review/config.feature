@@ -14,15 +14,15 @@ Feature: Keep source configuration independent of review consent
 
     @codereview
     Examples:
-      | command    |
-      | codereview |
+      | command     |
+      | review code |
 
     @secreview
     Examples:
-      | command    |
-      | secreview  |
+      | command         |
+      | review security |
 
     @testreview
     Examples:
-      | command    |
-      | testreview |
+      | command     |
+      | review test |

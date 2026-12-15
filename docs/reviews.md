@@ -40,13 +40,13 @@ Acceptance feedback requires every review to be queued or already complete.
 If one queue is full with other PRs, the command returns HTTP 503 and keeps
 work accepted by the other features. Reissue `/ab review` after they finish
 to request the remaining reviews. It reuses completed results requested through
-`/ab codereview`, `/ab secreview`, or `/ab testreview`. Individual commands also reuse results
+`/ab review code`, `/ab review security`, or `/ab review test`. Individual commands also reuse results
 from `/ab review`. [Restart and failure recovery](operations.md#-code-review-recovery)
 still applies per feature. Summaries are requested separately with `/ab summarise`.
 
 ## 🔬 AI code reviews
 
-With [code reviews configured](configuration.md#-code-review-settings), post `/ab codereview` to
+With [code reviews configured](configuration.md#-code-review-settings), post `/ab review code` to
 request a review of an open, non-draft PR with both branches in the target
 repository. Fork requests are rejected without AI inference.
 A new, unedited human comment from a current writer or administrator authorizes
@@ -57,7 +57,7 @@ source access is limited to public targets described under
 No topic, auto-merge setting, label, or removal of `hold` is needed.
 Approve provider data handling and billing before enabling reviews.
 
-The independent `codereview` job processes at most four queued requests serially;
+The independent `code` job processes at most four queued requests serially;
 a full queue returns HTTP 503. Accepted requests wake the job immediately.
 Requests from other PRs can wait in the queue. These queue runs process only
 manual requests; repository-wide thread maintenance retains its configured interval.
@@ -189,8 +189,10 @@ determine whether a request for changes blocks merging and whether an App approv
 satisfies review requirements. Require CI and human/code-owner reviews separately
 where needed, and enable stale-approval dismissal for changed commits. There is no
 atomic review-state guard: another instance or review after the final read can race
-publication. These verdicts apply to new requests after upgrading; existing
-authenticated results are reused without retroactively changing their verdicts.
+publication. After the [command upgrade](configuration.md#-upgrade-review-commands-and-configuration),
+existing GitHub verdicts still apply. The worker only reuses results saved under
+the current feature names, so a new request can trigger another assessment of
+the same revisions.
 
 Authorization, comment identity, PR eligibility, and both branch identities and
 revisions are rechecked before submission and publication. Changes discard stale
@@ -269,7 +271,7 @@ resolution, so changes after the final state and ownership check can race it.
 
 ## 🛡️ AI security reviews
 
-With [security reviews configured](configuration.md#-security-review-settings), post `/ab secreview`
+With [security reviews configured](configuration.md#-security-review-settings), post `/ab review security`
 to request a focused security review, including in private repositories. Both
 branches must belong to the target repository; fork requests are rejected without
 AI inference. A new, unedited human comment from a current writer or administrator
@@ -308,7 +310,7 @@ and code/tests are not executed. A reply
 with no supported findings does not certify security or constitute a complete audit.
 Evaluate real examples before [broad use](development.md#-security-review-evaluation).
 
-The independent `secreview` job uses its own bounded queue and releases the webhook
+The independent `security` job uses its own bounded queue and releases the webhook
 slot before inference. It publishes the same native overview and inline
 conversations described for [code reviews](#-ai-code-reviews), and follows their
 safeguards for source handling, inference budgets, escaped replies, token usage,
@@ -322,7 +324,7 @@ for the same revision. See [security-review recovery](operations.md#-security-re
 ## 🧪 AI test reviews
 
 With [test reviews configured](configuration.md#-test-review-settings), post
-`/ab testreview` to assess whether a PR's tests protect changed behavior.
+`/ab review test` to assess whether a PR's tests protect changed behavior.
 `/ab review` includes it when enabled. A new, unedited human comment from a current
 writer or administrator consents to sharing PR metadata, patches, complete changed
 files, and relevant repository source, including private source, with the selected
@@ -379,9 +381,9 @@ explain the behavior at risk, how existing tests could miss it, and the smallest
 useful correction through the established test boundary. Pure style preferences
 and unrelated production bugs or build/CI workflow improvements are excluded.
 
-The independent `testreview` job uses the same [shared review safeguards and verdict
+The independent `test` job uses the same [shared review safeguards and verdict
 rules](#-ai-code-reviews), including source tools, consent/revision rechecks,
 inference budgets, safe native reviews, actual token usage, and outdated-thread
-maintenance. Its queue and revision-specific `testreview` result markers remain
+maintenance. Its queue and revision-specific `test` result markers remain
 independent of other reviews. See [recovery](operations.md#-test-review-recovery)
 and [evaluation guidance](development.md#-test-review-evaluation).

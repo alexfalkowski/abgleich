@@ -75,9 +75,9 @@ unedited PR comment as a maintainer with current write or admin access:
 | `/ab status` | Explain the PR's current automation policy. |
 | `/ab summarise` | Queue an optional AI summary. |
 | `/ab review` | Queue every configured AI review. |
-| `/ab codereview` | Queue only the configured code review. |
-| `/ab secreview` | Queue only the configured security review. |
-| `/ab testreview` | Queue only the configured test-quality review. |
+| `/ab review code` | Queue only the configured code review. |
+| `/ab review security` | Queue only the configured security review. |
+| `/ab review test` | Queue only the configured test-quality review. |
 
 See [comment delivery and reactions](docs/commands.md),
 [summary behavior](docs/summaries.md), and [review behavior](docs/reviews.md).
