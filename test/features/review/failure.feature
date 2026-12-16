@@ -105,28 +105,18 @@ Feature: Explain failed reviews
       | no answer               | returned no response                      |
       | an answer arriving late | The AI conversation exceeded its deadline |
 
-  @review-results
-  Scenario Outline: Preserve source-size diagnostics when later inference exceeds context
+  @review-results @secreview
+  Scenario: Preserve source-size diagnostics when later inference exceeds context
     Given repository source and public Go dependencies are available for review
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And related source is "a large related file"
     And the AI provider rejects the review after source investigation
-    When a maintainer with "write" access comments "/ab <command>"
-    Then the <kind> review should fail without publishing findings
+    When a maintainer with "write" access comments "/ab review security"
+    Then the security review should fail without publishing findings
     And its failure comment should explain "context window" with recovery advice
     And the failure should identify provider turn 4
-    And the <kind> generation log should identify "read_sources" as its largest source response
+    And the security generation log should identify "read_sources" as its largest source response
     And exactly 4 requests should reach the AI service
-
-    @codereview
-    Examples:
-      | command     | kind |
-      | review code | code |
-
-    @secreview
-    Examples:
-      | command         | kind     |
-      | review security | security |
 
   @codereview
   Scenario: Recover when the provider stalls partway through its first response

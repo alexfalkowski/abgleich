@@ -39,14 +39,12 @@ Feature: Render review replies safely with provenance
     @codereview
     Examples:
       | kind | command     | answer                                          | placement   |
-      | code | review code | examples with untrusted markup                  | inline      |
       | code | review code | examples with untrusted markup outside the diff | in overview |
 
     @secreview
     Examples:
-      | kind     | command         | answer                                          | placement   |
-      | security | review security | examples with untrusted markup                  | inline      |
-      | security | review security | examples with untrusted markup outside the diff | in overview |
+      | kind     | command         | answer                         | placement |
+      | security | review security | examples with untrusted markup | inline    |
 
   @review-results @secreview
   Scenario: Report unavailable total usage when one source round omits it

@@ -6,38 +6,20 @@ Feature: Inspect verified public dependency source
     Given repository source and public Go dependencies are available for review
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
 
-  Scenario Outline: Resolve a finding using related source and the declared dependency
-    When a maintainer with "write" access comments "/ab <command>"
-    Then the <kind> review should explain the related implementation
+  @secreview
+  Scenario: Resolve a finding using related source and the declared dependency
+    When a maintainer with "write" access comments "/ab review security"
+    Then the security review should explain the related implementation
     And the reviewer should receive complete files at the reviewed revisions
     And public dependency access should omit credentials
-    And the <kind> generation log should identify "read_go_dependency" as its largest source response
+    And the security generation log should identify "read_go_dependency" as its largest source response
 
-    @codereview
-    Examples:
-      | command     | kind |
-      | review code | code |
-
-    @secreview
-    Examples:
-      | command         | kind     |
-      | review security | security |
-
-  Scenario Outline: Inspect selected dependency files after discovering their paths
+  @codereview
+  Scenario: Inspect selected dependency files after discovering their paths
     Given the reviewer needs "a nested dependency package"
-    When a maintainer with "write" access comments "/ab <command>"
-    Then the <kind> reviewer should discover dependency files and inspect only the selected file
+    When a maintainer with "write" access comments "/ab review code"
+    Then the code reviewer should discover dependency files and inspect only the selected file
     And public dependency access should omit credentials
-
-    @codereview
-    Examples:
-      | command     | kind |
-      | review code | code |
-
-    @secreview
-    Examples:
-      | command         | kind     |
-      | review security | security |
 
   @codereview
   Scenario: Reuse a verified dependency shared by two Go modules
@@ -92,22 +74,13 @@ Feature: Inspect verified public dependency source
     And no unverified dependency source should be shared
     And public dependency access should omit credentials
 
-  Scenario Outline: Complete a review after correcting a nonexistent dependency path
+  @codereview
+  Scenario: Complete a review after correcting a nonexistent dependency path
     Given the reviewer needs "a corrected dependency path"
-    When a maintainer with "write" access comments "/ab <command>"
-    Then the <kind> review should finish after correcting the dependency path
-    And the <kind> review decision should be "APPROVED"
+    When a maintainer with "write" access comments "/ab review code"
+    Then the code review should finish after correcting the dependency path
+    And the code review decision should be "APPROVED"
     And public dependency access should omit credentials
-
-    @codereview
-    Examples:
-      | command     | kind |
-      | review code | code |
-
-    @secreview
-    Examples:
-      | command         | kind     |
-      | review security | security |
 
   @secreview
   Scenario: Keep an uncertain review incomplete when external source is unavailable

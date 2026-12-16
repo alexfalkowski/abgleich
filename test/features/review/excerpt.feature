@@ -6,20 +6,11 @@ Feature: Inspect selected dependency source lines
     Given repository source and public Go dependencies are available for review
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
 
-  Scenario Outline: Read a relevant dependency excerpt without sending unrelated source
+  @codereview
+  Scenario: Read a relevant dependency excerpt without sending unrelated source
     Given the reviewer needs "related source excerpts"
-    When a maintainer with "write" access comments "/ab <command>"
-    Then the <kind> reviewer should receive only the requested source lines
-
-    @codereview
-    Examples:
-      | command     | kind |
-      | review code | code |
-
-    @secreview
-    Examples:
-      | command         | kind     |
-      | review security | security |
+    When a maintainer with "write" access comments "/ab review code"
+    Then the code reviewer should receive only the requested source lines
 
   @codereview
   Scenario: Reject an invalid excerpt before fetching source

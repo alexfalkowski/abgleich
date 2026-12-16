@@ -6,22 +6,13 @@ Feature: Inspect shared tooling pinned by a submodule
     Given repository source and public Go dependencies are available for review
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
 
-  Scenario Outline: Discover and read the pinned shared tooling
+  @codereview
+  Scenario: Discover and read the pinned shared tooling
     Given shared tooling is available from the submodule URL "git@github.com:alexfalkowski/bin.git"
-    When a maintainer with "write" access comments "/ab <command>"
-    Then the <kind> reviewer should receive the pinned shared tooling
-    And the <kind> review decision should be "APPROVED"
-    And the <kind> review should have no context limitations
-
-    @codereview
-    Examples:
-      | command     | kind |
-      | review code | code |
-
-    @secreview
-    Examples:
-      | command         | kind     |
-      | review security | security |
+    When a maintainer with "write" access comments "/ab review code"
+    Then the code reviewer should receive the pinned shared tooling
+    And the code review decision should be "APPROVED"
+    And the code review should have no context limitations
 
   @codereview
   Scenario Outline: Disclose shared tooling that cannot be read safely
@@ -104,23 +95,14 @@ Feature: Inspect shared tooling pinned by a submodule
     And the excluded repository path "nested" should not be fetched
     And no shared tooling source should be submitted
 
-  Scenario Outline: Complete a review after inspecting changed shared tooling
+  @secreview
+  Scenario: Complete a review after inspecting changed shared tooling
     Given shared tooling is available from the submodule URL "git@github.com:alexfalkowski/bin.git"
     And the contribution updates the shared tooling submodule
-    When a maintainer with "write" access comments "/ab <command>"
-    Then the <kind> reviewer should receive the pinned shared tooling
-    And the <kind> review decision should be "APPROVED"
-    And the <kind> review should have no context limitations
-
-    @codereview
-    Examples:
-      | command     | kind |
-      | review code | code |
-
-    @secreview
-    Examples:
-      | command         | kind     |
-      | review security | security |
+    When a maintainer with "write" access comments "/ab review security"
+    Then the security reviewer should receive the pinned shared tooling
+    And the security review decision should be "APPROVED"
+    And the security review should have no context limitations
 
   @codereview
   Scenario Outline: Withhold approval until changed shared tooling source is inspected

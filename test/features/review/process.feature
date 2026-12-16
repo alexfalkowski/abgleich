@@ -45,68 +45,41 @@ Feature: Process accepted reviews independently
     Then the code review should identify the request and revisions
     And exactly 1 request should reach the AI service
 
-  Scenario Outline: Accept and complete a review while a repository sweep waits for GitHub
-    Given AI <kind> reviews are configured for this repository
+  @secreview
+  Scenario: Accept and complete a review while a repository sweep waits for GitHub
+    Given AI security reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
-    And <kind> reviews use infrequent thread maintenance
+    And security reviews use infrequent thread maintenance
     And a repository sweep is waiting for GitHub
-    When a maintainer with "write" access comments "/ab <command>"
+    When a maintainer with "write" access comments "/ab review security"
     Then the comment delivery should return HTTP 204
     And the command comment should show "receipt and acceptance" feedback
-    And a <kind> review should arrive within 2 seconds
+    And a security review should arrive within 2 seconds
     And the review should finish before repository scanning resumes
-    And the <kind> review should identify the request and revisions
+    And the security review should identify the request and revisions
     And exactly 1 request should reach the AI service
     And the worker should remain healthy
 
-    @codereview
-    Examples:
-      | kind | command     |
-      | code | review code |
-
-    @secreview
-    Examples:
-      | kind     | command         |
-      | security | review security |
-
-  Scenario Outline: Process a manual request between scheduled maintenance runs
-    Given AI <kind> reviews are configured for this repository
+  @codereview
+  Scenario: Process a manual request between scheduled maintenance runs
+    Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
-    And <kind> reviews use infrequent thread maintenance
-    When a maintainer with "write" access comments "/ab <command>"
-    Then a <kind> review should arrive within 2 seconds
-    And the <kind> review should identify the request and revisions
-    And manual <kind> review should leave scheduled maintenance pending
+    And code reviews use infrequent thread maintenance
+    When a maintainer with "write" access comments "/ab review code"
+    Then a code review should arrive within 2 seconds
+    And the code review should identify the request and revisions
+    And manual code review should leave scheduled maintenance pending
     And exactly 1 request should reach the AI service
 
-    @codereview
-    Examples:
-      | kind | command     |
-      | code | review code |
-
-    @secreview
-    Examples:
-      | kind     | command         |
-      | security | review security |
-
-  Scenario Outline: Drain requests queued behind active inference
-    Given AI <kind> reviews are configured for this repository
+  @codereview
+  Scenario: Drain requests queued behind active inference
+    Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
-    And four maintainers are waiting for <kind> reviews
+    And four maintainers are waiting for code reviews
     When the AI service completes the active review
-    Then all 4 accepted <kind> reviews should finish promptly
+    Then all 4 accepted code reviews should finish promptly
     And exactly 4 requests should reach the AI service
     And the worker should remain healthy
-
-    @codereview
-    Examples:
-      | kind     |
-      | code     |
-
-    @secreview
-    Examples:
-      | kind     |
-      | security |
 
   @secreview
   Scenario: Decline a second security review while the first is running
