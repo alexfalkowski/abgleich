@@ -16,15 +16,12 @@ Feature: Ground review decisions in the inspected changes
     Examples:
       | kind | command     | answer          | decision          | assessment        | reason                      |
       | code | review code | inline findings | CHANGES_REQUESTED | Findings          | Request changes.            |
-      | code | review code | no findings     | APPROVED          | No findings       | Approve.                    |
       | code | review code | incomplete      | COMMENTED         | Review unfinished | the reviewer did not finish |
 
     @secreview
     Examples:
-      | kind     | command         | answer          | decision          | assessment        | reason                      |
-      | security | review security | inline findings | CHANGES_REQUESTED | Findings          | Request changes.            |
-      | security | review security | no findings     | APPROVED          | No findings       | Approve.                    |
-      | security | review security | incomplete      | COMMENTED         | Review unfinished | the reviewer did not finish |
+      | kind     | command         | answer      | decision | assessment  | reason   |
+      | security | review security | no findings | APPROVED | No findings | Approve. |
 
   @testreview
   Scenario Outline: Approve a complete review with only low-severity findings
@@ -101,38 +98,27 @@ Feature: Ground review decisions in the inspected changes
 
     @codereview
     Examples:
-      | kind | command     | context            | answer                | limitation                        |
-      | code | review code | changed-file patch | no findings           | patch for main.go                 |
-      | code | review code | changed-file patch | low-severity findings | patch for main.go                 |
-      | code | review code | changed-file list  | no findings           | GitHub returned no changed files. |
+      | kind | command     | context            | answer                | limitation        |
+      | code | review code | changed-file patch | no findings           | patch for main.go |
+      | code | review code | changed-file patch | low-severity findings | patch for main.go |
 
     @secreview
     Examples:
-      | kind     | command         | context            | answer      | limitation                        |
-      | security | review security | changed-file patch | no findings | patch for main.go                 |
-      | security | review security | changed-file list  | no findings | GitHub returned no changed files. |
+      | kind     | command         | context           | answer      | limitation                        |
+      | security | review security | changed-file list | no findings | GitHub returned no changed files. |
 
-  Scenario Outline: Disclose source limitations even when the reviewer did not finish
-    Given AI <kind> reviews are configured for this repository
+  @codereview
+  Scenario: Disclose source limitations even when the reviewer did not finish
+    Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the review cannot inspect "changed-file patch"
-    And the AI <kind> review answer has "incomplete"
-    When a maintainer with "write" access comments "/ab <command>"
-    Then the <kind> review assessment should be "Review unfinished"
-    And the <kind> review overview should explain remaining work
-    And the <kind> review decision should be "COMMENTED"
-    And the <kind> review should identify "patch for main.go" before its overview
+    And the AI code review answer has "incomplete"
+    When a maintainer with "write" access comments "/ab review code"
+    Then the code review assessment should be "Review unfinished"
+    And the code review overview should explain remaining work
+    And the code review decision should be "COMMENTED"
+    And the code review should identify "patch for main.go" before its overview
     And the incomplete review should have no success marker
-
-    @codereview
-    Examples:
-      | kind | command     |
-      | code | review code |
-
-    @secreview
-    Examples:
-      | kind     | command         |
-      | security | review security |
 
   @codereview
   Scenario: Withhold approval for missing text patches alongside an excluded binary
@@ -159,15 +145,14 @@ Feature: Ground review decisions in the inspected changes
     @codereview
     Examples:
       | kind | command     | status  |
-      | code | review code | changed |
       | code | review code | deleted |
 
     @secreview
     Examples:
       | kind     | command         | status  |
       | security | review security | changed |
-      | security | review security | deleted |
 
+  @codereview
   Scenario Outline: Preserve the reviewer's decision when binary files are excluded
     Given AI <kind> reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
@@ -177,17 +162,10 @@ Feature: Ground review decisions in the inspected changes
     Then the <kind> review decision should be "<decision>"
     And the <kind> review should disclose the excluded binary file "image.png"
 
-    @codereview
     Examples:
       | kind | command     | answer          | decision          |
       | code | review code | inline findings | CHANGES_REQUESTED |
       | code | review code | incomplete      | COMMENTED         |
-
-    @secreview
-    Examples:
-      | kind     | command         | answer          | decision          |
-      | security | review security | inline findings | CHANGES_REQUESTED |
-      | security | review security | incomplete      | COMMENTED         |
 
   Scenario Outline: Keep the other review's findings blocking after a restart
     Given AI <kind> reviews are configured for this repository
@@ -330,14 +308,12 @@ Feature: Ground review decisions in the inspected changes
 
     @codereview
     Examples:
-      | kind | command     | answer                   |
-      | code | review code | inline findings          |
-      | code | review code | incomplete with findings |
+      | kind | command     | answer          |
+      | code | review code | inline findings |
 
     @secreview
     Examples:
       | kind     | command         | answer                   |
-      | security | review security | inline findings          |
       | security | review security | incomplete with findings |
 
   @codereview

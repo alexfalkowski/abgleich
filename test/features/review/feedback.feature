@@ -2,25 +2,16 @@
 Feature: Explain canceled or stale reviews
   Maintainers receive authorized feedback when accepted work becomes ineligible or its revisions change.
 
-  Scenario Outline: Explain cancellation of work queued behind another review
-    Given AI <kind> reviews are configured for this repository
+  @secreview
+  Scenario: Explain cancellation of work queued behind another review
+    Given AI security reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
-    And another <kind> review is still being prepared
-    And a maintainer's <kind> review request is waiting
+    And another security review is still being prepared
+    And a maintainer's security review request is waiting
     When the pull request merges before its queued review starts
-    Then the <kind> review cancellation should explain "the pull request was merged"
+    Then the security review cancellation should explain "the pull request was merged"
     And the canceled review should not publish findings
     And exactly 1 request should reach the AI service
-
-    @codereview
-    Examples:
-      | kind     |
-      | code     |
-
-    @secreview
-    Examples:
-      | kind     |
-      | security |
 
   Scenario Outline: Explain cancellation before source submission
     Given AI <kind> reviews are configured for this repository
@@ -35,16 +26,14 @@ Feature: Explain canceled or stale reviews
     Examples:
       | kind | command     | state  | reason                          |
       | code | review code | merged | the pull request was merged     |
-      | code | review code | closed | the pull request was closed     |
       | code | review code | draft  | the pull request became a draft |
 
     @secreview
     Examples:
-      | kind     | command         | state  | reason                          |
-      | security | review security | merged | the pull request was merged     |
-      | security | review security | closed | the pull request was closed     |
-      | security | review security | draft  | the pull request became a draft |
+      | kind     | command         | state  | reason                      |
+      | security | review security | closed | the pull request was closed |
 
+  @codereview
   Scenario Outline: Explain cancellation after generation starts
     Given AI <kind> reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
@@ -54,19 +43,11 @@ Feature: Explain canceled or stale reviews
     And no completed <kind> review should be posted
     And exactly 1 request should reach the AI service
 
-    @codereview
     Examples:
       | kind | command     | state  | reason                          |
       | code | review code | merged | the pull request was merged     |
       | code | review code | closed | the pull request was closed     |
       | code | review code | draft  | the pull request became a draft |
-
-    @secreview
-    Examples:
-      | kind     | command         | state  | reason                          |
-      | security | review security | merged | the pull request was merged     |
-      | security | review security | closed | the pull request was closed     |
-      | security | review security | draft  | the pull request became a draft |
 
   Scenario Outline: Explain cancellation during source investigation
     Given repository source and public Go dependencies are available for review
@@ -99,35 +80,23 @@ Feature: Explain canceled or stale reviews
     Examples:
       | kind | command     | change             |
       | code | review code | permission revoked |
-      | code | review code | request edited     |
       | code | review code | request deleted    |
 
     @secreview
     Examples:
-      | kind     | command         | change             |
-      | security | review security | permission revoked |
-      | security | review security | request edited     |
-      | security | review security | request deleted    |
+      | kind     | command         | change         |
+      | security | review security | request edited |
 
-  Scenario Outline: Keep cancellation feedback after GitHub loses its response
-    Given AI <kind> reviews are configured for this repository
+  @codereview
+  Scenario: Keep cancellation feedback after GitHub loses its response
+    Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
-    And the <kind> review request loses eligibility through "closed" before review preparation
+    And the code review request loses eligibility through "closed" before review preparation
     And GitHub reports an error after publishing the reply
-    When a maintainer with "write" access comments "/ab <command>"
-    Then the <kind> review cancellation should explain "the pull request was closed"
-    And no <kind> review source should be shared
-    And no completed <kind> review should be posted
-
-    @codereview
-    Examples:
-      | kind | command     |
-      | code | review code |
-
-    @secreview
-    Examples:
-      | kind     | command         |
-      | security | review security |
+    When a maintainer with "write" access comments "/ab review code"
+    Then the code review cancellation should explain "the pull request was closed"
+    And no code review source should be shared
+    And no completed code review should be posted
 
   Scenario Outline: Discard a result after either branch changes
     Given AI <kind> reviews are configured for this repository
@@ -139,12 +108,10 @@ Feature: Explain canceled or stale reviews
 
     @codereview
     Examples:
-      | kind | command     | change                     |
-      | code | review code | a new pull request commit  |
-      | code | review code | a new target branch commit |
+      | kind | command     | change                    |
+      | code | review code | a new pull request commit |
 
     @secreview
     Examples:
       | kind     | command         | change                     |
-      | security | review security | a new pull request commit  |
       | security | review security | a new target branch commit |

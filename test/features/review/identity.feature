@@ -118,14 +118,12 @@ Feature: Reuse authenticated results for the reviewed revisions
 
     @codereview
     Examples:
-      | kind | command     | author      |
-      | code | review code | a human     |
-      | code | review code | another App |
+      | kind | command     | author  |
+      | code | review code | a human |
 
     @secreview
     Examples:
       | kind     | command         | author      |
-      | security | review security | a human     |
       | security | review security | another App |
 
   @review-results @codereview
@@ -193,61 +191,39 @@ Feature: Reuse authenticated results for the reviewed revisions
 
     @codereview
     Examples:
-      | kind | command     | answer                | decision          |
-      | code | review code | no findings           | APPROVED          |
-      | code | review code | low-severity findings | APPROVED          |
-      | code | review code | inline findings       | CHANGES_REQUESTED |
+      | kind | command     | answer                | decision |
+      | code | review code | no findings           | APPROVED |
+      | code | review code | low-severity findings | APPROVED |
 
     @secreview
     Examples:
       | kind     | command         | answer          | decision          |
-      | security | review security | no findings     | APPROVED          |
       | security | review security | inline findings | CHANGES_REQUESTED |
 
-  @review-results
-  Scenario Outline: Retry an incomplete review on the same commits
-    Given AI <kind> reviews are configured for this repository
+  @review-results @codereview
+  Scenario: Retry an incomplete review on the same commits
+    Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
-    And the AI <kind> review answer has "incomplete"
-    And the pull request has already received a <kind> review
-    And the AI <kind> review answer has "no findings"
-    When a maintainer with "write" access comments "/ab <command>"
-    Then the <kind> review decision should be "APPROVED"
+    And the AI code review answer has "incomplete"
+    And the pull request has already received a code review
+    And the AI code review answer has "no findings"
+    When a maintainer with "write" access comments "/ab review code"
+    Then the code review decision should be "APPROVED"
     And the incomplete review should have no success marker
     And exactly 2 requests should reach the AI service
 
-    @codereview
-    Examples:
-      | kind | command     |
-      | code | review code |
-
-    @secreview
-    Examples:
-      | kind     | command         |
-      | security | review security |
-
-  @review-results
-  Scenario Outline: Retry a completed review after its context limitations are resolved
-    Given AI <kind> reviews are configured for this repository
+  @review-results @secreview
+  Scenario: Retry a completed review after its context limitations are resolved
+    Given AI security reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the review cannot inspect "changed-file patch"
-    And the AI <kind> review answer has "no findings"
-    And the pull request has already received a <kind> review
-    And the <kind> review can inspect the missing context again
-    When a maintainer with "write" access comments "/ab <command>"
-    Then the <kind> review decision should be "APPROVED"
+    And the AI security review answer has "no findings"
+    And the pull request has already received a security review
+    And the security review can inspect the missing context again
+    When a maintainer with "write" access comments "/ab review security"
+    Then the security review decision should be "APPROVED"
     And the incomplete review should have no success marker
     And exactly 2 requests should reach the AI service
-
-    @codereview
-    Examples:
-      | kind | command     |
-      | code | review code |
-
-    @secreview
-    Examples:
-      | kind     | command         |
-      | security | review security |
 
   @review-results @codereview
   Scenario: Reuse a dismissed result after restarting

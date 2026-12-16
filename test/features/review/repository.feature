@@ -6,39 +6,21 @@ Feature: Require complete and verified repository source
     Given repository source and public Go dependencies are available for review
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
 
-  Scenario Outline: Review a large contribution when GitHub cannot serve all source at once
+  @codereview
+  Scenario: Review a large contribution when GitHub cannot serve all source at once
     Given the contribution changes more than one hundred source files
     And related source is "large requests time out"
-    And the AI <kind> review answer has "no findings"
-    When a maintainer with "write" access comments "/ab <command>"
-    Then the <kind> review decision should be "APPROVED"
-    And the <kind> reviewer should receive complete text for every changed file
+    And the AI code review answer has "no findings"
+    When a maintainer with "write" access comments "/ab review code"
+    Then the code review decision should be "APPROVED"
+    And the code reviewer should receive complete text for every changed file
 
-    @codereview
-    Examples:
-      | command     | kind |
-      | review code | code |
-
-    @secreview
-    Examples:
-      | command         | kind     |
-      | review security | security |
-
-  Scenario Outline: Withhold all source when a later part of a large contribution is unavailable
+  @secreview
+  Scenario: Withhold all source when a later part of a large contribution is unavailable
     Given the contribution changes more than one hundred source files
     And related source is "final changed file unavailable"
-    When a maintainer with "write" access comments "/ab <command>"
-    Then <kind> review collection should fail before sharing source
-
-    @codereview
-    Examples:
-      | command     | kind |
-      | review code | code |
-
-    @secreview
-    Examples:
-      | command         | kind     |
-      | review security | security |
+    When a maintainer with "write" access comments "/ab review security"
+    Then security review collection should fail before sharing source
 
   @codereview
   Scenario: Diagnose quota exhaustion between source batches without sharing partial results

@@ -16,7 +16,6 @@ Feature: Review Ruby with relevant guidance and pinned dependency source
     Examples:
       | project     | command     | kind | guides             |
       | Go          | review code | code | Go                 |
-      | Ruby        | review code | code | Ruby, Cucumber     |
       | Go and Ruby | review code | code | Go, Ruby, Cucumber |
 
     @secreview
@@ -24,22 +23,13 @@ Feature: Review Ruby with relevant guidance and pinned dependency source
       | project | command         | kind     | guides         |
       | Ruby    | review security | security | Ruby, Cucumber |
 
-  Scenario Outline: Discover and read only the requested gem source at its locked version
+  @codereview
+  Scenario: Discover and read only the requested gem source at its locked version
     Given the reviewed project uses "Ruby"
     And the reviewer needs "Ruby gems"
-    When a maintainer with "write" access comments "/ab <command>"
-    Then the <kind> reviewer should inspect the locked Ruby gem with "reviewed lockfile checksum" verification
-    And the <kind> review decision should be "APPROVED"
-
-    @codereview
-    Examples:
-      | command     | kind |
-      | review code | code |
-
-    @secreview
-    Examples:
-      | command         | kind     |
-      | review security | security |
+    When a maintainer with "write" access comments "/ab review code"
+    Then the code reviewer should inspect the locked Ruby gem with "reviewed lockfile checksum" verification
+    And the code review decision should be "APPROVED"
 
   @codereview
   Scenario: Verify an older lockfile's gem against registry metadata

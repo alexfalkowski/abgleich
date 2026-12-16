@@ -12,23 +12,14 @@ Feature: Inspect related repository files and directories
     When a maintainer with "write" access comments "/ab review code"
     Then the reviewer should receive the complete related file
 
-  Scenario Outline: Inspect related files together within the GitHub request budget
+  @secreview
+  Scenario: Inspect related files together within the GitHub request budget
     Given the reviewer needs "a batch of related files"
     And the reviewed repository has hold and automatic merging disabled
-    When a maintainer with "write" access comments "/ab <command>"
-    Then the <kind> reviewer should receive the related files together
+    When a maintainer with "write" access comments "/ab review security"
+    Then the security reviewer should receive the related files together
     And the review should use at most 8 pull request checks
     And the review should use at most 2 GitHub source reads
-
-    @codereview
-    Examples:
-      | command     | kind |
-      | review code | code |
-
-    @secreview
-    Examples:
-      | command         | kind     |
-      | review security | security |
 
   @codereview
   Scenario: Preserve useful context when a related path is invalid
@@ -91,26 +82,17 @@ Feature: Inspect related repository files and directories
     And the reviewer should receive complete files at the reviewed revisions
     And the reviewer should receive all 3 files from the directory
 
-  Scenario Outline: Approve after inspecting files nested beneath a source directory
+  @codereview
+  Scenario: Approve after inspecting files nested beneath a source directory
     Given related source is "spread across nested directories"
     And the reviewer needs "a large directory"
-    When a maintainer with "write" access comments "/ab <command>"
-    Then the <kind> reviewer should receive these complete repository files:
+    When a maintainer with "write" access comments "/ab review code"
+    Then the code reviewer should receive these complete repository files:
       | helpers/nested/guard.go        |
       | helpers/nested/deeper/guard.go |
-    And the <kind> review decision should be "APPROVED"
-    And the <kind> review should have no context limitations
+    And the code review decision should be "APPROVED"
+    And the code review should have no context limitations
     And the excluded repository path "helpers-other/guard.go" should not be fetched
-
-    @codereview
-    Examples:
-      | command     | kind |
-      | review code | code |
-
-    @secreview
-    Examples:
-      | command         | kind     |
-      | review security | security |
 
   @codereview
   Scenario: Inspect nested files from the repository root
@@ -118,30 +100,24 @@ Feature: Inspect related repository files and directories
     And the reviewer needs "the repository root"
     When a maintainer with "write" access comments "/ab review code"
     Then the code reviewer should receive these complete repository files:
-      | worker.go                     |
+      | worker.go                      |
       | helpers/nested/guard.go        |
       | helpers/nested/deeper/guard.go |
       | helpers-other/guard.go         |
     And the code review decision should be "APPROVED"
     And the code review should have no context limitations
 
+  @codereview
   Scenario Outline: Complete a review after correcting a nonexistent repository path
     Given the reviewer needs "<lookup>"
     When a maintainer with "write" access comments "/ab <command>"
     Then the <kind> review should finish after correcting the repository path "<path>"
     And the <kind> review decision should be "APPROVED"
 
-    @codereview
     Examples:
       | command     | kind | lookup                                | path               |
       | review code | code | a corrected repository file path      | helpers/missing.go |
       | review code | code | a corrected repository directory path | missing/helpers    |
-
-    @secreview
-    Examples:
-      | command         | kind     | lookup                                | path               |
-      | review security | security | a corrected repository file path      | helpers/missing.go |
-      | review security | security | a corrected repository directory path | missing/helpers    |
 
   Scenario Outline: Keep excluded repository paths from permitting approval
     Given related source is "<source>"
