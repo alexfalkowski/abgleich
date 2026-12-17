@@ -11,6 +11,6 @@ var Module = signal.Module(
 	signal.Decorate(decorateConfig),
 	signal.Constructor(
 		githubConfig, aiConfig, automergeConfig, cleanupConfig,
-		summariseConfig, reviewConfig, schedulerConfig, healthConfig,
+		summariseConfig, reviewConfig, diagnoseConfig, schedulerConfig, healthConfig,
 	),
 )

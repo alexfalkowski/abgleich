@@ -151,5 +151,5 @@ func (s *service) validateOpenBranchPullRequest(repo *Repository, pull *PullRequ
 }
 
 func branchPullRequestHead(repo *Repository, branch string) string {
-	return repo.GetOwner().GetLogin() + ":" + branch
+	return strings.Concat(repo.GetOwner().GetLogin(), ":", branch)
 }

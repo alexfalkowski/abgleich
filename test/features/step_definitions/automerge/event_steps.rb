@@ -83,7 +83,7 @@ Given('the event check for branch {string} timed out') do |branch|
 end
 
 When('GitHub delivers a {string} notification with action {string}') do |kind, action|
-  @event_response = deliver_repository_notification(kind, action)
+  @event_response = Abgleich.deliver_repository_notification(kind, action)
 end
 
 When('GitHub delivers the repository notification') do
@@ -94,7 +94,7 @@ When('GitHub delivers these notifications') do |table|
   @notification_deliveries = table.hashes.map do |row|
     kind = row.fetch('event')
     action = row.fetch('action')
-    response = deliver_repository_notification(kind, action)
+    response = Abgleich.deliver_repository_notification(kind, action)
     ["#{kind} #{action}".strip, Integer(row.fetch('status')), response.code]
   end
 end
@@ -208,12 +208,4 @@ Then('the interrupted event check should be cancelled') do
   expect(Abgleich.logs).to include(
     a_hash_including('msg' => 'automerge event finished', 'level' => 'error', 'error' => a_string_including('context canceled'))
   )
-end
-
-def deliver_repository_notification(kind, action)
-  reference = kind == 'tag push' ? 'refs/tags/v1' : 'refs/heads/master'
-  kind = 'push' if kind == 'tag push'
-  event = Abgleich.github.repository_notification(action:, ref: reference)
-  event[:state] = action if kind == 'status'
-  Abgleich.deliver_event(kind, event)
 end

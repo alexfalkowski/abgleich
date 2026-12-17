@@ -1,0 +1,12 @@
+{{$update := .Deployment.Update.Value -}}
+Release {{.Target.Service}} {{.Target.Version}}
+{{if $update.ID -}}
+update: Pulumi stack {{template "update-outcome" $update}}
+{{end -}}
+{{if eq .Logs.State "observed" -}}
+telemetry: {{template "telemetry" .Logs}}
+{{end -}}
+{{.Logs.Examples -}}
+{{if .Logs.Omitted -}}
+Omitted log examples: {{.Logs.Omitted}}
+{{end -}}

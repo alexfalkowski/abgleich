@@ -27,8 +27,8 @@ func (c *Command) submitReview(ctx context.Context, task *reviewTask, draft *ass
 		return err
 	}
 
-	reader := c.history(task)
-	reason, err := reader.CheckPrevious(ctx, view, review.previous, review.followup)
+	session := c.history(task)
+	reason, err := session.CheckPrevious(ctx, view, review.previous, review.followup)
 	if err != nil {
 		return err
 	}
@@ -37,7 +37,7 @@ func (c *Command) submitReview(ctx context.Context, task *reviewTask, draft *ass
 	}
 
 	if draft.Approves() {
-		blocked, err := reader.OtherFeatureBlocks(ctx, view)
+		blocked, err := session.OtherFeatureBlocks(ctx, view)
 		if err != nil {
 			return err
 		}

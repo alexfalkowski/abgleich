@@ -2,11 +2,12 @@ package history
 
 import (
 	"crypto/sha256"
-	"fmt"
+	"encoding/hex"
 	"regexp"
 	"strconv"
 
 	"github.com/alexfalkowski/abgleich/internal/github"
+	"github.com/alexfalkowski/abgleich/internal/markdown"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/strings"
 )
@@ -15,17 +16,17 @@ import (
 // Their markers do not match successful results during deduplication.
 var reviewThreadMarker = regexp.MustCompile(`(?m)^<!-- abgleich:([a-z]+):v2:(?:partial:)?[a-f0-9]{64} -->$`)
 
-// Reader reads and authenticates persisted review results for a feature and PR.
-type Reader struct {
+// NewSession binds history to the PR snapshot and review feature. Each Read uses fresh history.
+func NewSession(service github.Service, repository *github.Repository, pull *github.PullRequest, feature string) Session {
+	return Session{github: service, repository: repository, pull: pull, feature: feature}
+}
+
+// Session reads and authenticates persisted review results for a feature and PR.
+type Session struct {
 	github     github.Service
 	repository *github.Repository
 	pull       *github.PullRequest
 	feature    string
-}
-
-// NewReader binds a reader to the current PR snapshot. Each Read uses fresh history.
-func NewReader(service github.Service, repository *github.Repository, pull *github.PullRequest, feature string) Reader {
-	return Reader{github: service, repository: repository, pull: pull, feature: feature}
 }
 
 // Feature returns the namespace of a full or partial result marker.
@@ -48,19 +49,19 @@ type View struct {
 
 // Read looks for a reusable result using fresh native reviews and the caller's
 // freshly authorized discussion history. The view is valid for this check only.
-func (r Reader) Read(ctx context.Context, comments []*github.IssueComment) (bool, View, error) {
-	reviews, err := r.github.ListReviews(ctx, r.repository, r.pull)
+func (s Session) Read(ctx context.Context, comments []*github.IssueComment) (bool, View, error) {
+	reviews, err := s.github.ListReviews(ctx, s.repository, s.pull)
 	if err != nil {
 		return false, View{}, err
 	}
-	reuse, view, err := r.ReadResults(ctx, comments, reviews)
+	reuse, view, err := s.ReadResults(ctx, comments, reviews)
 	if err != nil || view.matchingBlockers == nil {
 		return reuse, view, err
 	}
 
 	previous := Previous{latest: latestAssessment(view.authenticated), snapshot: view.matchingBlockers, assessments: view.authenticated}
-	inline, readErr := r.readInlineComments(ctx, previous)
-	followup, err := r.followup(ctx, previous, inline)
+	inline, readErr := s.readInlineComments(ctx, previous)
+	followup, err := s.followup(ctx, previous, inline)
 	if err != nil || followup.hasDismissals {
 		return false, view, err
 	}
@@ -71,16 +72,19 @@ func (r Reader) Read(ctx context.Context, comments []*github.IssueComment) (bool
 
 // ReadResults checks reuse at admission using shared review history. A matching
 // request for changes with saved blockers goes to the worker to check dismissals.
-func (r Reader) ReadResults(ctx context.Context, comments []*github.IssueComment, reviews []*github.PullRequestReview) (bool, View, error) {
-	marker := r.ResultMarker()
-	legacy := r.latestMatchingComment(comments, marker)
+func (s Session) ReadResults(ctx context.Context, comments []*github.IssueComment, reviews []*github.PullRequestReview) (bool, View, error) {
+	marker := s.ResultMarker()
+	markerLine := "\n" + marker
+	legacy := s.github.LatestAppComment(comments, func(body string) bool {
+		return strings.Contains(body, markerLine)
+	})
 	history := View{reviews: reviews}
 
 	if legacy == nil && !containsResult(reviews, marker) {
 		return false, history, nil
 	}
 
-	authored, err := r.authenticatedAssessments(ctx, reviews)
+	authored, err := s.authenticatedAssessments(ctx, reviews)
 	if err != nil {
 		return false, View{}, err
 	}
@@ -100,26 +104,15 @@ func (r Reader) ReadResults(ctx context.Context, comments []*github.IssueComment
 
 	// An authorized dismissal can change the result without a revision change.
 	// Reviews without a usable blocker record keep their existing reuse behavior.
-	history.matchingBlockers, _ = r.snapshot(latest)
+	history.matchingBlockers, _ = s.snapshot(latest)
 	return history.matchingBlockers == nil, history, nil
 }
 
-func (r Reader) latestMatchingComment(comments []*github.IssueComment, marker string) *github.IssueComment {
-	var latest *github.IssueComment
-	for _, comment := range comments {
-		if r.github.IsAppComment(comment) && strings.Contains(comment.GetBody(), "\n"+marker) &&
-			(latest == nil || latest.GetCreatedAt().Before(comment.GetCreatedAt().Time)) {
-			latest = comment
-		}
-	}
-	return latest
-}
-
-func (r Reader) assessments(ctx context.Context, history View) ([]*github.PullRequestReview, error) {
+func (s Session) assessments(ctx context.Context, history View) ([]*github.PullRequestReview, error) {
 	if history.authChecked {
 		return history.authenticated, nil
 	}
-	return r.authenticatedAssessments(ctx, history.reviews)
+	return s.authenticatedAssessments(ctx, history.reviews)
 }
 
 func containsResult(reviews []*github.PullRequestReview, marker string) bool {
@@ -131,21 +124,22 @@ func containsResult(reviews []*github.PullRequestReview, marker string) bool {
 	return false
 }
 
-// ResultMarker identifies a completed result for the reader's reviewed revisions.
-func (r Reader) ResultMarker() string {
-	return r.resultMarkerAt(r.pull.GetHead().GetSHA(), r.pull.GetBase().GetSHA())
+// ResultMarker identifies a completed result for the session's reviewed revisions.
+func (s Session) ResultMarker() string {
+	return s.resultMarkerAt(s.pull.GetHead().GetSHA(), s.pull.GetBase().GetSHA())
 }
 
-func (r Reader) resultMarkerAt(headSHA, baseSHA string) string {
+func (s Session) resultMarkerAt(headSHA, baseSHA string) string {
 	identity := strings.Join("\n",
-		r.feature,
-		strings.ToLower(r.repository.GetFullName()),
-		strconv.Itoa(r.pull.GetNumber()),
-		r.pull.GetNodeID(),
+		s.feature,
+		strings.ToLower(s.repository.GetFullName()),
+		strconv.Itoa(s.pull.GetNumber()),
+		s.pull.GetNodeID(),
 		headSHA,
 		baseSHA,
 	)
-	return fmt.Sprintf("<!-- abgleich:%s:v2:%x -->", r.feature, sha256.Sum256(strings.Bytes(identity)))
+	digest := sha256.Sum256(strings.Bytes(identity))
+	return markdown.ResultMarker(s.feature, 2, hex.EncodeToString(digest[:]))
 }
 
 // PartialMarker records a result that still blocks changes and permits a retry.

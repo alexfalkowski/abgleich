@@ -1,11 +1,27 @@
 package markdown
 
 import (
+	"fmt"
 	"html"
 	"regexp"
+	"text/template"
 
 	"github.com/alexfalkowski/go-service/v3/strings"
 )
+
+// Render executes a feature-owned text template and returns its complete output.
+func Render(templates *template.Template, name string, value any) (string, error) {
+	var body strings.Builder
+	if err := templates.ExecuteTemplate(&body, name, value); err != nil {
+		return strings.Empty, err
+	}
+	return body.String(), nil
+}
+
+// ResultMarker formats a versioned result marker from a worker-generated feature and key.
+func ResultMarker(feature string, version int, key string) string {
+	return fmt.Sprintf("<!-- abgleich:%s:v%d:%s -->", feature, version, key)
+}
 
 var bareDomain = regexp.MustCompile(`(?i)\bwww\.`)
 

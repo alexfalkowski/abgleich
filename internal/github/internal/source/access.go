@@ -8,8 +8,8 @@ import (
 	"github.com/google/go-github/v93/github"
 )
 
-// Reader reads validated repository trees and blobs at pinned revisions.
-type Reader interface {
+// Access reads validated repository trees and blobs at pinned revisions.
+type Access interface {
 	// ListSourceFiles returns a complete tree, including nonregular entries as metadata.
 	ListSourceFiles(ctx context.Context, repo *github.Repository, revision string) ([]*github.TreeEntry, error)
 
@@ -17,16 +17,16 @@ type Reader interface {
 	ReadSourceFiles(ctx context.Context, repo *github.Repository, revision string, files []*github.TreeEntry) (map[string]string, error)
 }
 
-// NewReader enables shared source retention only when a ttlcache backend is available.
-func NewReader(client *api.Client, cfg *config.Config, shared *cache.Cache) Reader {
-	remote := &remoteReader{client: client}
+// NewAccess enables shared source retention only when a ttlcache backend is available.
+func NewAccess(client *api.Client, cfg *config.Config, shared *cache.Cache) Access {
+	remote := &remoteAccess{client: client}
 	if shared != nil && cfg.IsEnabled() && cfg.Kind == cacheKind {
-		return &cachingReader{Reader: remote, cache: shared}
+		return &cachedAccess{Access: remote, cache: shared}
 	}
 
 	return remote
 }
 
-type remoteReader struct {
+type remoteAccess struct {
 	client *api.Client
 }

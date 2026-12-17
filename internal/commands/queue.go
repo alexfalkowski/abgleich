@@ -59,7 +59,7 @@ func (q *Queue[K]) ContainsFunc(matches func(K) bool) bool {
 }
 
 // Enqueue accepts work or coalesces it with an existing key. A full queue returns
-// ErrCommandInProgress. Callers normalize keys when identity ignores case.
+// ErrInProgress. Callers normalize keys when identity ignores case.
 func (q *Queue[K]) Enqueue(key K, run QueueHandler) error {
 	q.mutex.Lock()
 	defer q.mutex.Unlock()
@@ -71,7 +71,7 @@ func (q *Queue[K]) Enqueue(key K, run QueueHandler) error {
 	}
 
 	if len(q.pending) == maxQueuedCommands {
-		return ErrCommandInProgress
+		return ErrInProgress
 	}
 
 	q.pending = append(q.pending, queuedCommand[K]{key: key, run: run, attempt: 1})

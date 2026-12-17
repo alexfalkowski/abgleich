@@ -31,8 +31,8 @@ func AssessmentLine(assessment string) string {
 
 // OtherFeatureBlocks reports whether another feature has an authenticated,
 // unresolved request for changes, including features disabled since publication.
-func (r Reader) OtherFeatureBlocks(ctx context.Context, view View) (bool, error) {
-	assessments, err := r.otherFeatureAssessments(ctx, view)
+func (s Session) OtherFeatureBlocks(ctx context.Context, view View) (bool, error) {
+	assessments, err := s.otherFeatureAssessments(ctx, view)
 	if err != nil {
 		return false, err
 	}
@@ -46,8 +46,8 @@ func (r Reader) OtherFeatureBlocks(ctx context.Context, view View) (bool, error)
 
 // ReusesAggregateResult reports whether a feature was complete in the
 // verification cycle that existed when the aggregate comment was created.
-func (r Reader) ReusesAggregateResult(ctx context.Context, view View, requestedAt time.Time) (bool, error) {
-	authored, err := r.assessments(ctx, view)
+func (s Session) ReusesAggregateResult(ctx context.Context, view View, requestedAt time.Time) (bool, error) {
+	authored, err := s.assessments(ctx, view)
 	if err != nil {
 		return false, err
 	}
@@ -64,7 +64,7 @@ func (r Reader) ReusesAggregateResult(ctx context.Context, view View, requestedA
 	view.reviews = slices.DeleteFunc(slices.Clone(view.reviews), func(review *github.PullRequestReview) bool {
 		return !submittedBefore(review, requestedAt)
 	})
-	assessments, err := r.otherFeatureAssessments(ctx, view)
+	assessments, err := s.otherFeatureAssessments(ctx, view)
 	if err != nil {
 		return false, err
 	}
@@ -81,15 +81,15 @@ func submittedBefore(review *github.PullRequestReview, requestedAt time.Time) bo
 	return !submitted.IsZero() && submitted.Before(requestedAt)
 }
 
-func (r Reader) otherFeatureAssessments(ctx context.Context, view View) (map[string]*github.PullRequestReview, error) {
+func (s Session) otherFeatureAssessments(ctx context.Context, view View) (map[string]*github.PullRequestReview, error) {
 	var candidates []*github.PullRequestReview
 	for _, review := range view.reviews {
-		if name := Feature(review.GetBody()); !strings.IsEmpty(name) && name != r.feature {
+		if name := Feature(review.GetBody()); !strings.IsEmpty(name) && name != s.feature {
 			candidates = append(candidates, review)
 		}
 	}
 
-	reviews, err := r.github.AppReviews(ctx, candidates)
+	reviews, err := s.github.AppReviews(ctx, candidates)
 	if err != nil {
 		return nil, err
 	}

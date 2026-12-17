@@ -413,31 +413,12 @@ Then('its context note should escape markup and disclose the missing patch') do
   expect(Abgleich.openai.requests.last.fetch('input')).to include('File: image.png', 'Patch unavailable from GitHub.')
 end
 
-Then('the summary should put the outcome and changes before its reading guide') do
+Then('the summary is:') do |markdown|
   body = wait_for_summary.fetch(:body)
-  expect(body).to start_with("### 🤖 Abgleich summary\n\nCI now runs feature groups separately")
-  expect(body).to include("**What changes**\n\n- Six feature groups have matching local commands.",
-                          '- Coverage profiles stay isolated until aggregation.',
-                          '- Deployment waits for both packages and Docker images.')
-  expect(body.index('**What changes**')).to be < body.index('**Where to look**'), 'expected the changes before reading pointers'
-end
-
-Then('its reading guide should keep files in change order') do
-  body = Abgleich.github.replies.last.fetch(:body)
-  paths = ['.circleci/config.yml', 'Makefile', 'scripts/coverage\\-workspace']
-  paths.each do |path|
-    expect(body).to include("- [#{path}]"), "expected a bulleted reading pointer for #{path}"
-  end
-  paths.each_cons(2) do |earlier, later|
-    expect(body.index(earlier)).to be < body.index(later), "expected #{earlier} before #{later} in reading order"
-  end
-end
-
-Then('its analysis details should stay collapsed') do
-  body = Abgleich.github.replies.last.fetch(:body)
-  expect(body.index('**Where to look**')).to be < body.index('<details>'), 'expected routine details after the reading guide'
-  expect(body.index('**🔖 Commit:**')).to be > body.index('<details>'), 'expected the commit inside the collapsed details'
-  expect(body).to include("<summary>🔎 Summary details</summary>\n", '**🔖 Commit:**', 'not executed.', '</details>')
+  revision = Abgleich.github.pull_state('contribution').dig(:head, :sha)
+  id = @comment_event.fetch(:comment).fetch('id')
+  expected = format("#{markdown}\n", revision:, request_id: id)
+  expect(body).to eq(expected)
   File.write('reports/summary-preview.md', body)
 end
 

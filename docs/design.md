@@ -7,8 +7,21 @@ remote access, and response validation. [`cmd`](../internal/cmd/module.go) compo
 modules. Package docs describe [cleanup](../internal/cleanup/doc.go), [help](../internal/help/doc.go),
 [status](../internal/status/doc.go), [summaries](../internal/summarise/doc.go),
 [code reviews](../internal/review/code/doc.go),
-[security reviews](../internal/review/security/doc.go), and
-[test reviews](../internal/review/test/doc.go).
+[security reviews](../internal/review/security/doc.go),
+[test reviews](../internal/review/test/doc.go), and
+[release diagnosis](../internal/diagnose/release/doc.go).
+
+[`diagnose`](../internal/diagnose/doc.go) composes the release command,
+its independent job, and optional Einblick access. `diagnose/release` owns
+Infraops release identity and evidence selection. It compares the manifest at
+the merge SHA and its first parent and reads deployment evidence at the merge
+SHA. It rechecks command consent before external
+lookup, inference, and publication, filters Einblick logs to the deployed version,
+and renders verified facts and any supported AI assessment. Diagnosis commands
+share packages under `diagnose/internal`. [Pulumi](../internal/diagnose/internal/pulumi/doc.go) and
+[CircleCI](../internal/diagnose/internal/circleci/doc.go) read deployment status
+from GitHub. [Telemetry](../internal/diagnose/internal/telemetry/doc.go) owns
+the Einblick RPC and HTTP pool.
 
 [`review`](../internal/review/doc.go) composes the code, security, and test feature modules
 and their configuration, and registers `/ab review`. Every enabled command
@@ -38,7 +51,7 @@ across features.
 - [`threads`](../internal/review/internal/threads/doc.go) reconciles outdated
   threads within the feature's scheduled run after the manual queue drains.
 
-Reviews, summaries, help, status, and automerge use `commands.Authorizer` to re-read
+Comment handlers use `commands.Authorizer` to re-read
 human commands and current permissions. Each feature owns its eligibility
 criteria and chooses when to recheck consent.
 
@@ -46,7 +59,7 @@ AI features embed `ai.ModelConfig` for provider, model, and effort selection.
 `ai.Registry` constructs named connections and resolves each feature's selection
 at startup. The [OpenAI adapter](../internal/ai/internal/openai/doc.go) owns the
 Responses API protocol and SDK. The registry and adapter share generation types
-that summaries and reviews access through `ai`.
+that summaries, reviews, and release diagnosis access through `ai`.
 Each connection owns its credentials and HTTP client; features retain their
 instructions, source authorization, and generation deadlines.
 
@@ -94,7 +107,8 @@ queue behavior.
 
 ## 💬 Comment commands
 
-Accepted commands share `github.Service`; summary and review processing run independently.
+Accepted commands share `github.Service`. Summary, review, and release diagnosis
+processing run independently.
 
 ```mermaid
 sequenceDiagram
@@ -112,7 +126,7 @@ sequenceDiagram
     F->>G: Re-read comment and PR<br/>Check permissions
     alt /ab help, /ab automerge, or /ab status
         F->>G: Add automerge label or publish help/status reply
-    else /ab summarise, /ab review, /ab review code, /ab review security, or /ab review test
+    else /ab summarise, /ab review, /ab review code, /ab review security, /ab review test, or /ab diagnose release
         F->>F: Queue request in memory
         opt /ab review, /ab review code, /ab review security, or /ab review test
             F->>S: Wake the existing review job

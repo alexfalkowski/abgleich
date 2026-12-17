@@ -4,11 +4,18 @@ module Abgleich
   # CI evidence is fetched over the same authenticated GitHub boundary.
   class GitHubService
     get '/repos/:owner/:repository/commits/:sha/status' do
-      ci_result(:statuses)
+      ci_result(:statuses).to_json
+    end
+
+    get '/repos/:owner/:repository/commits/:sha/statuses' do
+      sha = params.fetch('sha')
+      status_list = ci_result(:statuses)
+      Abgleich.github.observe_release_status(sha)
+      status_list[:statuses].to_json
     end
 
     get '/repos/:owner/:repository/commits/:sha/check-runs' do
-      ci_result(:checks)
+      ci_result(:checks).to_json
     end
 
     private
@@ -18,9 +25,9 @@ module Abgleich
       fail_ci_observation(kind, page)
       result, more = Abgleich.github.ci_response(params.fetch('sha'), kind, page)
       kind == :statuses ? corrupt_ci_statuses(result) : corrupt_ci_checks(result)
-      link_ci_page(kind, page) if more
+      link_ci_page(page) if more
       change_ci_snapshot if kind == :checks
-      result.to_json
+      result
     end
 
     def fail_ci_observation(kind, page)
@@ -29,11 +36,8 @@ module Abgleich
       halt 503 if failure == "#{kind} page" && page > 1
     end
 
-    def link_ci_page(kind, page)
-      endpoint = kind == :statuses ? 'status' : 'check-runs'
-      repository = "#{params.fetch('owner')}/#{params.fetch('repository')}"
-      url = "http://localhost:11001/github/repos/#{repository}/commits/#{params.fetch('sha')}/#{endpoint}?page=#{page + 1}"
-      headers 'Link' => "<#{url}>; rel=\"next\""
+    def link_ci_page(page)
+      headers 'Link' => "<http://localhost:11001#{request.script_name}#{request.path_info}?page=#{page + 1}>; rel=\"next\""
     end
 
     def change_ci_snapshot

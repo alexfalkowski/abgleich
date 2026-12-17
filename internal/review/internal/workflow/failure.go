@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"github.com/alexfalkowski/abgleich/internal/ai"
+	"github.com/alexfalkowski/abgleich/internal/markdown"
 	"github.com/alexfalkowski/abgleich/internal/review/internal/history"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
@@ -87,7 +88,7 @@ func (c *Command) failureReply(task *reviewTask, stage failureStage, err error) 
 		failure.Reason, failure.Recovery = provider.Reason, provider.Recovery
 	}
 
-	return render("failure.md.tmpl", failure)
+	return markdown.Render(reviewTemplates, "failure.md.tmpl", failure)
 }
 
 // reportFailure preserves the operation error and skips feedback after cancellation.

@@ -12,9 +12,11 @@ If you have write or admin access, post a new PR comment containing only the com
 | 🔬 Review code | `/ab review code` | Checks correctness and regressions in the proposed changes. |
 | 🛡️ Review security | `/ab review security` | Checks for security issues introduced or worsened by the changes. |
 | 🧪 Review tests | `/ab review test` | Checks whether tests cover changed behavior. |
+| 🩺 Diagnose a release | `/ab diagnose release` | Explains deployment evidence for a merged Infraops application release when configured. |
 
-Look for replies and completed reviews in this PR's **Conversation** tab. AI commands require the corresponding feature to be enabled and an open, non-draft PR with both branches in this repository.
+Look for replies and completed reviews in this PR's **Conversation** tab. Summaries and reviews require the corresponding feature and an open, non-draft PR with both branches in this repository. Release diagnosis requires an opted-in Infraops release PR merged to `master`.
 
 > [!WARNING]
 > - 🏷️ **Auto-merge can merge this PR.** To withdraw label-based automation, remove `automerge` and disable any active auto-merge in GitHub.
-> - ✏️ **Leave command comments unedited.** Editing a summary or review request can cancel queued or running work.
+> - ✏️ **Leave command comments unedited.** Editing an AI command can cancel queued or running work.
+> - 🩺 **Release diagnosis shares selected deployment facts with the configured AI provider.** When Einblick is configured, the provider also receives the version-matched error count and messages. The diagnosis is visible to anyone who can read the PR.

@@ -6,6 +6,7 @@ import (
 	"github.com/alexfalkowski/abgleich/internal/cleanup"
 	"github.com/alexfalkowski/abgleich/internal/commands"
 	"github.com/alexfalkowski/abgleich/internal/config"
+	"github.com/alexfalkowski/abgleich/internal/diagnose"
 	"github.com/alexfalkowski/abgleich/internal/github"
 	"github.com/alexfalkowski/abgleich/internal/health"
 	"github.com/alexfalkowski/abgleich/internal/help"
@@ -33,6 +34,7 @@ var Module = signal.Module(
 	ai.Module,
 	review.Module,
 	summarise.Module,
+	diagnose.Module,
 	http.Module,
 	scheduler.Module,
 	health.Module,

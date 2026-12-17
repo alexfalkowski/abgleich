@@ -81,6 +81,6 @@ func (f *Factory) NewCommand(profile ReviewProfile) (*Command, error) {
 // Initial consent and PR eligibility are shared within this delivery; each job
 // independently rechecks them before source access and publication.
 // A pending review requested by a different comment declines the entire request.
-func (f *Factory) Handle(ctx context.Context, event *github.IssueCommentEvent) (bool, error) {
+func (f *Factory) Handle(ctx context.Context, event *github.IssueCommentEvent) error {
 	return f.admission.handle(ctx, event, ReviewCommand, f.commands)
 }

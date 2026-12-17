@@ -14,7 +14,31 @@ Feature: Validate and place review findings
       | path      | line | side  |
       | main.go   | 2    | RIGHT |
       | worker.go | 2    | LEFT  |
-    And each inline finding should separate its title, trigger, impact, and suggested fix
+    And the inline finding on "main.go" is:
+      """markdown
+      🐛 **P1 · Preserve successful work**
+
+      🔎 **Trigger:** When work succeeds.
+
+      💥 **Impact:** The updated result loses successful work.
+
+      🛠️ **Suggested fix:** Preserve its successful result.
+
+      Finding `%{finding_id}`
+      """
+    And the inline finding on "worker.go" is:
+      """markdown
+      🐛 **P2 · Restore the guard**
+
+      🔎 **Trigger:** When work succeeds.
+
+      💥 **Impact:** The removed guard allowed successful work.
+
+      🛠️ **Suggested fix:** Preserve its successful result.
+
+      Finding `%{finding_id}`
+      """
+    And the inline findings have distinct IDs
     And no successful review should be posted as an ordinary comment
 
   @codereview

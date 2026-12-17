@@ -57,6 +57,17 @@ module Abgleich
       @completed_review_requests = Abgleich.openai.requests.length
     end
 
+    def backdate_review(event)
+      earlier = Time.iso8601(event.fetch(:comment).fetch('created_at')) - 1
+      Abgleich.github.change_native_review(:submitted_at, earlier.iso8601)
+    end
+
+    def redact_earlier_finding
+      comments = Abgleich.github.native_reviews.last.fetch(:comments)
+      comments.first[:body] = 'Finding text removed by a maintainer.'
+      Abgleich.github.change_native_review(:comments, comments)
+    end
+
     def wait_for_requested_review(kind, event)
       request = "#issuecomment-#{event.fetch(:comment).fetch('id')}"
       review = nil

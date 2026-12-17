@@ -1,3 +1,3 @@
-// Package markdown escapes text for GitHub comments and reviews. Callers choose
-// whether bare links remain active; feature packages own their templates.
+// Package markdown renders templates, escapes text, and formats result markers
+// for GitHub comments and reviews. Feature packages own their templates and marker identities.
 package markdown

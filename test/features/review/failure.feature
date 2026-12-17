@@ -20,6 +20,51 @@ Feature: Explain failed reviews
     Then code review collection should fail before sharing source
     And the job error should identify the review request at "Source collection"
 
+  @codereview
+  Scenario: Explain invalid AI credentials with folded diagnostics
+    Given AI code reviews are configured for this repository
+    And a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And the AI provider rejects the review because of "invalid credentials"
+    When a maintainer with "write" access comments "/ab review code"
+    Then the code review should fail without publishing findings
+    And the review failure comment is:
+      """markdown
+      ### ❌ Abgleich code review
+
+      **Code review failed:** The AI provider rejected its credentials.
+
+      **🛠️ Recovery:** Check the configured AI credentials and restart the worker after replacing them.
+
+      Post a new `/ab review code` request after recovery.
+
+      <details>
+      <summary>🔎 Failure details</summary>
+
+      - **📍 Stage:** AI generation
+      - [💬 Code review request](#issuecomment-%{request_id})
+      - **🔖 Head:** `%{head}`
+      - **🔖 Base:** `%{base}`
+      - **🧠 Model:** test\-review
+      - **📊 Tokens:** Unavailable for this failed attempt.
+      - **🔌 Provider:** openai
+        - **🔢 Provider turn:** 1
+        - **🌐 HTTP status:** 401
+        - **🏷️ Provider code:** invalid\_api\_key
+        - **🧩 Provider type:** authentication\_error
+        - **🆔 Provider request ID:** req\_0123456789abcdef0123456789abcdef
+
+      </details>
+      """
+    And the job error should identify the review request at "AI generation"
+    And the provider failure diagnostics should be:
+      | http_status         | 401                  |
+      | provider_code       | invalid_api_key      |
+      | provider_type       | authentication_error |
+      | provider_request_id | known                |
+    And provider error contents should remain private
+    And exactly 1 request should reach the AI service
+    And its failure comment should be posted once
+
   Scenario Outline: Explain a rejected provider request without exposing its contents
     Given AI <kind> reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
@@ -41,7 +86,6 @@ Feature: Explain failed reviews
     Examples:
       | kind | command     | problem                  | reason                   | status | code                      | type                  | attempts |
       | code | review code | rate limiting            | rate limited             | 429    | rate_limit_exceeded       | rate_limit_error      | 2        |
-      | code | review code | invalid credentials      | rejected its credentials | 401    | invalid_api_key           | authentication_error  | 1        |
       | code | review code | insufficient quota       | quota or spending limit  | 429    | insufficient_quota        | insufficient_quota    | 1        |
       | code | review code | too much source          | context window           | 400    | context_length_exceeded   | invalid_request_error | 1        |
       | code | review code | invalid reasoning state  | encrypted reasoning      | 400    | invalid_encrypted_content | invalid_request_error | 1        |

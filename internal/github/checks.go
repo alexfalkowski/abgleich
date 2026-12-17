@@ -1,6 +1,8 @@
 package github
 
 import (
+	"encoding/hex"
+
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
 	"github.com/alexfalkowski/go-service/v3/strings"
@@ -15,6 +17,9 @@ const StatusFailure = "failure"
 
 // StatusError identifies a completed commit status reporting an error.
 const StatusError = "error"
+
+// StatusPending identifies a commit status awaiting a result.
+const StatusPending = "pending"
 
 // CheckCompleted identifies a finished check run, independently of its conclusion.
 const CheckCompleted = "completed"
@@ -89,6 +94,71 @@ func (s *service) ListCommitStatuses(ctx context.Context, repo *Repository, sha 
 
 		opts.Page = response.NextPage
 	}
+}
+
+// FindCommitStatus reads individual statuses in GitHub's newest-first order.
+func (s *service) FindCommitStatus(ctx context.Context, repo *Repository, sha, name string) (*CommitStatus, error) {
+	if !validStatusQuery(sha, name) {
+		return nil, errors.New("github: commit status lookup requires a commit SHA and context")
+	}
+
+	opts := &github.ListOptions{Page: 1, PerPage: pageSize}
+	seen := make(map[int64]bool)
+	owner, repository := repo.GetOwner().GetLogin(), repo.GetName()
+	expectedURL := strings.ToLower(strings.Concat(s.client.Installation().BaseURL(), "repos/", owner, "/", repository, "/statuses/", sha))
+
+	for {
+		page, response, err := s.client.Installation().Repositories.ListStatuses(ctx, owner, repository, sha, opts)
+		if err != nil {
+			return nil, errors.Prefix("github: commit status lookup", err)
+		}
+		if err := validateIndividualStatusPage(page, response, opts); err != nil {
+			return nil, err
+		}
+
+		status, err := matchingStatus(page, seen, name, expectedURL)
+		if status != nil || err != nil {
+			return status, err
+		}
+
+		if response.NextPage == 0 {
+			return nil, nil
+		}
+		opts.Page = response.NextPage
+	}
+}
+
+func validStatusQuery(sha, name string) bool {
+	_, err := hex.DecodeString(sha)
+	return err == nil && len(sha) == 40 && !strings.IsEmpty(name)
+}
+
+func validateIndividualStatusPage(page []*CommitStatus, response *github.Response, opts *github.ListOptions) error {
+	if response == nil || page == nil || len(page) > opts.PerPage {
+		return errors.New("github: commit status lookup returned an incomplete page")
+	}
+	if response.NextPage != 0 && (response.NextPage != opts.Page+1 || len(page) == 0) {
+		return errors.New("github: commit status lookup returned invalid pagination")
+	}
+	return nil
+}
+
+func matchingStatus(page []*CommitStatus, seen map[int64]bool, name, expectedURL string) (*CommitStatus, error) {
+	for _, status := range page {
+		id := status.GetID()
+		if id <= 0 || seen[id] || strings.IsAnyEmpty(status.GetContext(), status.GetState()) {
+			return nil, errors.New("github: commit status lookup returned incomplete or duplicate identity")
+		}
+		seen[id] = true
+
+		if status.GetContext() == name {
+			if location := status.GetURL(); !strings.IsEmpty(location) && strings.ToLower(location) != expectedURL {
+				return nil, errors.New("github: commit status lookup returned mismatched identity")
+			}
+			return status, nil
+		}
+	}
+	return nil, nil
 }
 
 func validateCheckPage(page *github.ListCheckRunsResults, sha string, seen map[int64]bool) error {

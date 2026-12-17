@@ -2,6 +2,7 @@ package summarise
 
 import (
 	"github.com/alexfalkowski/abgleich/internal/ai"
+	"github.com/alexfalkowski/abgleich/internal/markdown"
 	"github.com/alexfalkowski/go-service/v3/net/url"
 	"github.com/alexfalkowski/go-service/v3/strings"
 )
@@ -16,7 +17,7 @@ func reply(task *summaryTask, completion *ai.Completion, files []changedFile) (s
 	text, locations := summaryLocations(text, files, task.repository.GetFullName(), task.pullRequest.GetHead().GetSHA())
 	text, changes := summaryChanges(text)
 
-	return render("summary.md.tmpl", summaryComment{
+	return markdown.Render(summaryTemplates, "summary.md.tmpl", summaryComment{
 		Completion:       completion,
 		HeadSHA:          task.pullRequest.GetHead().GetSHA(),
 		CommandCommentID: task.commandComment.GetID(),

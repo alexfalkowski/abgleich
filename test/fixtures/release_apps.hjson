@@ -1,0 +1,17 @@
+{
+  version: 1.0.0
+  applications: [
+    {
+      id: 496ab7fb-b0e5-4ae3-a51a-314d6538d14a
+      name: %{application}
+      namespace: lean
+      version: %{version}
+      domain: example.invalid
+      # manifest-context-sensitive-text
+    }
+    {
+      name: another-app
+      version: %{other_version}
+    }
+  ]
+}

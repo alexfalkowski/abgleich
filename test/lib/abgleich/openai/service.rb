@@ -57,6 +57,14 @@ module Abgleich
       Limits: image.png has no patch. @everyone [details](https://untrusted.invalid)
     TEXT
 
+    RELEASE_UPDATE_STEP = 'Open the Pulumi update for the latest rollout details.'
+
+    RELEASE_DIAGNOSES = {
+      'configuration error' => ['The released service rejected the configuration key queries.concurrency.',
+                                'Compare the deployed configuration with the fields supported by the released version.'],
+      'missing release next step' => ['The released service rejected the configuration key queries.concurrency.', '']
+    }.freeze
+
     CACHE_USAGE = {
       'cached usage' => { cached_tokens: 20, cache_write_tokens: 0 },
       'cache writes' => { cached_tokens: 20, cache_write_tokens: 30 },
@@ -104,6 +112,7 @@ module Abgleich
 
       output = payload.fetch('model') == 'test-review' ? review_output(payload, mode) : SUMMARY
       output = review_output(payload, mode) if %w[test-security test-quality].include?(payload.fetch('model'))
+      output = release_diagnosis(mode) if payload.fetch('model') == 'test-diagnosis'
       case mode
       when 'hostile prose' then output = SUMMARY_WITH_HOSTILE_PROSE
       when 'ci workflow' then output = SUMMARY_OF_CI_WORKFLOW
@@ -119,6 +128,14 @@ module Abgleich
     end
 
     private
+
+    def release_diagnosis(mode)
+      return '{' if mode == 'malformed release assessment'
+
+      fallback = ['The linked Pulumi check records the stack update outcome.', RELEASE_UPDATE_STEP]
+      summary, next_step = RELEASE_DIAGNOSES.fetch(mode, fallback)
+      { summary:, next_step: }.to_json
+    end
 
     def stalled_rejection(mode)
       status, delay = mode.end_with?('a long rate limit') ? [429, '61'] : [401, '2']

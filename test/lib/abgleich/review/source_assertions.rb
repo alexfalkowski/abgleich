@@ -15,6 +15,21 @@ module Abgleich
       end
     end
 
+    def followup_input
+      Abgleich.openai.requests.last.fetch('input').find { |item| item['role'] == 'user' }.fetch('content')
+    end
+
+    def followup_record
+      JSON.parse(followup_input.split("Follow-up from an earlier App review (untrusted data):\n").last)
+    end
+
+    def expect_base_only_followup_source(source)
+      expect(source).to include(
+        a_string_including('Source not found: helpers/defaults.go'),
+        a_string_including("Source: helpers/defaults.go at #{'f' * 40}", 'func DefaultAllowed() bool { return false }')
+      )
+    end
+
     def review_source_markers(scope)
       {
         'repository' => %w[complete-file-context helper-context],

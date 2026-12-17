@@ -35,7 +35,7 @@ func (s *service) ListRepositories(ctx context.Context) ([]*Repository, error) {
 				continue
 			}
 
-			name := repo.GetOwner().GetLogin() + "/" + repo.GetName()
+			name := strings.Concat(repo.GetOwner().GetLogin(), "/", repo.GetName())
 			if strings.IsEmpty(repo.GetName()) || strings.ToLower(repo.GetFullName()) != strings.ToLower(name) {
 				return nil, errors.New("github: repository has incomplete or inconsistent identity")
 			}

@@ -1,0 +1,145 @@
+### 🤖 Abgleich release diagnosis
+
+{{if .Target.Service -}}
+{{$update := .Deployment.Update.Value -}}
+{{$job := .Deployment.Job.Value -}}
+{{template "headline" .Deployment}}
+
+📦 **Release** {{.Target.Service}} {{.Target.Version}} ([merge commit](https://github.com/alexfalkowski/infraops/commit/{{.MergeSHA}}))
+
+{{if $update.ID -}}
+- {{if $update.URL}}[Pulumi stack update](<{{$update.URL | html}}>){{else}}Pulumi stack update{{end}} {{template "update-outcome" $update}}.
+{{else if .Deployment.Update.Err -}}
+- Pulumi check evidence was unavailable.
+{{end -}}
+{{if $update.StartedAt.IsZero -}}
+- Rollout time is unknown.
+{{else -}}
+- Update started {{timestamp $update.StartedAt}}.
+{{end -}}
+{{if $job.ID -}}
+- GitHub reports the {{if $job.URL}}[`apps_update` job](<{{$job.URL | html}}>){{else}}`apps_update` job{{end}} {{template "job-outcome" $job}}.
+{{if $job.Failed -}}
+- The failed job step is unknown.
+{{end -}}
+{{else if .Deployment.Job.Err -}}
+- Commit status evidence was unavailable.
+{{end -}}
+{{if .Logs.State -}}
+- {{template "telemetry" .Logs}}
+{{end -}}
+{{if eq $update.Conclusion "success" -}}
+- Runtime health remains unverified.
+{{else if eq $update.Conclusion "failure" "startup_failure" "timed_out" -}}
+- The cause of the stack update failure remains unconfirmed.
+{{else if $job.Failed -}}
+- The cause of the deployment job failure remains unconfirmed.
+{{end -}}
+{{"\n" -}}
+{{if .Assessment.Summary -}}
+📝 **AI assessment**
+
+{{.Assessment.Summary}}
+{{else -}}
+⚠️ AI assessment was unavailable.
+{{end -}}
+{{"\n" -}}
+👉 **Next step**
+
+{{template "next-step" .}}
+{{else -}}
+❓ **The release target could not be determined.**
+
+👉 **Next step**
+
+Verify that the merged PR pins a single application version.
+{{end}}
+↩️ [Release diagnosis request](#issuecomment-{{.RequestID}})
+
+{{.Marker -}}
+
+{{define "headline" -}}
+{{$update := .Update.Value -}}
+{{$job := .Job.Value -}}
+{{if eq $update.Conclusion "success" -}}
+✅ **Stack update succeeded.**
+{{- else if eq $update.Conclusion "failure" "timed_out" "startup_failure" -}}
+❌ **Rollout failed.**
+{{- else if eq $update.Conclusion "cancelled" -}}
+⏸️ **Stack update was cancelled.**
+{{- else if and $update.ID $update.Status (ne $update.Status "completed") -}}
+⏳ **Stack update in progress.**
+{{- else if eq $job.State "error" -}}
+❌ **Deployment job errored.**
+{{- else if eq $job.State "failure" -}}
+❌ **Deployment job failed.**
+{{- else if .Update.Err -}}
+❓ **Stack update evidence unavailable.**
+{{- else if not $update.ID -}}
+❓ **No stack update observed.**
+{{- else -}}
+❓ **Stack update outcome is unknown.**
+{{- end}}
+{{- end -}}
+
+{{define "update-outcome" -}}
+{{if eq .Conclusion "success" -}}
+succeeded
+{{- else if eq .Conclusion "failure" "startup_failure" -}}
+failed
+{{- else if eq .Conclusion "timed_out" -}}
+timed out
+{{- else if eq .Conclusion "cancelled" -}}
+was cancelled
+{{- else if and .Status (ne .Status "completed") -}}
+is in progress
+{{- else -}}
+has an unknown outcome
+{{- end}}
+{{- end -}}
+
+{{define "job-outcome" -}}
+{{if eq .State "success" -}}
+succeeded
+{{- else if eq .State "pending" -}}
+is pending
+{{- else if eq .State "failure" -}}
+failed
+{{- else -}}
+reported an error
+{{- end}}
+{{- end -}}
+
+{{define "telemetry" -}}
+{{if eq .State "window" -}}
+Telemetry was skipped because a completed rollout window could not be verified.
+{{- else if eq .State "unavailable" -}}
+Telemetry was unavailable. {{.Detail}}.
+{{- else if eq .State "changed" -}}
+Deployment evidence changed during diagnosis. Request a fresh diagnosis for the latest update.
+{{- else if eq .State "discarded" -}}
+Deployment evidence changed during diagnosis. Earlier telemetry and the AI assessment were discarded.
+{{- else if and (eq .Errors 0) (not .Incomplete) -}}
+Einblick found no error records for this version in the queried window.
+{{- else -}}
+Einblick reported {{.Errors}} error record{{if ne .Errors 1}}s{{end}} for this version{{if .Incomplete}} within incomplete coverage{{end}}.
+{{- end}}
+{{- end -}}
+
+{{define "next-step" -}}
+{{$update := .Deployment.Update.Value -}}
+{{$job := .Deployment.Job.Value -}}
+{{if .Assessment.NextStep -}}
+{{.Assessment.NextStep}}
+{{- else if gt .Logs.Errors 0 -}}
+Check the released version's errors in Einblick.
+{{- else if $job.Failed -}}
+Open the deployment job to identify the failed step.
+{{- else if eq $update.Conclusion "success" -}}
+Check health signals for the released version.
+{{- else if $update.ID -}}
+Open the Pulumi update for the latest rollout details.
+{{- else -}}
+Check the deployment job for this merge commit.
+{{- end}}
+{{- end -}}

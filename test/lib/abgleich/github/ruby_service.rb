@@ -64,11 +64,17 @@ module Abgleich
     private
 
     def source_project_paths(revision)
+      return [GitHubRepository::Releases::RELEASE_PATH] if Abgleich.github.release_manifest(revision)
+
       if Abgleich.github.failure == 'source spread across nested directories'
         return %w[main.go worker.go test.go helpers helpers/nested helpers/nested/guard.go helpers/nested/deeper
                   helpers/nested/deeper/guard.go helpers-other helpers-other/guard.go go.mod go.sum]
       end
 
+      source_language_paths(revision)
+    end
+
+    def source_language_paths(revision)
       go = review_source_paths(%w[main.go worker.go test.go helpers helpers/guard.go go.mod go.sum], revision)
       go |= Abgleich.github.summary_paths if ['large review', 'test review'].include?(Abgleich.github.file_mode)
       ruby = %w[lib/worker.rb Gemfile Gemfile.lock features/worker.feature features/step_definitions/worker_steps.rb]
@@ -113,6 +119,7 @@ module Abgleich
     end
 
     def source_go_content(filename, revision)
+      return Abgleich.github.release_manifest(revision) if filename == GitHubRepository::Releases::RELEASE_PATH
       return '' if filename == '.keep'
       return "\x00binary" if binary_base_file?(filename, revision)
 

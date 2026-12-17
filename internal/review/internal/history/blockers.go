@@ -39,17 +39,17 @@ func FindingDigest(body string) string {
 
 // ReadFollowup collects unresolved findings from the latest authenticated
 // record. Only an authorized reaction on the original inline finding dismisses it.
-func (r Reader) ReadFollowup(ctx context.Context, previous Previous) (*Followup, error) {
+func (s Session) ReadFollowup(ctx context.Context, previous Previous) (*Followup, error) {
 	if previous.snapshot == nil {
 		return nil, nil
 	}
 
 	// An unavailable original comment leaves its blocker unresolved.
-	comments, _ := r.readInlineComments(ctx, previous)
-	return r.followup(ctx, previous, comments)
+	comments, _ := s.readInlineComments(ctx, previous)
+	return s.followup(ctx, previous, comments)
 }
 
-func (r Reader) followup(ctx context.Context, previous Previous, comments map[int64][]*github.PullRequestComment) (*Followup, error) {
+func (s Session) followup(ctx context.Context, previous Previous, comments map[int64][]*github.PullRequestComment) (*Followup, error) {
 	snapshot := previous.snapshot
 	followup := &Followup{
 		ReviewID: previous.latest.GetID(), HeadSHA: snapshot.HeadSHA, BaseSHA: snapshot.BaseSHA,
@@ -64,7 +64,7 @@ func (r Reader) followup(ctx context.Context, previous Previous, comments map[in
 		blocker := Blocker{ID: ref.ID}
 		if ref.Inline {
 			comment := inlineComment(ref, comments[ref.ReviewID])
-			evidence, dismissed, err := r.readInlineEvidence(ctx, comment)
+			evidence, dismissed, err := s.readInlineEvidence(ctx, comment)
 			if err != nil {
 				return nil, err
 			}
@@ -85,7 +85,7 @@ func (r Reader) followup(ctx context.Context, previous Previous, comments map[in
 	return followup, nil
 }
 
-func (r Reader) readInlineComments(ctx context.Context, previous Previous) (map[int64][]*github.PullRequestComment, error) {
+func (s Session) readInlineComments(ctx context.Context, previous Previous) (map[int64][]*github.PullRequestComment, error) {
 	comments := make(map[int64][]*github.PullRequestComment)
 	for _, ref := range previous.snapshot.Blockers {
 		if ref.Inline && !strings.IsEmpty(ref.Digest) {
@@ -96,7 +96,7 @@ func (r Reader) readInlineComments(ctx context.Context, previous Previous) (map[
 	for _, review := range previous.assessments {
 		id := review.GetID()
 		if _, needed := comments[id]; needed {
-			roots, err := r.github.ListAppReviewComments(ctx, r.repository, r.pull, review)
+			roots, err := s.github.ListAppReviewComments(ctx, s.repository, s.pull, review)
 			if err != nil {
 				failures = errors.Join(failures, err)
 				continue
@@ -107,11 +107,11 @@ func (r Reader) readInlineComments(ctx context.Context, previous Previous) (map[
 	return comments, failures
 }
 
-func (r Reader) readInlineEvidence(ctx context.Context, comment *github.PullRequestComment) (string, bool, error) {
+func (s Session) readInlineEvidence(ctx context.Context, comment *github.PullRequestComment) (string, bool, error) {
 	if comment == nil {
 		return strings.Empty, false, nil
 	}
-	dismissed, err := r.github.HasAuthorizedThumbsDown(ctx, r.repository, comment)
+	dismissed, err := s.github.HasAuthorizedThumbsDown(ctx, s.repository, comment)
 	return strings.TrimSpace(comment.GetBody()), dismissed, err
 }
 

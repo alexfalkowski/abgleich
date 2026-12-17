@@ -25,80 +25,83 @@ type Command struct {
 }
 
 // Handle re-reads the comment, permissions, and PR state before requesting a
-// label. It returns true for accepted or already-enabled automation. The shared
+// label. It accepts requests even when automation is already enabled. The shared
 // dispatcher owns command selection, installation validation, and feedback.
-func (c *Command) Handle(ctx context.Context, event *github.IssueCommentEvent) (bool, error) {
+func (c *Command) Handle(ctx context.Context, event *github.IssueCommentEvent) error {
 	repo, err := c.github.GetRepository(ctx, event.GetRepo())
 	if err != nil {
-		return false, err
+		return err
 	}
 
 	pull, err := c.github.GetPullRequest(ctx, repo, event.GetIssue().GetNumber())
 	if err != nil {
-		return false, err
+		return err
 	}
 
 	if !c.eligibleForCommand(repo, pull) {
-		return false, nil
+		return commands.ErrDeclined
 	}
 
 	comment, err := c.authorizer.Authorize(ctx, autoMergeCommand, repo, pull.GetNumber(), event.GetComment())
-	if err != nil || comment == nil {
-		return false, err
+	if err != nil {
+		return err
+	}
+	if comment == nil {
+		return commands.ErrDeclined
 	}
 
 	if automationAlreadyRequested(pull) {
-		return true, nil
+		return nil
 	}
 
 	events, err := c.github.ListPullRequestAutomationEvents(ctx, pull)
 	if err != nil {
-		return false, err
+		return err
 	}
 
 	if !commandAuthorizesAutoMerge(events, comment.GetCreatedAt().Time) {
-		return false, nil
+		return commands.ErrDeclined
 	}
 
 	return c.addLabel(ctx, repo, pull, comment)
 }
 
-func (c *Command) addLabel(ctx context.Context, repo *github.Repository, pull *github.PullRequest, comment *github.IssueComment) (bool, error) {
+func (c *Command) addLabel(ctx context.Context, repo *github.Repository, pull *github.PullRequest, comment *github.IssueComment) error {
 	currentRepo, err := c.github.GetRepository(ctx, repo)
 	if err != nil {
-		return false, err
+		return err
 	}
 
 	current, err := c.github.GetPullRequest(ctx, currentRepo, pull.GetNumber())
 	if err != nil {
-		return false, err
+		return err
 	}
 
 	if !c.eligibleForCommand(currentRepo, current) {
-		return false, nil
+		return commands.ErrDeclined
 	}
 
 	if !c.github.IsSamePullRequest(current, pull) {
-		return false, commands.ErrPullRequestChanged
+		return commands.ErrPullRequestChanged
 	}
 
 	if automationAlreadyRequested(current) {
-		return true, nil
+		return nil
 	}
 
-	if current, err := c.authorizer.Authorize(ctx, autoMergeCommand, currentRepo, current.GetNumber(), comment); err != nil || current == nil {
-		return false, err
+	currentComment, err := c.authorizer.Authorize(ctx, autoMergeCommand, currentRepo, current.GetNumber(), comment)
+	if err != nil {
+		return err
+	}
+	if currentComment == nil {
+		return commands.ErrDeclined
 	}
 
 	if err := ctx.Err(); err != nil {
-		return false, err
+		return err
 	}
 
-	if err := c.github.AddLabel(ctx, currentRepo, current.GetNumber(), strategy.AutoMergeLabel); err != nil {
-		return false, err
-	}
-
-	return true, nil
+	return c.github.AddLabel(ctx, currentRepo, current.GetNumber(), strategy.AutoMergeLabel)
 }
 
 func (c *Command) eligibleForCommand(repo *github.Repository, pull *github.PullRequest) bool {

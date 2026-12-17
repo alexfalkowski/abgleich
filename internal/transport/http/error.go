@@ -10,8 +10,8 @@ import (
 )
 
 func (h *Handler) error(err error) error {
-	if errors.Is(err, commands.ErrCommandInProgress) {
-		return status.Error(http.StatusServiceUnavailable, commands.ErrCommandInProgress.Error())
+	if errors.Is(err, commands.ErrInProgress) {
+		return status.Error(http.StatusServiceUnavailable, commands.ErrInProgress.Error())
 	}
 
 	if errors.Is(err, commands.ErrWriteAccessRequired) {

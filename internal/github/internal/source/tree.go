@@ -19,10 +19,21 @@ const (
 	modeExecutable = "100755"
 )
 
+// IsRegularSourceFile reports whether an entry identifies a regular-file blob.
+// Directories, symlinks, and submodules are not regular-file blobs.
+func IsRegularSourceFile(entry *github.TreeEntry) bool {
+	return entry.GetType() == TreeBlob && (entry.GetMode() == modeRegular || entry.GetMode() == modeExecutable)
+}
+
+// IsSubmodule identifies a gitlink; its SHA pins a commit in another repository.
+func IsSubmodule(entry *github.TreeEntry) bool {
+	return entry.GetType() == "commit" && entry.GetMode() == "160000"
+}
+
 // ListSourceFiles reads a complete recursive tree at revision, preserving
 // nonregular entries as metadata. Truncated trees, invalid or duplicate paths,
 // and missing regular-file blob identities return an error.
-func (s *remoteReader) ListSourceFiles(ctx context.Context, repo *github.Repository, revision string) ([]*github.TreeEntry, error) {
+func (s *remoteAccess) ListSourceFiles(ctx context.Context, repo *github.Repository, revision string) ([]*github.TreeEntry, error) {
 	if strings.IsEmpty(revision) {
 		return nil, errors.New("github: source revision missing")
 	}
@@ -34,17 +45,6 @@ func (s *remoteReader) ListSourceFiles(ctx context.Context, repo *github.Reposit
 	}
 
 	return sourceFiles(tree)
-}
-
-// IsRegularSourceFile reports whether an entry identifies a regular-file blob.
-// Directories, symlinks, and submodules are not regular-file blobs.
-func IsRegularSourceFile(entry *github.TreeEntry) bool {
-	return entry.GetType() == TreeBlob && (entry.GetMode() == modeRegular || entry.GetMode() == modeExecutable)
-}
-
-// IsSubmodule identifies a gitlink; its SHA pins a commit in another repository.
-func IsSubmodule(entry *github.TreeEntry) bool {
-	return entry.GetType() == "commit" && entry.GetMode() == "160000"
 }
 
 func sourceFiles(tree *github.Tree) ([]*github.TreeEntry, error) {

@@ -220,9 +220,50 @@ Feature: Maintainer-requested summaries
     And the contribution contains "a CI workflow change"
     And the AI service explains the CI workflow change
     When a maintainer with "write" access comments "/ab summarise"
-    Then the summary should put the outcome and changes before its reading guide
-    And its reading guide should keep files in change order
-    And its analysis details should stay collapsed
+    Then the summary is:
+      """markdown
+      ### 🤖 Abgleich summary
+
+      CI now runs feature groups separately and combines their coverage before release.
+
+
+      📝 **What changes**
+
+      - Six feature groups have matching local commands.
+      - Coverage profiles stay isolated until aggregation.
+      - Deployment waits for both packages and Docker images.
+
+
+
+      🔎 **Where to look**
+
+      - [.circleci/config.yml](https://github.com/alexfalkowski/infraops/blob/%{revision}/.circleci/config.yml)\
+        follow the test groups through coverage and deployment.
+      - [Makefile](https://github.com/alexfalkowski/infraops/blob/%{revision}/Makefile)\
+        find the local command for each group.
+      - [scripts/coverage\-workspace](https://github.com/alexfalkowski/infraops/blob/%{revision}/scripts/coverage-workspace)\
+        see how coverage is kept separate between groups.
+
+
+
+
+      <details>
+      <summary>🔎 Summary details</summary>
+
+      **🔖 Commit:** `%{revision}`
+
+      **🧠 Model:** test\-summary
+
+      **🔌 Provider:** openai
+
+      **📊 Tokens:** 100 input (0 cached, 0 cache writes), 40 output including reasoning.
+
+      [💬 Summary request](#issuecomment-%{request_id})
+
+      **🔎 Scope:** PR metadata and changed-file patches returned by GitHub. Complete files were not retrieved; code and tests were not executed.
+
+      </details>
+      """
 
   Scenario Outline: Preserve an answer whose change list cannot be formatted
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"

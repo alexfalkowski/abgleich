@@ -11,9 +11,12 @@ Then('the App should post a help guide listing every command and its safeguards'
   body = replies.first.fetch(:body)
   expect(body).to start_with("### 🤖 Abgleich commands\n")
   commands = body.scan(%r{^\| [^|]+ \| `(/ab [a-z]+(?: [a-z]+)*)` \| [^|]+ \|$}).flatten
-  expect(commands).to match_array(['/ab help', '/ab status', '/ab automerge', '/ab summarise',
+  expect(commands).to match_array(['/ab help', '/ab status', '/ab automerge', '/ab summarise', '/ab diagnose release',
                                    '/ab review', '/ab review code', '/ab review security', '/ab review test'])
   expect(body).to include('disable any active auto-merge', 'Leave command comments unedited')
+  expect(body).to include('Release diagnosis shares selected deployment facts with the configured AI provider',
+                          'the version-matched error count and messages.',
+                          'The diagnosis is visible to anyone who can read the PR')
   expect_no_automation_mutations
 end
 

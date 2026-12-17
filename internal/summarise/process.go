@@ -6,7 +6,6 @@ import (
 	"github.com/alexfalkowski/abgleich/internal/ai"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
-	"github.com/alexfalkowski/go-service/v3/time"
 )
 
 const (
@@ -14,13 +13,7 @@ const (
 	failureMessage = "❌ Summary failed. Post a new /ab summarise request after recovery."
 )
 
-const (
-	summaryOutputTokens = 2048
-
-	// inferenceTimeoutDivisor limits inference to half the remaining job time,
-	// leaving time for final checks and publication.
-	inferenceTimeoutDivisor = 2
-)
+const summaryOutputTokens = 2048
 
 func (c *Command) process(ctx context.Context, task *summaryTask) error {
 	current, err := c.recheck(ctx, task)
@@ -37,11 +30,6 @@ func (c *Command) process(ctx context.Context, task *summaryTask) error {
 		return task.processingError("request recheck", err)
 	}
 
-	inferenceTimeout := time.Minute
-	if deadline, ok := ctx.Deadline(); ok {
-		inferenceTimeout = min(inferenceTimeout, time.Until(deadline)/inferenceTimeoutDivisor)
-	}
-
 	completion, err := c.provider.Generate(ctx, ai.Prompt{
 		Task:            summaryCommand,
 		Model:           c.config.Model,
@@ -49,7 +37,7 @@ func (c *Command) process(ctx context.Context, task *summaryTask) error {
 		Instructions:    instructions,
 		Input:           input,
 		MaxOutputTokens: summaryOutputTokens,
-		Timeout:         inferenceTimeout,
+		Timeout:         ai.InferenceTimeout(ctx),
 	})
 	if err != nil {
 		return task.processingError("AI generation", c.reportFailure(ctx, task, err))

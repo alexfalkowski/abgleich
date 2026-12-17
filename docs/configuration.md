@@ -46,8 +46,8 @@ transport:
 This runs merge automation; optional features and [defaults](#-defaults-and-validation)
 follow below.
 
-Set `github.client.endpoint` and the endpoint for each configured AI or review
-source client explicitly. Use HTTPS for remote hosts. Plain HTTP is accepted for
+Set `github.client.endpoint` and the endpoint for each configured AI, review source,
+or Einblick client explicitly. Use HTTPS for remote hosts. Plain HTTP is accepted for
 `localhost` and loopback addresses, such as the local test services.
 
 ## 🤖 GitHub App setup
@@ -55,8 +55,8 @@ source client explicitly. Use HTTPS for remote hosts. Plain HTTP is accepted for
 Register one App with **Contents**, **Pull requests**, and **Issues** permissions
 set to **read and write**; metadata read is automatic. These cover commands,
 scheduled automation, cleanup, summaries, and all review commands, including reactions,
-which require Issues write. For event-driven rebasing, also grant **Commit statuses: read** and
-**Checks: read** to inspect completion evidence.
+which require Issues write. For event-driven rebasing and release diagnosis, also
+grant **Commit statuses: read** and **Checks: read** to inspect commit checks and statuses.
 
 Install on all owned repositories to include future repositories automatically,
 or select them explicitly. Enable **Allow auto-merge** for merge automation and
@@ -211,6 +211,57 @@ Omitting `summarise` disables summary work and its job even if `ai` remains.
 Existing App permissions cover summaries. Read the
 [source-sharing notice](summaries.md#-ai-pull-request-summaries) before enabling them.
 
+## 🩺 Release diagnosis settings
+
+Configure [webhooks](#-comment-webhooks), a named [AI connection](#-ai-connections),
+and the [GitHub App read permissions](#-github-app-setup). Enable
+[`/ab diagnose release`](commands.md#-diagnose-an-infraops-release) explicitly for
+`alexfalkowski/infraops` and `apps/prod`.
+
+```yaml
+diagnose:
+  release:
+    repository: alexfalkowski/infraops
+    stack: apps/prod
+    provider: openai
+    model: gpt-6.1-sol
+    interval: 30s
+    timeout: 2m
+```
+
+Omit `diagnose.release` to disable diagnosis. The repository and stack are
+required. Unknown providers or invalid settings prevent startup. `interval`
+and `timeout` default to 30 seconds and 2 minutes. Inference uses at most one
+minute and half of the remaining job time. Pending requests are lost on restart.
+
+To allow read-only error log lookups and share matching messages with the AI
+provider, add `telemetry` under `diagnose.release`.
+
+```yaml
+telemetry:
+  client:
+    endpoint: https://einblick.lean-thoughts.com
+    timeout: 3s
+```
+
+Verify that the worker can reach the trusted Einblick endpoint before enabling
+it. The lookup runs after a complete update window is available. Einblick filters
+by time, service name and exact OTLP `ERROR` severity. Abgleich selects records
+with the released `service.version`. The search covers the update and up to five
+minutes afterwards.
+
+All pages share half the remaining job time. The client timeout still applies to
+each request. If any page times out, redirects, or lacks a valid response,
+Abgleich discards the partial results and reports telemetry as unavailable.
+A valid empty page can confirm zero matching errors. Einblick retention can
+leave coverage incomplete.
+
+The provider receives the Pulumi outcome, matching error count, coverage, and
+up to 16 KiB of distinct log examples, including timestamps and quoting.
+Abgleich combines the string log body with the structured `error` value. It
+counts every matching record and tells the model how many examples were
+duplicates or too large to fit. The model is asked to paraphrase the logs.
+
 ## 🔬 Code-review settings
 
 Review commands and [shared source endpoints](#-review-source-access) live under
@@ -237,7 +288,7 @@ can increase latency and token usage and must be evaluated with the selected mod
 Omitting `review.code` disables
 the command and its job; `ai` alone enables no AI feature.
 Configured reviews require a usable AI provider or startup fails. Omit `ai`,
-`summarise`, and `review` to run without AI. Existing App permissions cover source
+`summarise`, `review`, and `diagnose` to run without AI. Existing App permissions cover source
 reads; no new credential is required. Read the [source-sharing notice](reviews.md#-ai-code-reviews)
 and [evaluation requirements](development.md#-code-review-evaluation) before enabling.
 
@@ -511,7 +562,7 @@ Summaries remain focused on patches and do not use source tools.
 
 ## 🔌 HTTP transport
 
-GitHub, each named AI connection, and each review source have their own connection
+GitHub, each named AI connection, each review source, and Einblick have their own connection
 pool and `timeout`, `tls`, and `breaker` settings. Circuit breaking is opt-in.
 GitHub and review sources support retries for safe methods. GitHub, the Go module
 proxy, and Go docs default to one attempt. RubyGems defaults to two total attempts
@@ -585,6 +636,13 @@ scheduler:
 | `summarise.model` | None | Required model when `summarise` is configured. |
 | `summarise.interval` | `30s` | Time between summary queue processing runs. |
 | `summarise.timeout` | `2m` | Deadline for a complete summary job run. |
+| `diagnose.release.repository` and `diagnose.release.stack` | None | Required opt-in for `alexfalkowski/infraops` and `apps/prod`. |
+| `diagnose.release.provider` and `diagnose.release.model` | None | Required named AI connection and model. |
+| `diagnose.release.effort` | Provider default | Optional model-supported reasoning effort. |
+| `diagnose.release.interval` | `30s` | Time between release diagnosis queue processing runs. |
+| `diagnose.release.timeout` | `2m` | Deadline for a complete diagnosis job run. |
+| `diagnose.release.telemetry.client.endpoint` | None | Required trusted Einblick base endpoint when `telemetry` is configured. |
+| `diagnose.release.telemetry.client.timeout` | `30s` | Deadline for each Einblick request within the job deadline. |
 | `review.code.provider` | None | Required named AI connection when code reviews are configured. |
 | `review.code.model` | None | Required model when code reviews are configured. |
 | `review.code.effort` | Provider default | Optional model-supported reasoning effort. |
@@ -615,8 +673,8 @@ scheduler:
 | `ai.providers.<name>.client.endpoint` | None | Required trusted provider API endpoint. |
 | `transport.http.max_receive_size` | `4MB` | Incoming request body limit for all HTTP routes. |
 
-Omitted or zero auto-merge, cleanup, summary, code-review, security-review, and test-review job durations, inactivity
-thresholds, webhook budgets, and GitHub, AI, and review source client timeouts use the defaults
+Omitted or zero job durations, inactivity thresholds, webhook budgets, and
+GitHub, AI, review source, and Einblick client timeouts use the defaults
 above. Negative schedule durations, inactivity thresholds, and HTTP client
 timeouts are invalid. AI effort must be omitted or one of `none`,
 `minimal`, `low`, `medium`, `high`, `xhigh`, or `max`; the chosen model must support it. Excluded branch and repository names must be nonempty.

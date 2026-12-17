@@ -5,6 +5,7 @@ import (
 
 	"github.com/alexfalkowski/abgleich/internal/commands"
 	"github.com/alexfalkowski/abgleich/internal/github"
+	"github.com/alexfalkowski/abgleich/internal/markdown"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
 	"github.com/alexfalkowski/go-service/v3/strings"
@@ -94,7 +95,7 @@ func (c *Command) publishStaleReview(ctx context.Context, task *reviewTask, reas
 }
 
 func (c *Command) staleMessage(task *reviewTask, reason string) (string, error) {
-	return render("stale.md.tmpl", staleReview{
+	return markdown.Render(reviewTemplates, "stale.md.tmpl", staleReview{
 		Title: c.profile.Title, Command: ReviewCommandName(c.profile.Name), Reason: reason,
 		HeadSHA: task.request.GetHead().GetSHA(), BaseSHA: task.request.GetBase().GetSHA(),
 		RequestID: task.comment.GetID(),
@@ -123,11 +124,12 @@ func (c *Command) cancellationMessage(task *reviewTask) string {
 func (c *Command) reportBusy(ctx context.Context, task *reviewTask, comments []*github.IssueComment) error {
 	body := fmt.Sprintf("⏳ %s is already queued or running for this pull request. Retry `/ab %s` after it finishes. [Request](#issuecomment-%d).",
 		c.profile.Title, task.command, task.comment.GetID())
-	for _, comment := range comments {
-		if c.github.IsAppComment(comment) && comment.GetBody() == body {
-			return commands.ErrCommandInProgress
-		}
+	reply := c.github.LatestAppComment(comments, func(candidate string) bool {
+		return candidate == body
+	})
+	if reply != nil {
+		return commands.ErrInProgress
 	}
 	err := c.github.AddComment(ctx, task.repository, task.request.GetNumber(), body)
-	return errors.Join(commands.ErrCommandInProgress, err)
+	return errors.Join(commands.ErrInProgress, err)
 }

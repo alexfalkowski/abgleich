@@ -75,9 +75,9 @@ type Command struct {
 // summary or a redelivery of a queued comment is acknowledged without queuing
 // more work. A nil receiver declines disabled summaries while preserving
 // command reaction feedback.
-func (c *Command) Handle(ctx context.Context, event *github.IssueCommentEvent) (bool, error) {
+func (c *Command) Handle(ctx context.Context, event *github.IssueCommentEvent) error {
 	if c == nil {
-		return false, nil
+		return commands.ErrDeclined
 	}
 
 	task := &summaryTask{
@@ -87,16 +87,19 @@ func (c *Command) Handle(ctx context.Context, event *github.IssueCommentEvent) (
 	}
 
 	current, err := c.authorize(ctx, task)
-	if err != nil || current == nil {
-		return false, err
+	if err != nil {
+		return err
+	}
+	if current == nil {
+		return commands.ErrDeclined
 	}
 
 	if exists, err := c.hasSummary(ctx, current); err != nil || exists {
-		return exists, err
+		return err
 	}
 
 	if err := ctx.Err(); err != nil {
-		return false, err
+		return err
 	}
 
 	key := summaryKey{
@@ -104,11 +107,9 @@ func (c *Command) Handle(ctx context.Context, event *github.IssueCommentEvent) (
 		pullNumber: current.pullRequest.GetNumber(),
 		commentID:  current.commandComment.GetID(),
 	}
-	err = c.queue.Enqueue(key, func(ctx context.Context, _ int) (time.Duration, error) {
+	return c.queue.Enqueue(key, func(ctx context.Context, _ int) (time.Duration, error) {
 		return 0, c.process(ctx, current)
 	})
-
-	return err == nil, err
 }
 
 func (c *Command) authorize(ctx context.Context, task *summaryTask) (*summaryTask, error) {
@@ -156,13 +157,10 @@ func (c *Command) hasSummary(ctx context.Context, task *summaryTask) (bool, erro
 		return false, err
 	}
 
-	for _, comment := range comments {
-		if c.github.IsAppComment(comment) && strings.Contains(comment.GetBody(), summaryHeading) {
-			return true, nil
-		}
-	}
-
-	return false, nil
+	summary := c.github.LatestAppComment(comments, func(body string) bool {
+		return strings.Contains(body, summaryHeading)
+	})
+	return summary != nil, nil
 }
 
 func (c *Command) revisionChanged(expected, current *summaryTask) bool {

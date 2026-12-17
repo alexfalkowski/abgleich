@@ -1,6 +1,7 @@
 package workflow
 
 import (
+	"github.com/alexfalkowski/abgleich/internal/commands"
 	"github.com/alexfalkowski/abgleich/internal/github"
 	"github.com/alexfalkowski/abgleich/internal/review/internal/sources/provider"
 	"github.com/alexfalkowski/go-service/v3/context"
@@ -27,14 +28,17 @@ type admission struct {
 	mutex   sync.Mutex
 }
 
-func (a *admission) handle(ctx context.Context, event *github.IssueCommentEvent, name string, features []*Command) (bool, error) {
+func (a *admission) handle(ctx context.Context, event *github.IssueCommentEvent, name string, features []*Command) error {
 	if len(features) == 0 {
-		return false, nil
+		return commands.ErrDeclined
 	}
 
 	task, comments, err := a.consent.authorize(ctx, newReviewTask(event, name))
-	if err != nil || task == nil {
-		return false, err
+	if err != nil {
+		return err
+	}
+	if task == nil {
+		return commands.ErrDeclined
 	}
 
 	key := reviewKey{
@@ -44,22 +48,25 @@ func (a *admission) handle(ctx context.Context, event *github.IssueCommentEvent,
 		commentID: task.comment.GetID(),
 	}
 	if busy := busyFeature(features, key); busy != nil {
-		return false, busy.reportBusy(ctx, task, comments)
+		return busy.reportBusy(ctx, task, comments)
 	}
 
 	busy, err := a.queueReviews(ctx, task, comments, features, key)
 	if busy == nil {
-		return err == nil, err
+		return err
 	}
 
 	// Another delivery queued work during the history reads. Refresh consent
 	// before replying to the competing request.
 	current, comments, err := a.consent.authorize(ctx, task)
-	if err != nil || current == nil {
-		return false, err
+	if err != nil {
+		return err
+	}
+	if current == nil {
+		return commands.ErrDeclined
 	}
 
-	return false, busy.reportBusy(ctx, current, comments)
+	return busy.reportBusy(ctx, current, comments)
 }
 
 // All features decide reuse from the same history, before starting any work.
@@ -105,14 +112,14 @@ func (a *admission) queueReviews(ctx context.Context, task *reviewTask, comments
 }
 
 func (c *Command) reusesResult(ctx context.Context, task *reviewTask, comments []*github.IssueComment, reviews []*github.PullRequestReview) (bool, error) {
-	reader := c.history(task)
+	session := c.history(task)
 
-	exists, view, err := reader.ReadResults(ctx, comments, reviews)
+	exists, view, err := session.ReadResults(ctx, comments, reviews)
 	if err != nil || exists || task.command != ReviewCommand {
 		return exists, err
 	}
 
-	return reader.ReusesAggregateResult(ctx, view, task.comment.GetCreatedAt().Time)
+	return session.ReusesAggregateResult(ctx, view, task.comment.GetCreatedAt().Time)
 }
 
 func busyFeature(features []*Command, key reviewKey) *Command {

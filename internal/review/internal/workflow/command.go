@@ -67,16 +67,16 @@ type Command struct {
 }
 
 // Handle refreshes human consent and queues one revision-specific review.
-// A conflicting request or a full queue returns [commands.ErrCommandInProgress].
+// A conflicting request or a full queue returns [commands.ErrInProgress].
 // A nil Command represents a disabled feature and declines the request.
-func (c *Command) Handle(ctx context.Context, event *github.IssueCommentEvent) (bool, error) {
+func (c *Command) Handle(ctx context.Context, event *github.IssueCommentEvent) error {
 	if c == nil {
-		return false, nil
+		return commands.ErrDeclined
 	}
 
 	return c.admission.handle(ctx, event, ReviewCommandName(c.profile.Name), []*Command{c})
 }
 
-func (c *Command) history(task *reviewTask) history.Reader {
-	return history.NewReader(c.github, task.repository, task.request, c.profile.Name)
+func (c *Command) history(task *reviewTask) history.Session {
+	return history.NewSession(c.github, task.repository, task.request, c.profile.Name)
 }

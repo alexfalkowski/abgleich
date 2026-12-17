@@ -72,11 +72,18 @@ Then('the status reply should identify the observed revision and request with au
   body = Abgleich.github.replies.last.fetch(:body)
   sha = Abgleich.github.pull_state('contribution').dig(:head, :sha)
   expect(body).to include("**GitHub auto-merge:** #{state}  \n", "**Commit:** `#{sha}`  \n")
-  expect(body).to match(/\*\*Checked:\*\* \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC/)
-  checked_at = Time.strptime(body.match(/\*\*Checked:\*\* (.+ UTC)/)[1], '%Y-%m-%d %H:%M:%S %Z')
-  expect(checked_at).to be_between(Time.now.utc - 10, Time.now.utc), 'expected the actual UTC assessment time for this request'
+  status_checked_at(body)
   comment_id = @comment_event.fetch(:comment).fetch('id')
   expect(body).to include("[Status request](#issuecomment-#{comment_id})")
+end
+
+Then('the status reply is:') do |markdown|
+  replies = Abgleich.github.replies
+  expect(replies.length).to eq(1)
+  body = replies.first.fetch(:body)
+  revision = Abgleich.github.pull_state('contribution').dig(:head, :sha)
+  request_id = @comment_event.fetch(:comment).fetch('id')
+  expect(body).to eq(format("#{markdown}\n", hard_break: '  ', revision:, checked_at: status_checked_at(body), request_id:))
 end
 
 Then('the status reply should include {string}') do |text|
