@@ -2,11 +2,14 @@ package commands
 
 import "github.com/alexfalkowski/go-service/v3/errors"
 
-// ErrCommandRegistered rejects duplicate command names during registration.
-var ErrCommandRegistered = errors.New("commands: command already registered")
+// ErrRegistered rejects duplicate command names during registration.
+var ErrRegistered = errors.New("commands: command already registered")
 
-// ErrCommandInProgress reports competing work or exhausted delivery or queue capacity.
-var ErrCommandInProgress = errors.New("commands: another GitHub command is being processed")
+// ErrDeclined requests rejection feedback without failing the webhook delivery.
+var ErrDeclined = errors.New("commands: command declined")
+
+// ErrInProgress reports competing work or exhausted delivery or queue capacity.
+var ErrInProgress = errors.New("commands: another GitHub command is being processed")
 
 // ErrWriteAccessRequired rejects a command whose author lacks repository write access.
 var ErrWriteAccessRequired = errors.New("commands: the comment author needs repository write access")

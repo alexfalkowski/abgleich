@@ -5,6 +5,7 @@ import (
 
 	"github.com/alexfalkowski/abgleich/internal/github"
 	"github.com/alexfalkowski/go-service/v3/context"
+	"github.com/alexfalkowski/go-service/v3/errors"
 	"github.com/alexfalkowski/go-service/v3/time"
 	"github.com/alexfalkowski/go-sync"
 )
@@ -43,7 +44,7 @@ type Dispatcher struct {
 }
 
 // RegisterSerial adds a handler that admits one delivery of its command name at a time.
-// Register before serving deliveries. Duplicate names wrap [ErrCommandRegistered]
+// Register before serving deliveries. Duplicate names wrap [ErrRegistered]
 // and leave the existing registration intact.
 func (d *Dispatcher) RegisterSerial(name string, handler Handler) error {
 	return d.register(name, registeredCommand{handler: handler, slots: sync.NewSemaphore(1)})
@@ -58,7 +59,7 @@ func (d *Dispatcher) RegisterConcurrent(name string, handler Handler) error {
 
 // Handle dispatches a verified PR comment within the caller's deadline.
 // Unknown commands are ignored without feedback. When all applicable slots are
-// occupied, it returns [ErrCommandInProgress] before making any GitHub calls.
+// occupied, it returns [ErrInProgress] before making any GitHub calls.
 func (d *Dispatcher) Handle(ctx context.Context, event *github.IssueCommentEvent) error {
 	command, ok := d.commands[Parse(event.GetComment().GetBody())]
 	if !ok {
@@ -66,7 +67,7 @@ func (d *Dispatcher) Handle(ctx context.Context, event *github.IssueCommentEvent
 	}
 
 	if !command.slots.TryAcquire(1) {
-		return ErrCommandInProgress
+		return ErrInProgress
 	}
 	defer command.slots.Release(1)
 
@@ -76,15 +77,21 @@ func (d *Dispatcher) Handle(ctx context.Context, event *github.IssueCommentEvent
 
 	d.acknowledgeReceipt(ctx, event)
 
-	accepted, err := command.handler.Handle(ctx, event)
-	d.reportOutcome(ctx, event, accepted)
+	if err := command.handler.Handle(ctx, event); err != nil {
+		d.react(ctx, event, github.ReactionConfused)
+		if errors.Is(err, ErrDeclined) {
+			return nil
+		}
+		return err
+	}
 
-	return err
+	d.react(ctx, event, github.ReactionThumbsUp)
+	return nil
 }
 
 func (d *Dispatcher) register(name string, command registeredCommand) error {
 	if _, ok := d.commands[name]; ok {
-		return fmt.Errorf("%w: %s", ErrCommandRegistered, name)
+		return fmt.Errorf("%w: %s", ErrRegistered, name)
 	}
 
 	d.commands[name] = command
@@ -102,17 +109,6 @@ func (d *Dispatcher) acknowledgeReceipt(ctx context.Context, event *github.Issue
 	defer cancel()
 
 	d.react(ctx, event, github.ReactionEyes)
-}
-
-func (d *Dispatcher) reportOutcome(ctx context.Context, event *github.IssueCommentEvent, accepted bool) {
-	var reaction github.Reaction
-	if accepted {
-		reaction = github.ReactionThumbsUp
-	} else {
-		reaction = github.ReactionConfused
-	}
-
-	d.react(ctx, event, reaction)
 }
 
 func (d *Dispatcher) react(ctx context.Context, event *github.IssueCommentEvent, content github.Reaction) {

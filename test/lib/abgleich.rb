@@ -10,8 +10,10 @@ require 'jwt'
 
 require 'abgleich/assertions'
 require 'abgleich/webhook_assertions'
+require 'abgleich/review/assertions'
 require 'abgleich/review/source_assertions'
 require 'abgleich/review/context'
+require 'abgleich/review/followup'
 require 'abgleich/credentials'
 require 'abgleich/github/repository'
 require 'abgleich/github/service'
@@ -28,6 +30,7 @@ require 'abgleich/openai/reviews'
 require 'abgleich/openai/ruby'
 require 'abgleich/review/module_service'
 require 'abgleich/review/gem_service'
+require 'abgleich/api/einblick_service'
 require 'abgleich/api/server'
 
 module Abgleich
@@ -45,6 +48,21 @@ module Abgleich
     # Send a signed delivery to the actual worker HTTP boundary.
     def deliver_comment(event, signature: nil)
       deliver_event('issue_comment', event, signature:)
+    end
+
+    def deliver_pull_request_event(action, pull, sender, permission)
+      github.set_collaborator(sender.fetch(:login), id: sender.fetch(:id), permission:)
+      event = github.repository_notification(action:).merge(pull_request: pull, sender:)
+      Nonnative.start
+      deliver_event('pull_request', event)
+    end
+
+    def deliver_repository_notification(kind, action)
+      reference = kind == 'tag push' ? 'refs/tags/v1' : 'refs/heads/master'
+      kind = 'push' if kind == 'tag push'
+      event = github.repository_notification(action:, ref: reference)
+      event[:state] = action if kind == 'status'
+      deliver_event(kind, event)
     end
 
     # Repository events and comment commands share verification and HTTP limits.

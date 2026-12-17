@@ -1,7 +1,6 @@
 package review
 
 import (
-	"github.com/alexfalkowski/abgleich/internal/commands"
 	"github.com/alexfalkowski/abgleich/internal/review/code"
 	"github.com/alexfalkowski/abgleich/internal/review/internal/sources"
 	"github.com/alexfalkowski/abgleich/internal/review/internal/workflow"
@@ -21,7 +20,3 @@ var Module = signal.Module(
 	test.Module,
 	signal.Register(registerAggregate),
 )
-
-func registerAggregate(dispatcher *commands.Dispatcher, factory *workflow.Factory) error {
-	return dispatcher.RegisterConcurrent(workflow.ReviewCommand, factory)
-}

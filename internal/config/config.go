@@ -4,6 +4,7 @@ import (
 	"github.com/alexfalkowski/abgleich/internal/ai"
 	"github.com/alexfalkowski/abgleich/internal/automerge"
 	"github.com/alexfalkowski/abgleich/internal/cleanup"
+	"github.com/alexfalkowski/abgleich/internal/diagnose"
 	"github.com/alexfalkowski/abgleich/internal/github"
 	"github.com/alexfalkowski/abgleich/internal/health"
 	"github.com/alexfalkowski/abgleich/internal/review"
@@ -31,6 +32,9 @@ type Config struct {
 
 	// Review configures optional code and security reviews and their shared source access.
 	Review *review.Config `yaml:"review,omitempty" json:"review,omitempty" toml:"review,omitempty" validate:"omitempty"`
+
+	// Diagnose enables optional release diagnosis.
+	Diagnose *diagnose.Config `yaml:"diagnose,omitempty" json:"diagnose,omitempty" toml:"diagnose,omitempty" validate:"omitempty"`
 
 	// Scheduler sets the auto-merge sweep schedule; omission uses scheduler defaults.
 	Scheduler *scheduler.Config `yaml:"scheduler,omitempty" json:"scheduler,omitempty" toml:"scheduler,omitempty" validate:"omitempty"`
@@ -68,6 +72,10 @@ func summariseConfig(cfg *Config) *summarise.Config {
 
 func reviewConfig(cfg *Config) *review.Config {
 	return cfg.Review
+}
+
+func diagnoseConfig(cfg *Config) *diagnose.Config {
+	return cfg.Diagnose
 }
 
 func schedulerConfig(cfg *Config) *scheduler.Config {

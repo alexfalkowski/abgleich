@@ -2,6 +2,7 @@ package summarise
 
 import (
 	"github.com/alexfalkowski/abgleich/internal/github"
+	"github.com/alexfalkowski/abgleich/internal/markdown"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/strings"
 )
@@ -37,7 +38,7 @@ func (c *Command) context(ctx context.Context, task *summaryTask) (string, []cha
 		}
 	}
 
-	input, err := render("context.txt.tmpl", diff)
+	input, err := markdown.Render(summaryTemplates, "context.txt.tmpl", diff)
 
 	return input, available, err
 }

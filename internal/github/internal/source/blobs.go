@@ -37,7 +37,7 @@ var sourceFileQuery string
 // ReadSourceFiles retrieves regular-file text at revision in sequential GraphQL
 // batches without automatic retries. Binary blobs are omitted; missing or inconsistent
 // repository identities, text, byte sizes, or blob hashes reject the whole group.
-func (s *remoteReader) ReadSourceFiles(ctx context.Context, repo *github.Repository, revision string, files []*github.TreeEntry) (map[string]string, error) {
+func (s *remoteAccess) ReadSourceFiles(ctx context.Context, repo *github.Repository, revision string, files []*github.TreeEntry) (map[string]string, error) {
 	if err := validateSourceRequest(repo, revision, files); err != nil {
 		return nil, err
 	}
@@ -59,7 +59,7 @@ func (s *remoteReader) ReadSourceFiles(ctx context.Context, repo *github.Reposit
 	return contents, nil
 }
 
-func (s *remoteReader) readSourceBatch(ctx context.Context, repo *github.Repository, revision string, files []*github.TreeEntry) (map[string]string, error) {
+func (s *remoteAccess) readSourceBatch(ctx context.Context, repo *github.Repository, revision string, files []*github.TreeEntry) (map[string]string, error) {
 	payload, err := newSourceFilesRequest(repo, revision, files)
 	if err != nil {
 		return nil, err
@@ -145,8 +145,8 @@ func newSourceFilesRequest(repo *github.Repository, revision string, files []*gi
 	var fields []string
 	for index, file := range files {
 		alias := "file" + strconv.Itoa(index)
-		variables[alias] = revision + ":" + file.GetPath()
-		parameters = append(parameters, "$"+alias+": String!")
+		variables[alias] = strings.Concat(revision, ":", file.GetPath())
+		parameters = append(parameters, strings.Concat("$", alias, ": String!"))
 		fields = append(fields, fmt.Sprintf(sourceFileQuery, alias, alias))
 	}
 

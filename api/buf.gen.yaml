@@ -1,0 +1,17 @@
+version: v2
+inputs:
+  - module: buf.build/lean-thoughts/einblick:v2.93.0
+    types:
+      - einblick.v1.Service.ListLogs
+managed:
+  enabled: true
+  override:
+    - file_option: go_package
+      module: buf.build/lean-thoughts/einblick
+      value: github.com/alexfalkowski/abgleich/internal/diagnose/internal/einblick/v1
+plugins:
+  - remote: buf.build/protocolbuffers/go:v1.36.12
+    revision: 2
+    out: ../internal/diagnose/internal
+    opt:
+      - paths=source_relative

@@ -21,7 +21,7 @@ When('GitHub reports {string} from {string} with {string} access') do |action, a
     'another account' => { login: 'another-maintainer', id: 88, type: 'User' },
     'a CI bot' => { login: 'ci[bot]', id: 99, type: 'Bot' }
   }.fetch(actor)
-  @ready_response = deliver_pull_request_event(action, pull, sender, permission)
+  @ready_response = Abgleich.deliver_pull_request_event(action, pull, sender, permission)
 end
 
 When('GitHub delivers the reminder with {int} human review requests in progress') do |count|
@@ -56,11 +56,4 @@ Then('the App should have posted {int} review guides') do |count|
     expect(warning).to start_with("> [!WARNING]\n> ")
     expect(warning).to include('Editing it cancels queued or running reviews', 'post a new comment with the same command')
   end
-end
-
-def deliver_pull_request_event(action, pull, sender, permission)
-  Abgleich.github.set_collaborator(sender.fetch(:login), id: sender.fetch(:id), permission:)
-  event = Abgleich.github.repository_notification(action:).merge(pull_request: pull, sender:)
-  Nonnative.start
-  Abgleich.deliver_event('pull_request', event)
 end

@@ -27,6 +27,13 @@ Then('its failure comment should explain {string} with recovery advice') do |rea
   wait_for { Abgleich.job_logs(job) }.to include(a_hash_including('level' => 'error', 'error' => a_kind_of(String)))
 end
 
+Then('the review failure comment is:') do |markdown|
+  @failure_body = Abgleich.github.replies.last.fetch(:body)
+  pull = Abgleich.github.pull_state('contribution')
+  request_id = @comment_event.fetch(:comment).fetch('id')
+  expect(@failure_body).to eq(format("#{markdown}\n", request_id:, head: pull.dig(:head, :sha), base: pull.dig(:base, :sha)))
+end
+
 Then('its failure comment should be posted once') do
   failures = Abgleich.github.replies.select { |reply| reply.fetch(:body).start_with?('### ❌ Abgleich') }
   expect(failures.length).to eq(1), 'expected one final failure comment for the original request'

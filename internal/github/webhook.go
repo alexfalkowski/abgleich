@@ -145,7 +145,7 @@ func (w *Webhook) validateRepository(installation *github.Installation, repo rep
 		return status.Error(http.StatusForbidden, "github: unexpected GitHub installation")
 	}
 
-	expectedFullName := w.config.Owner + "/" + repo.GetName()
+	expectedFullName := strings.Concat(w.config.Owner, "/", repo.GetName())
 	sameOwner := strings.ToLower(repo.GetOwner().GetLogin()) == strings.ToLower(w.config.Owner)
 	sameFullName := strings.ToLower(repo.GetFullName()) == strings.ToLower(expectedFullName)
 	hasName := !strings.IsEmpty(repo.GetName())

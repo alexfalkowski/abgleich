@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"github.com/alexfalkowski/abgleich/internal/github"
+	"github.com/alexfalkowski/abgleich/internal/markdown"
 	"github.com/alexfalkowski/abgleich/internal/review/internal/history"
 	"github.com/alexfalkowski/abgleich/internal/review/internal/sources"
 	"github.com/alexfalkowski/go-service/v3/context"
@@ -11,8 +12,8 @@ import (
 
 // collectEvidence assembles the current changes and any prior evidence for inference.
 func (c *Command) collectEvidence(ctx context.Context, task *reviewTask, view history.View) (*reviewEvidence, error) {
-	reader := c.history(task)
-	previous, err := reader.ReadPrevious(ctx, view)
+	session := c.history(task)
+	previous, err := session.ReadPrevious(ctx, view)
 	if err != nil {
 		return nil, err
 	}
@@ -34,12 +35,12 @@ func (c *Command) collectEvidence(ctx context.Context, task *reviewTask, view hi
 		return nil, err
 	}
 
-	review.input, err = render("context.txt.tmpl", reviewContext{Request: task.request, Changes: changes})
+	review.input, err = markdown.Render(reviewTemplates, "context.txt.tmpl", reviewContext{Request: task.request, Changes: changes})
 	if err != nil {
 		return nil, err
 	}
 
-	review.followup, err = reader.ReadFollowup(ctx, previous)
+	review.followup, err = session.ReadFollowup(ctx, previous)
 	if err != nil {
 		return nil, err
 	}

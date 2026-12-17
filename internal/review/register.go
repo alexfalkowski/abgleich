@@ -83,5 +83,9 @@ func Register(params RegisterParams) error {
 		return err
 	}
 
-	return params.Dispatcher.RegisterConcurrent(workflow.ReviewCommand, factory)
+	return registerAggregate(params.Dispatcher, factory)
+}
+
+func registerAggregate(dispatcher *commands.Dispatcher, factory *workflow.Factory) error {
+	return dispatcher.RegisterConcurrent(workflow.ReviewCommand, factory)
 }

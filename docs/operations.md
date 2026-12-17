@@ -17,7 +17,7 @@ or Ingress.
 
 ## 📊 Telemetry
 
-Each completed job logs `job` (`automerge`, `cleanup`, `summarise`, `code`, `security`, or `test`), `duration`,
+Each completed job logs `job` (`automerge`, `cleanup`, `summarise`, `code`, `security`, `test`, or `diagnose release`), `duration`,
 `interval`, `overrun`, and `trigger` (`schedule` or `queue`):
 
 | Outcome | Log level | Details |
@@ -133,6 +133,14 @@ Pending requests are lost on restart; post `/ab summarise` again. For a fresh
 summary, delete the existing App summary first. Failure replies permit retrying.
 App comments are checked before generation and publication, including after
 ambiguous responses. Inference can repeat if generation finishes without publication.
+
+### 🩺 Release diagnosis recovery
+
+Post a fresh `/ab diagnose release` after a restart loses pending work or to
+check newer deployment evidence. Redelivery of a published request reuses its
+App reply. Abgleich treats a failed deployment with a published diagnosis as
+successfully handled. If evidence is missing, check the PR's merge commit for
+the Pulumi and CircleCI results and verify the App's read permissions.
 
 ### 🔬 Code-review recovery
 

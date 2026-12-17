@@ -6,7 +6,7 @@
 
 With [webhooks configured](configuration.md#-comment-webhooks), post a new PR comment containing
 exactly `/ab help`, `/ab automerge`, `/ab status`, `/ab summarise`, `/ab review`,
-`/ab review code`, `/ab review security`, or `/ab review test`. Commands are
+`/ab review code`, `/ab review security`, `/ab review test`, or `/ab diagnose release`. Commands are
 case-sensitive and allow surrounding whitespace.
 The worker ignores extra text, unknown commands, and bot-authored comments
 before taking a delivery slot or adding reactions. Edited comments do not authorize
@@ -17,7 +17,7 @@ on the original comment:
 | Reaction | Meaning |
 | --- | --- |
 | 👀 | The signed command was received and processing started. |
-| 👍 | Abgleich accepted the command. Help or status was posted, auto-merge was requested or already enabled, or a summary or review was queued or already present. |
+| 👍 | Abgleich accepted the command. Help or status was posted, auto-merge was requested or already enabled, or a summary, review, or diagnosis was queued or already present. |
 | 😕 | The request was ineligible, rejected, or failed. |
 
 Use `/ab help` to see every command and its safeguards in the PR conversation.
@@ -60,6 +60,33 @@ Reads are not atomic, and state can change after the final check. Publication
 is never retried automatically; an ambiguous response or webhook redelivery can
 leave duplicate replies.
 
+## 🩺 Diagnose an Infraops release
+
+After an application release PR merges to `master` in `alexfalkowski/infraops`,
+post `/ab diagnose release` with current write or admin access. The worker must
+have [release diagnosis enabled](configuration.md#-release-diagnosis-settings).
+Abgleich compares the app manifest at the merge commit and its first parent.
+If the change could refer to multiple versions or workloads, the reply explains
+that the target could not be determined.
+
+The reply reports the current `apps/prod` Pulumi update and CircleCI's `apps_update`
+job status from the merge commit, with links when available. Abgleich uses the job
+status only when GitHub identifies CircleCI as its creator. The AI assessment
+uses the Pulumi outcome and version-matched Einblick errors to identify a next step.
+A successful update leaves runtime health unverified.
+Sparse evidence or an unavailable model still produces a reply with the
+available facts. Post a new comment to check a later update.
+
+Each request authorizes sharing the released service, version, and Pulumi
+outcome with the configured AI provider. When Einblick is configured,
+the provider also receives the matching error count, coverage, and up to 16 KiB
+of distinct error examples. If the search fails, the reply marks telemetry as
+unavailable and keeps the verified deployment facts.
+PR readers can see the observed facts and the AI assessment.
+The model is asked to paraphrase error messages. Raw check output and patches
+stay out of AI requests and replies. Editing the comment or losing write access
+can cancel processing.
+
 ## 💬 Webhook delivery
 
 Webhooks require SHA-256 signatures and respect the configured body limit.
@@ -77,11 +104,11 @@ Monitor event-check logs for the reconciliation outcome. Before redelivering a
 ready event, confirm that its repository name and PR number still identify the
 intended pull request.
 
-Help, automerge, status, and summary each have one delivery slot per process. An
+Help, automerge, status, summary, and release diagnosis each have one delivery slot per process. An
 overlapping delivery of the same command returns HTTP 503. Different commands
 can run together, including on the same PR.
-Help, automerge, and status finish within the request. Summaries queue in memory and
-run inference in the background.
+Help, automerge, and status finish within the request. Summaries and release diagnosis
+queue in memory and run inference in the background.
 
 The four review commands share two webhook delivery slots per process. A
 review delivery returns HTTP 503 before calling GitHub when both slots are in

@@ -59,6 +59,12 @@ Given('the aggregate review is waiting behind active reviews') do
   expect(Abgleich.deliver_comment(@comment_event).code).to eq(204), 'expected both reviews to be queued'
 end
 
+Given('a test review of the contribution is running') do
+  Abgleich.openai.pause_responses
+  queue_review('test')
+  wait_for { Abgleich.openai.requests.length }.to eq(1)
+end
+
 When('GitHub delivers the same aggregate review request twice while reviews are running') do
   Abgleich.openai.pause_responses
   Nonnative.start
@@ -121,25 +127,12 @@ ensure
   release.close unless release.closed?
 end
 
-Given('a test review of the contribution is running') do
-  Abgleich.openai.pause_responses
-  queue_review('test')
-  wait_for { Abgleich.openai.requests.length }.to eq(1)
-end
-
 When('a maintainer pushes a commit and requests all reviews followed by a security review') do
   Abgleich.github.change_summary_state('head changed')
   request_competing_review('/ab review')
   @comment_event = queue_review('security')
 ensure
   Abgleich.openai.resume_responses
-end
-
-Then('only the separate security review should be published for the new commit') do
-  review = wait_for_requested_review('security', @comment_event)
-  expect(review.fetch(:commit_id)).to eq(Abgleich.github.pull_state('contribution').dig(:head, :sha))
-  %w[code test].each { |kind| expect_review_check(kind) }
-  expect(Abgleich.github.native_reviews).to contain_exactly(a_hash_including(id: review.fetch(:id)))
 end
 
 When('GitHub redelivers the declined aggregate after the individual code audit finds blockers') do
@@ -221,10 +214,6 @@ ensure
   deliveries&.each(&:join)
 end
 
-Then('all three reviews should identify the same accepted request') do
-  %w[code security test].each { |kind| wait_for_requested_review(kind, @comment_event) }
-end
-
 When('two review requests are waiting for GitHub and maintainers submit more commands') do
   @review_deliveries = all_review_deliveries
   pending, competing = @review_deliveries.partition { |branch, _kinds, _event| %w[review review-code].include?(branch) }
@@ -252,6 +241,17 @@ When('two review requests are waiting for GitHub and maintainers submit more com
     paths = Abgleich.github.request_paths_for(response.headers.fetch(:request_id))
     expect(paths).to include("/app/installations/#{Abgleich::INSTALLATION_ID}"), "expected installation validation for #{command}"
   end
+end
+
+Then('only the separate security review should be published for the new commit') do
+  review = wait_for_requested_review('security', @comment_event)
+  expect(review.fetch(:commit_id)).to eq(Abgleich.github.pull_state('contribution').dig(:head, :sha))
+  %w[code test].each { |kind| expect_review_check(kind) }
+  expect(Abgleich.github.native_reviews).to contain_exactly(a_hash_including(id: review.fetch(:id)))
+end
+
+Then('all three reviews should identify the same accepted request') do
+  %w[code security test].each { |kind| wait_for_requested_review(kind, @comment_event) }
 end
 
 Then('every requested review should be published') do
@@ -311,9 +311,4 @@ Then('the security review should complete after the active reviews finish') do
   expect_review_check('code')
   request = "#issuecomment-#{@comment_event.fetch(:comment).fetch('id')}"
   expect(reviews_for('code')).not_to include(a_hash_including(body: a_string_including(request)))
-end
-
-def backdate_review(event)
-  earlier = Time.iso8601(event.fetch(:comment).fetch('created_at')) - 1
-  Abgleich.github.change_native_review(:submitted_at, earlier.iso8601)
 end

@@ -5,6 +5,7 @@ import (
 
 	"github.com/alexfalkowski/abgleich/internal/ai"
 	"github.com/alexfalkowski/abgleich/internal/github"
+	"github.com/alexfalkowski/abgleich/internal/markdown"
 	"github.com/alexfalkowski/abgleich/internal/review/internal/history"
 	"github.com/alexfalkowski/abgleich/internal/review/internal/sources"
 	"github.com/alexfalkowski/go-service/v3/strings"
@@ -141,7 +142,7 @@ func (d *Draft) Request() (*github.PullRequestReviewRequest, error) {
 }
 
 func (r *reviewReply) body() (string, error) {
-	body, err := render("review.md.tmpl", r)
+	body, err := markdown.Render(reviewTemplates, "review.md.tmpl", r)
 	if err != nil || r.Snapshot == nil {
 		return body, err
 	}
@@ -178,7 +179,7 @@ func (r *reviewReply) placeFindings(findings []reviewFinding, files []*github.Co
 			continue
 		}
 
-		body, err := render("finding.md.tmpl", finding)
+		body, err := markdown.Render(reviewTemplates, "finding.md.tmpl", finding)
 		if err != nil {
 			return nil, err
 		}

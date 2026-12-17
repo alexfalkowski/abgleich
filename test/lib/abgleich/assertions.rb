@@ -19,6 +19,14 @@ module Abgleich
       wait_for { Abgleich.job_logs('summarise').length }.to be >= next_check, 'expected a completed summary check after the request'
     end
 
+    def status_checked_at(body)
+      timestamp = body[/\*\*Checked:\*\* (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC)/, 1]
+      expect(timestamp).not_to be_nil
+      checked_at = Time.strptime(timestamp, '%Y-%m-%d %H:%M:%S %Z')
+      expect(checked_at).to be_between(Time.now.utc - 10, Time.now.utc), 'expected the actual UTC assessment time for this request'
+      timestamp
+    end
+
     def review_heading(kind)
       "### 🤖 Abgleich #{kind} review\n"
     end
@@ -47,24 +55,6 @@ module Abgleich
       repository = Abgleich::GitHubRepository::DEFAULT_REPOSITORY
       sha = Abgleich.github.pull_state('contribution').dig(:head, :sha)
       "- [#{path}](https://github.com/#{repository}/blob/#{sha}/#{path})\\\n  "
-    end
-
-    def expect_inert_review_text(body)
-      expect(body).to include('&lt;script&gt;', "@\u200beveryone", '\\[click\\]')
-      expect(body).not_to include('<script>', '@everyone', '[click](')
-      expect(body.delete('\\')).to include('api_key=example', 'token=example')
-    end
-
-    def expect_review_usage(body, kind, tokens)
-      model = { 'code' => 'test\\-review', 'security' => 'test\\-security', 'test' => 'test\\-quality' }.fetch(kind)
-      expect(body).to include(model, "**Tokens:** #{tokens}"), 'expected provider model and usage for the whole review'
-      expect(body).not_to include('$', 'Estimated token cost')
-    end
-
-    def expect_review_scope(body)
-      expect(body).to match(/patch/i), 'expected the review to identify its changed-file context'
-      expect(body).to include('read-only lookups', 'Code and tests were not executed', 'does not certify security')
-      expect(body).not_to include('Citations were checked'), 'expected no claim of source citation validation'
     end
 
     # Translate human source descriptions to the fixture evidence checked by the harness.

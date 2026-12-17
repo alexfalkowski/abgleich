@@ -403,11 +403,27 @@ Feature: Comment requests for auto-merge
       And the automation events span multiple pages
       When a maintainer with "write" access comments "/ab status"
       Then the comment delivery should return HTTP 204
-      And the status reply should explain "Waiting for renewed authorization"
-      And the status reply should include its policy, reason, and next step
-      And the status reply should include "Remove and reapply"
-      And the status reply should include "automerge"
-      And the status reply should identify the observed revision and request with auto-merge "Disabled"
+      And the status reply is:
+        """markdown
+        ### 🤖 Abgleich status
+
+        ⏸️ **Waiting for renewed authorization**
+
+        🔀 **GitHub auto-merge:** Disabled%{hard_break}
+        🔎 **Commit:** `%{revision}`%{hard_break}
+        🕒 **Checked:** %{checked_at}%{hard_break}
+        📋 **Policy:** automerge label
+
+        📝 **Reason**
+        The automerge label has no application strictly newer than its latest removal and the latest auto-merge disablement. Missing application events and equal timestamps do not authorize automation.
+
+        👉 **Next step**
+        Remove and reapply automerge to renew the request. Wait at least a second before reapplying it.
+
+        Snapshot from separate GitHub reads; state may change after checking. This command requests no automation.
+
+        ↩️ [Status request](#issuecomment-%{request_id})
+        """
       And the status request should cause no automation mutations
 
       Examples:

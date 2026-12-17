@@ -15,6 +15,7 @@ require 'abgleich/github/repository/threads'
 require 'abgleich/github/repository/cleanup'
 require 'abgleich/github/repository/branches'
 require 'abgleich/github/repository/checks'
+require 'abgleich/github/repository/releases'
 
 module Abgleich
   # Shared state for the fake GitHub REST and GraphQL API.
@@ -33,6 +34,7 @@ module Abgleich
     include Cleanup
     include Branches
     include Checks
+    include Releases
 
     attr_reader :raced_sha
 
@@ -154,7 +156,7 @@ module Abgleich
 
     def read_changed_files
       pause_request(:changed_files)
-      summary_files
+      release_files || summary_files
     end
 
     def repository_url(repository)

@@ -63,6 +63,23 @@ and restarts read the selected file directly. Logs and results go to
 `test/reports/`. Browse [features](../test/features) for behavior coverage and
 [CI](../.circleci/config.yml) for build and release workflows.
 
+## 📦 Einblick log queries
+
+The worker builds with checked-in Go types for Einblick's `ListLogs` RPC.
+To update them, set the Einblick module version in
+[`api/buf.gen.yaml`](../api/buf.gen.yaml) to the release label published in the
+Buf Schema Registry. Run these commands from the repository root.
+
+```sh
+make -C api generate
+make dep
+make features feature=features/diagnose/release.feature
+```
+
+Generation requires the Buf CLI and registry access. If
+[`service.pb.go`](../internal/diagnose/internal/einblick/v1/service.pb.go)
+changes, commit it with the version update.
+
 ## 🔬 Code-review evaluation
 
 Fake-provider scenarios verify integration, not model accuracy. Before broad use,

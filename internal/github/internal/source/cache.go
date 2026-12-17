@@ -18,15 +18,15 @@ type cachedSourceFile struct {
 	Binary  bool   `json:"binary"`
 }
 
-type cachingReader struct {
-	Reader
+type cachedAccess struct {
+	Access
 	cache *cache.Cache
 }
 
 // ListSourceFiles reuses validated trees by repository identity and revision.
-// Cache misses or failures fall back to the wrapped reader; successful reads
+// Cache misses or failures fall back to the wrapped source access; successful reads
 // are retained when the cache accepts them.
-func (s *cachingReader) ListSourceFiles(ctx context.Context, repo *github.Repository, revision string) ([]*github.TreeEntry, error) {
+func (s *cachedAccess) ListSourceFiles(ctx context.Context, repo *github.Repository, revision string) ([]*github.TreeEntry, error) {
 	if err := validateSourceRequest(repo, revision, nil); err != nil {
 		return nil, err
 	}
@@ -37,7 +37,7 @@ func (s *cachingReader) ListSourceFiles(ctx context.Context, repo *github.Reposi
 		return cached, ctx.Err()
 	}
 
-	entries, err := s.Reader.ListSourceFiles(ctx, repo, revision)
+	entries, err := s.Access.ListSourceFiles(ctx, repo, revision)
 	if err == nil {
 		_ = s.cache.Persist(ctx, key, &entries, sourceCacheTTL)
 	}
@@ -47,7 +47,7 @@ func (s *cachingReader) ListSourceFiles(ctx context.Context, repo *github.Reposi
 // ReadSourceFiles reuses validated text and binary exclusions by repository
 // identity and blob SHA. Cache misses are fetched together from the wrapped
 // reader; cache failures do not prevent source reads.
-func (s *cachingReader) ReadSourceFiles(ctx context.Context, repo *github.Repository, revision string, files []*github.TreeEntry) (map[string]string, error) {
+func (s *cachedAccess) ReadSourceFiles(ctx context.Context, repo *github.Repository, revision string, files []*github.TreeEntry) (map[string]string, error) {
 	if err := validateSourceRequest(repo, revision, files); err != nil {
 		return nil, err
 	}
@@ -71,7 +71,7 @@ func (s *cachingReader) ReadSourceFiles(ctx context.Context, repo *github.Reposi
 		return contents, ctx.Err()
 	}
 
-	current, err := s.Reader.ReadSourceFiles(ctx, repo, revision, missing)
+	current, err := s.Access.ReadSourceFiles(ctx, repo, revision, missing)
 	if err != nil {
 		return nil, err
 	}

@@ -28,28 +28,31 @@ type Command struct {
 }
 
 // Handle revalidates the PR and requester before publishing the guide.
-func (c *Command) Handle(ctx context.Context, event *github.IssueCommentEvent) (bool, error) {
+func (c *Command) Handle(ctx context.Context, event *github.IssueCommentEvent) error {
 	repo, err := c.github.GetRepository(ctx, event.GetRepo())
 	if err != nil {
-		return false, err
+		return err
 	}
 
 	number := event.GetIssue().GetNumber()
 	pull, err := c.github.GetPullRequest(ctx, repo, number)
 	if err != nil {
-		return false, err
+		return err
 	}
 	if pull.GetNumber() != number || !c.github.IsBaseRepository(repo, pull) {
-		return false, commands.ErrPullRequestChanged
+		return commands.ErrPullRequestChanged
 	}
 
-	if comment, err := c.authorizer.Authorize(ctx, helpCommand, repo, number, event.GetComment()); err != nil || comment == nil {
-		return false, err
+	comment, err := c.authorizer.Authorize(ctx, helpCommand, repo, number, event.GetComment())
+	if err != nil {
+		return err
+	}
+	if comment == nil {
+		return commands.ErrDeclined
 	}
 	if err := ctx.Err(); err != nil {
-		return false, err
+		return err
 	}
 
-	err = c.github.AddComment(ctx, repo, number, guide)
-	return err == nil, err
+	return c.github.AddComment(ctx, repo, number, guide)
 }

@@ -185,29 +185,16 @@ Then('no successful review should be posted as an ordinary comment') do
   expect(Abgleich.github.replies).to be_empty, 'expected the native review to own the overview'
 end
 
-Then('each inline finding should separate its title, trigger, impact, and suggested fix') do
+Then('the inline finding on {string} is:') do |path, markdown|
   comments = Abgleich.github.native_reviews.last.fetch(:comments)
-  expect(comments.first.fetch(:body)).to start_with(<<~BODY)
-    🐛 **P1 · Preserve successful work**
+  body = comments.find { |comment| comment.fetch(:path) == path }.fetch(:body)
+  expect(body).to eq(format("#{markdown}\n\n", finding_id: review_finding_id(body)))
+end
 
-    🔎 **Trigger:** When work succeeds.
-
-    💥 **Impact:** The updated result loses successful work.
-
-    🛠️ **Suggested fix:** Preserve its successful result.
-  BODY
-  expect(comments.last.fetch(:body)).to start_with(<<~BODY)
-    🐛 **P2 · Restore the guard**
-
-    🔎 **Trigger:** When work succeeds.
-
-    💥 **Impact:** The removed guard allowed successful work.
-
-    🛠️ **Suggested fix:** Preserve its successful result.
-  BODY
-  ids = comments.map { |comment| comment.fetch(:body)[/Finding `(F-[a-f0-9]+)`/, 1] }
-  expect(ids).not_to include(nil)
-  expect(ids.uniq.length).to eq(comments.length)
+Then('the inline findings have distinct IDs') do
+  review = Abgleich.github.native_reviews.last
+  ids = inline_finding_ids(review)
+  expect(ids.uniq.length).to eq(review.fetch(:comments).length)
 end
 
 Then('the review overview should retain the finding outside the diff at {string}') do |location|

@@ -3,6 +3,7 @@ package test
 import (
 	_ "embed"
 
+	"github.com/alexfalkowski/abgleich/internal/commands"
 	"github.com/alexfalkowski/abgleich/internal/github"
 	"github.com/alexfalkowski/abgleich/internal/review/internal/workflow"
 	"github.com/alexfalkowski/go-service/v3/context"
@@ -56,9 +57,9 @@ type Command struct {
 
 // Handle declines disabled reviews through a nil receiver, preserving command
 // reaction feedback. Enabled commands delegate authorization to the workflow.
-func (c *Command) Handle(ctx context.Context, event *github.IssueCommentEvent) (bool, error) {
+func (c *Command) Handle(ctx context.Context, event *github.IssueCommentEvent) error {
 	if c == nil {
-		return false, nil
+		return commands.ErrDeclined
 	}
 
 	return c.Command.Handle(ctx, event)

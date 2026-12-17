@@ -5,6 +5,7 @@ import (
 
 	"github.com/alexfalkowski/abgleich/internal/ai"
 	"github.com/alexfalkowski/abgleich/internal/review/internal/sources/provider"
+	"github.com/alexfalkowski/abgleich/internal/scheduler"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
 	"github.com/alexfalkowski/go-service/v3/retry"
@@ -12,9 +13,6 @@ import (
 )
 
 const (
-	// Inference uses half the remaining job time, leaving time for publication.
-	inferenceTimeoutDivisor = 2
-
 	reviewRetryDelay    = time.Second
 	maxReviewRetryAfter = time.Minute
 )
@@ -28,10 +26,7 @@ func (e staleReviewError) Error() string {
 }
 
 func (c *Command) generateReview(ctx context.Context, task *reviewTask, review *reviewEvidence, paths []string, budget *provider.Budget) (*ai.Completion, error) {
-	inferenceTimeout := time.Minute
-	if deadline, ok := ctx.Deadline(); ok {
-		inferenceTimeout = time.Until(deadline) / inferenceTimeoutDivisor
-	}
+	inferenceTimeout := scheduler.HalfRemainingTime(ctx, time.Minute)
 
 	for _, file := range review.Files {
 		paths = append(paths, file.GetFilename())

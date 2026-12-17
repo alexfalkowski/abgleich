@@ -9,7 +9,7 @@
 Abgleich enables auto-merge or merges ready Dependabot and labeled pull requests,
 and rebases stale auto-merge branches across a GitHub account's opted-in repositories.
 Optional features provide branch cleanup, automation status, AI PR summaries,
-and AI code, security, and test reviews with GitHub verdicts.
+AI code, security, and test reviews with GitHub verdicts, and Infraops release diagnosis.
 GitHub performs all repository mutations; the worker never clones repositories or
 executes Git.
 
@@ -78,11 +78,13 @@ unedited PR comment as a maintainer with current write or admin access:
 | `/ab review code` | Queue only the configured code review. |
 | `/ab review security` | Queue only the configured security review. |
 | `/ab review test` | Queue only the configured test-quality review. |
+| `/ab diagnose release` | Diagnose a merged Infraops application release when enabled. |
 
 See [comment delivery and reactions](docs/commands.md),
 [summary behavior](docs/summaries.md), and [review behavior](docs/reviews.md).
-An authorized AI command consents to sharing PR source with the configured
-provider, including private source. Read the feature safeguards before enabling it.
+An authorized summary or review shares PR source with the configured provider,
+including private source. Release diagnosis shares selected deployment facts.
+Read the feature safeguards before enabling AI commands.
 
 ## ⚙️ Configuration
 

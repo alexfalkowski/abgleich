@@ -90,6 +90,10 @@ type Service interface {
 	// IsAppComment requires a bot author and the configured GitHub App identity.
 	IsAppComment(comment *IssueComment) bool
 
+	// LatestAppComment finds the newest comment from the configured App whose body matches.
+	// It returns nil when no supplied comment matches.
+	LatestAppComment(comments []*IssueComment, matchesBody func(string) bool) *IssueComment
+
 	// AddReview submits a COMMENT, APPROVE, or REQUEST_CHANGES review at the reviewed head and validates
 	// publication and authenticated authorship. Ambiguous failures are not retried.
 	AddReview(ctx context.Context, repo *Repository, pull *PullRequest, review *PullRequestReviewRequest) error
@@ -179,6 +183,11 @@ type Service interface {
 	// the commit SHA and complete pagination of the combined-status response.
 	ListCommitStatuses(ctx context.Context, repo *Repository, sha string) ([]*CommitStatus, error)
 
+	// FindCommitStatus returns the latest entry for the exact context at an
+	// immutable SHA, including the original creator when GitHub supplies it.
+	// It returns nil when no matching entry exists.
+	FindCommitStatus(ctx context.Context, repo *Repository, sha, name string) (*CommitStatus, error)
+
 	// Rebase requests a server-side rebase guarded by the expected head SHA.
 	// HTTP failures, GraphQL errors, and mismatched responses fail without
 	// retrying the mutation. Success confirms acceptance, not completion.
@@ -221,7 +230,7 @@ type ServiceParams struct {
 func NewService(params ServiceParams) Service {
 	client := params.Client.api
 	remote := &service{
-		Reader:  source.NewReader(client, params.CacheConfig, params.SourceCache),
+		Access:  source.NewAccess(client, params.CacheConfig, params.SourceCache),
 		Service: review.NewService(client),
 		config:  params.Config,
 		client:  client,
@@ -231,7 +240,7 @@ func NewService(params ServiceParams) Service {
 }
 
 type service struct {
-	source.Reader
+	source.Access
 	*review.Service
 	config *Config
 	client *api.Client

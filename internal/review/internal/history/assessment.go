@@ -16,15 +16,15 @@ type Previous struct {
 
 // ReadPrevious authenticates the feature's history and checks the latest
 // follow-up record before the workflow collects source.
-func (r Reader) ReadPrevious(ctx context.Context, view View) (Previous, error) {
-	assessments, err := r.assessments(ctx, view)
+func (s Session) ReadPrevious(ctx context.Context, view View) (Previous, error) {
+	assessments, err := s.assessments(ctx, view)
 	if err != nil {
 		return Previous{}, err
 	}
 
 	latest := latestAssessment(assessments)
 
-	snapshot, err := r.snapshot(latest)
+	snapshot, err := s.snapshot(latest)
 	if err != nil {
 		return Previous{}, err
 	}
@@ -32,25 +32,18 @@ func (r Reader) ReadPrevious(ctx context.Context, view View) (Previous, error) {
 	return Previous{assessments: assessments, latest: latest, snapshot: snapshot}, nil
 }
 
-func (r Reader) authenticatedAssessments(ctx context.Context, reviews []*github.PullRequestReview) ([]*github.PullRequestReview, error) {
+func (s Session) authenticatedAssessments(ctx context.Context, reviews []*github.PullRequestReview) ([]*github.PullRequestReview, error) {
 	var candidates []*github.PullRequestReview
 	for _, review := range reviews {
-		if r.assessmentCandidate(review) {
+		if s.assessmentCandidate(review) {
 			candidates = append(candidates, review)
 		}
 	}
 
-	return r.github.AppReviews(ctx, candidates)
+	return s.github.AppReviews(ctx, candidates)
 }
 
-func latestAssessment(reviews []*github.PullRequestReview) *github.PullRequestReview {
-	if len(reviews) == 0 {
-		return nil
-	}
-	return reviews[len(reviews)-1]
-}
-
-func (r Reader) snapshot(review *github.PullRequestReview) (*Snapshot, error) {
+func (s Session) snapshot(review *github.PullRequestReview) (*Snapshot, error) {
 	state := github.ReviewState(review.GetState())
 	if review == nil || state == github.ReviewDismissed {
 		return nil, nil
@@ -58,7 +51,7 @@ func (r Reader) snapshot(review *github.PullRequestReview) (*Snapshot, error) {
 
 	snapshot := decodeSnapshot(review.GetBody())
 	marker := reviewThreadMarker.FindString(review.GetBody())
-	if !r.matchesSnapshot(review, snapshot, marker) {
+	if !s.matchesSnapshot(review, snapshot, marker) {
 		if isPartialMarker(marker) && state == github.ReviewChangesRequested {
 			return nil, ErrPartialBlockersUnavailable
 		}
@@ -76,21 +69,21 @@ func (r Reader) snapshot(review *github.PullRequestReview) (*Snapshot, error) {
 	return snapshot, nil
 }
 
-func (r Reader) matchesSnapshot(review *github.PullRequestReview, snapshot *Snapshot, marker string) bool {
+func (s Session) matchesSnapshot(review *github.PullRequestReview, snapshot *Snapshot, marker string) bool {
 	if snapshot == nil || snapshot.HeadSHA != review.GetCommitID() {
 		return false
 	}
 
-	completeMarker := r.resultMarkerAt(snapshot.HeadSHA, snapshot.BaseSHA)
+	completeMarker := s.resultMarkerAt(snapshot.HeadSHA, snapshot.BaseSHA)
 	matchesComplete := marker == completeMarker
 	hasBlockers := len(snapshot.Blockers) > 0
 
 	return matchesComplete || (hasBlockers && marker == PartialMarker(completeMarker))
 }
 
-func (r Reader) assessmentCandidate(review *github.PullRequestReview) bool {
+func (s Session) assessmentCandidate(review *github.PullRequestReview) bool {
 	marker := reviewThreadMarker.FindStringSubmatch(review.GetBody())
-	if len(marker) != 2 || marker[1] != r.feature {
+	if len(marker) != 2 || marker[1] != s.feature {
 		return false
 	}
 
@@ -106,8 +99,8 @@ func (r Reader) assessmentCandidate(review *github.PullRequestReview) bool {
 
 // CheckPrevious compares the current authenticated history, dismissals, and finding text
 // with the evidence already collected for this attempt. A reason ends the attempt.
-func (r Reader) CheckPrevious(ctx context.Context, view View, previous Previous, followup *Followup) (string, error) {
-	authored, err := r.assessments(ctx, view)
+func (s Session) CheckPrevious(ctx context.Context, view View, previous Previous, followup *Followup) (string, error) {
+	authored, err := s.assessments(ctx, view)
 	if err != nil {
 		return strings.Empty, err
 	}
@@ -119,7 +112,7 @@ func (r Reader) CheckPrevious(ctx context.Context, view View, previous Previous,
 	}
 
 	previous.assessments = authored
-	current, err := r.ReadFollowup(ctx, previous)
+	current, err := s.ReadFollowup(ctx, previous)
 	if err != nil {
 		return strings.Empty, err
 	}
@@ -130,6 +123,13 @@ func (r Reader) CheckPrevious(ctx context.Context, view View, previous Previous,
 		return "Earlier finding text changed or became unavailable. Findings from this attempt were discarded.", nil
 	}
 	return strings.Empty, nil
+}
+
+func latestAssessment(reviews []*github.PullRequestReview) *github.PullRequestReview {
+	if len(reviews) == 0 {
+		return nil
+	}
+	return reviews[len(reviews)-1]
 }
 
 func sameAssessment(previous, current *github.PullRequestReview) bool {
