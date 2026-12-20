@@ -8,9 +8,12 @@ import (
 	"github.com/alexfalkowski/abgleich/internal/review/internal/threads"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
+	"github.com/alexfalkowski/go-service/v3/strings"
 	"github.com/alexfalkowski/go-signal/v2"
 	"github.com/alexfalkowski/go-sync"
 )
+
+var _ commands.ProgressHandler = (*Factory)(nil)
 
 // FactoryParams supplies the dependencies shared by independent review commands.
 type FactoryParams struct {
@@ -83,4 +86,36 @@ func (f *Factory) NewCommand(profile ReviewProfile) (*Command, error) {
 // A pending review requested by a different comment declines the entire request.
 func (f *Factory) Handle(ctx context.Context, event *github.IssueCommentEvent) error {
 	return f.admission.handle(ctx, event, ReviewCommand, f.commands)
+}
+
+// Progress includes individual and aggregate requests across all enabled features.
+// Match the PR even when a new revision is awaiting the next workflow recheck.
+func (f *Factory) Progress(pullID string) []commands.Progress {
+	f.admission.mutex.Lock()
+	defer f.admission.mutex.Unlock()
+
+	var reviews []commands.Progress
+	for _, feature := range f.commands {
+		pending, ok := feature.queue.PendingFunc(func(key reviewKey) bool {
+			return key.pullID == pullID
+		})
+		if !ok {
+			continue
+		}
+
+		var stage string
+		if strings.IsEmpty(pending.Stage) {
+			stage = "Queued"
+		} else {
+			stage = pending.Stage
+		}
+
+		reviews = append(reviews, commands.Progress{
+			Title:     feature.profile.Title,
+			Stage:     stage,
+			QueuedAt:  pending.QueuedAt,
+			RequestID: pending.Key.commentID,
+		})
+	}
+	return reviews
 }

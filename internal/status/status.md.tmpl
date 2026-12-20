@@ -11,7 +11,13 @@
 {{.Assessment.Reason}}
 
 👉 **Next step**
-{{.Assessment.NextStep}}
+{{.Assessment.NextStep}}{{if .Reviews}}
+
+#### 🔍 Reviews in progress
+
+| Review | Stage | Elapsed |
+| --- | --- | --- |{{range .Reviews}}
+| [{{.Title}}](#issuecomment-{{.RequestID}}) | {{.Stage}} | {{.Elapsed}} |{{end}}{{end}}
 
 Snapshot from separate GitHub reads; state may change after checking. This command requests no automation.
 

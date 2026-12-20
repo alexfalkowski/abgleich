@@ -16,9 +16,9 @@ const statusCommand = "status"
 
 var _ commands.Handler = (*Command)(nil)
 
-// NewCommand constructs authorized status reporting using automerge policy assessments.
-func NewCommand(service github.Service, reconciler *automerge.Reconciler, authorizer *commands.Authorizer) *Command {
-	return &Command{github: service, automerge: reconciler, authorizer: authorizer}
+// NewCommand combines automerge policy with local progress from registered commands.
+func NewCommand(service github.Service, reconciler *automerge.Reconciler, authorizer *commands.Authorizer, dispatcher *commands.Dispatcher) *Command {
+	return &Command{github: service, automerge: reconciler, authorizer: authorizer, dispatcher: dispatcher}
 }
 
 // Command publishes one bounded policy explanation within the delivery
@@ -27,6 +27,7 @@ type Command struct {
 	github     github.Service
 	automerge  *automerge.Reconciler
 	authorizer *commands.Authorizer
+	dispatcher *commands.Dispatcher
 }
 
 // Handle revalidates the requester and observed state before publishing. A
@@ -62,12 +63,13 @@ func (c *Command) Handle(ctx context.Context, event *github.IssueCommentEvent) e
 	}
 
 	assessment := c.automerge.Assess(ctx, repo, pull)
-	checkedAt := time.Now().UTC()
+	reviews := c.dispatcher.Progress("review", pull.GetNodeID())
+	checkedAt := time.Now()
 	if err := c.recheck(ctx, repo, pull); err != nil {
 		return err
 	}
 
-	message := reply(assessment, pull, event.GetComment().GetID(), checkedAt)
+	message := reply(assessment, pull, event.GetComment().GetID(), checkedAt, reviews)
 	return c.publish(ctx, repo, pull, event.GetComment(), message)
 }
 

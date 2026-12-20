@@ -23,6 +23,15 @@ func (k reviewKey) conflicts(other reviewKey) bool {
 	return k.pullID == other.pullID && k != other
 }
 
+func (t *reviewTask) key() reviewKey {
+	return reviewKey{
+		pullID:    t.request.GetNodeID(),
+		headSHA:   t.request.GetHead().GetSHA(),
+		baseSHA:   t.request.GetBase().GetSHA(),
+		commentID: t.comment.GetID(),
+	}
+}
+
 type admission struct {
 	consent consent
 	mutex   sync.Mutex
@@ -41,12 +50,7 @@ func (a *admission) handle(ctx context.Context, event *github.IssueCommentEvent,
 		return commands.ErrDeclined
 	}
 
-	key := reviewKey{
-		pullID:    task.request.GetNodeID(),
-		headSHA:   task.request.GetHead().GetSHA(),
-		baseSHA:   task.request.GetBase().GetSHA(),
-		commentID: task.comment.GetID(),
-	}
+	key := task.key()
 	if busy := busyFeature(features, key); busy != nil {
 		return busy.reportBusy(ctx, task, comments)
 	}

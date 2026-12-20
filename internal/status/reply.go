@@ -5,6 +5,7 @@ import (
 	"text/template"
 
 	"github.com/alexfalkowski/abgleich/internal/automerge"
+	"github.com/alexfalkowski/abgleich/internal/commands"
 	"github.com/alexfalkowski/abgleich/internal/github"
 	"github.com/alexfalkowski/go-service/v3/time"
 )
@@ -32,11 +33,23 @@ type Reply struct {
 	// Assessment supplies the observed automation policy and its explanation.
 	Assessment automerge.Assessment
 
+	// Reviews is empty when this worker has no pending reviews for the PR.
+	Reviews []Review
+
 	// RequestID links the reply to the authorizing status command comment.
 	RequestID int64
 }
 
-func reply(assessment automerge.Assessment, pull *github.PullRequest, requestID int64, checkedAt time.Time) Reply {
+// Review describes one pending review at the time of the status check.
+type Review struct {
+	// Elapsed includes time spent queued and waiting for retries.
+	Elapsed string
+
+	// Progress supplies the review title, stage, and original request link.
+	commands.Progress
+}
+
+func reply(assessment automerge.Assessment, pull *github.PullRequest, requestID int64, checkedAt time.Time, reviews []commands.Progress) Reply {
 	var autoMerge string
 	if pull.GetAutoMerge() != nil {
 		autoMerge = "Enabled"
@@ -54,12 +67,21 @@ func reply(assessment automerge.Assessment, pull *github.PullRequest, requestID 
 		emoji = "⏸️"
 	}
 
+	rows := make([]Review, len(reviews))
+	for i, review := range reviews {
+		rows[i] = Review{
+			Progress: review,
+			Elapsed:  checkedAt.Sub(review.QueuedAt).Truncate(time.Second.Duration()).String(),
+		}
+	}
+
 	return Reply{
+		Reviews:    rows,
 		Assessment: assessment,
 		Emoji:      emoji,
 		AutoMerge:  autoMerge,
 		SHA:        pull.GetHead().GetSHA(),
-		CheckedAt:  checkedAt.Format("2006-01-02 15:04:05 UTC"),
+		CheckedAt:  checkedAt.UTC().Format("2006-01-02 15:04:05 UTC"),
 		RequestID:  requestID,
 	}
 }

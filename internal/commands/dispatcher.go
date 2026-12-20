@@ -57,6 +57,17 @@ func (d *Dispatcher) RegisterConcurrent(name string, handler Handler) error {
 	return d.register(name, registeredCommand{handler: handler, slots: d.concurrent})
 }
 
+// Progress reads a handler's local snapshot without taking a delivery slot.
+// Handlers that do not implement [ProgressHandler] return no progress.
+func (d *Dispatcher) Progress(name, pullID string) []Progress {
+	reporter, ok := d.commands[name].handler.(ProgressHandler)
+	if !ok {
+		return nil
+	}
+
+	return reporter.Progress(pullID)
+}
+
 // Handle dispatches a verified PR comment within the caller's deadline.
 // Unknown commands are ignored without feedback. When all applicable slots are
 // occupied, it returns [ErrInProgress] before making any GitHub calls.
@@ -79,6 +90,7 @@ func (d *Dispatcher) Handle(ctx context.Context, event *github.IssueCommentEvent
 
 	if err := command.handler.Handle(ctx, event); err != nil {
 		d.react(ctx, event, github.ReactionConfused)
+
 		if errors.Is(err, ErrDeclined) {
 			return nil
 		}
