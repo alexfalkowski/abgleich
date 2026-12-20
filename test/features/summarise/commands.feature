@@ -160,7 +160,32 @@ Feature: Maintainer-requested summaries
     And the AI service is slow to answer
     When a maintainer requests status while waiting for a summary
     Then the request should be accepted
-    And the maintainer should receive status before the AI service finishes
+    And the maintainer should receive this status before the AI service finishes:
+      """markdown
+      ### 🤖 Abgleich status
+
+      ⏸️ **No automation requested**
+
+      This PR has no `automerge` label and doesn't qualify for automatic Dependabot merging.
+
+      👉 **Next step**
+
+      To request a squash merge, post `/ab automerge` or add the `automerge` label.
+
+      🔀 **GitHub auto-merge** · Disabled
+
+      <details>
+      <summary>🔎 Status details</summary>
+
+      - 📋 **Policy** · none
+      - 🔖 **Commit** · `%{revision}`
+      - 🕒 **Checked** · %{checked_at}
+      - 💬 [Status request](#issuecomment-%{request_id})
+
+      This is a snapshot. Running `/ab status` does not trigger automation.
+
+      </details>
+      """
 
   Scenario Outline: Ask for a fresh request when the contribution changes
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"

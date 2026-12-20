@@ -24,9 +24,38 @@ Feature: Process accepted reviews independently
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     When the maintainer asks for status while code review is running
-    Then the status reply should list only these reviews for the request:
-      | review | stage             |
-      | Code   | Analysing changes |
+    Then the status reply during review is:
+      """markdown
+      ### 🤖 Abgleich status
+
+      ⏸️ **No automation requested**
+
+      This PR has no `automerge` label and doesn't qualify for automatic Dependabot merging.
+
+      👉 **Next step**
+
+      To request a squash merge, post `/ab automerge` or add the `automerge` label.
+
+      🔀 **GitHub auto-merge** · Disabled
+
+      #### 🔍 Reviews in progress
+
+      | Review | Stage | Elapsed |
+      | --- | --- | --- |
+      | [Code review](#issuecomment-%{review_id}) | Analysing changes | <elapsed> |
+
+      <details>
+      <summary>🔎 Status details</summary>
+
+      - 📋 **Policy** · none
+      - 🔖 **Commit** · `%{revision}`
+      - 🕒 **Checked** · %{checked_at}
+      - 💬 [Status request](#issuecomment-%{request_id})
+
+      This is a snapshot. Running `/ab status` does not trigger automation.
+
+      </details>
+      """
     And exactly 1 request should reach the AI service
     And the worker should remain healthy
 
@@ -37,10 +66,39 @@ Feature: Process accepted reviews independently
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the aggregate review is waiting behind active reviews
     When the maintainer asks for status while reviews are pending
-    Then the status reply should list only these reviews for the request:
-      | review   | stage  |
-      | Code     | Queued |
-      | Security | Queued |
+    Then the status reply during review is:
+      """markdown
+      ### 🤖 Abgleich status
+
+      ⏸️ **No automation requested**
+
+      This PR has no `automerge` label and doesn't qualify for automatic Dependabot merging.
+
+      👉 **Next step**
+
+      To request a squash merge, post `/ab automerge` or add the `automerge` label.
+
+      🔀 **GitHub auto-merge** · Disabled
+
+      #### 🔍 Reviews in progress
+
+      | Review | Stage | Elapsed |
+      | --- | --- | --- |
+      | [Code review](#issuecomment-%{review_id}) | Queued | <elapsed> |
+      | [Security review](#issuecomment-%{review_id}) | Queued | <elapsed> |
+
+      <details>
+      <summary>🔎 Status details</summary>
+
+      - 📋 **Policy** · none
+      - 🔖 **Commit** · `%{revision}`
+      - 🕒 **Checked** · %{checked_at}
+      - 💬 [Status request](#issuecomment-%{request_id})
+
+      This is a snapshot. Running `/ab status` does not trigger automation.
+
+      </details>
+      """
 
   @codereview
   Scenario: Show a review waiting for the provider to accept a retry
@@ -49,9 +107,38 @@ Feature: Process accepted reviews independently
     And the AI provider rejects the review because of "rate limiting"
     And a code review has waited at least one second for a retry
     When the maintainer asks for status while reviews are pending
-    Then the status reply should list only these reviews for the request:
-      | review | stage            |
-      | Code   | Waiting to retry |
+    Then the status reply during review is:
+      """markdown
+      ### 🤖 Abgleich status
+
+      ⏸️ **No automation requested**
+
+      This PR has no `automerge` label and doesn't qualify for automatic Dependabot merging.
+
+      👉 **Next step**
+
+      To request a squash merge, post `/ab automerge` or add the `automerge` label.
+
+      🔀 **GitHub auto-merge** · Disabled
+
+      #### 🔍 Reviews in progress
+
+      | Review | Stage | Elapsed |
+      | --- | --- | --- |
+      | [Code review](#issuecomment-%{review_id}) | Waiting to retry | <elapsed> |
+
+      <details>
+      <summary>🔎 Status details</summary>
+
+      - 📋 **Policy** · none
+      - 🔖 **Commit** · `%{revision}`
+      - 🕒 **Checked** · %{checked_at}
+      - 💬 [Status request](#issuecomment-%{request_id})
+
+      This is a snapshot. Running `/ab status` does not trigger automation.
+
+      </details>
+      """
     And the elapsed review time should include the retry wait
 
   @testreview
@@ -59,18 +146,76 @@ Feature: Process accepted reviews independently
     Given AI test reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     When the maintainer asks for status during test review source collection
-    Then the status reply should list only these reviews for the request:
-      | review | stage                   |
-      | Test   | Collecting source files |
+    Then the status reply during review is:
+      """markdown
+      ### 🤖 Abgleich status
+
+      ⏸️ **No automation requested**
+
+      This PR has no `automerge` label and doesn't qualify for automatic Dependabot merging.
+
+      👉 **Next step**
+
+      To request a squash merge, post `/ab automerge` or add the `automerge` label.
+
+      🔀 **GitHub auto-merge** · Disabled
+
+      #### 🔍 Reviews in progress
+
+      | Review | Stage | Elapsed |
+      | --- | --- | --- |
+      | [Test review](#issuecomment-%{review_id}) | Collecting source files | <elapsed> |
+
+      <details>
+      <summary>🔎 Status details</summary>
+
+      - 📋 **Policy** · none
+      - 🔖 **Commit** · `%{revision}`
+      - 🕒 **Checked** · %{checked_at}
+      - 💬 [Status request](#issuecomment-%{request_id})
+
+      This is a snapshot. Running `/ab status` does not trigger automation.
+
+      </details>
+      """
 
   @secreview
   Scenario: Show a security review during publication
     Given AI security reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     When the maintainer asks for status during security review publication
-    Then the status reply should list only these reviews for the request:
-      | review   | stage             |
-      | Security | Publishing review |
+    Then the status reply during review is:
+      """markdown
+      ### 🤖 Abgleich status
+
+      ⏸️ **No automation requested**
+
+      This PR has no `automerge` label and doesn't qualify for automatic Dependabot merging.
+
+      👉 **Next step**
+
+      To request a squash merge, post `/ab automerge` or add the `automerge` label.
+
+      🔀 **GitHub auto-merge** · Disabled
+
+      #### 🔍 Reviews in progress
+
+      | Review | Stage | Elapsed |
+      | --- | --- | --- |
+      | [Security review](#issuecomment-%{review_id}) | Publishing review | <elapsed> |
+
+      <details>
+      <summary>🔎 Status details</summary>
+
+      - 📋 **Policy** · none
+      - 🔖 **Commit** · `%{revision}`
+      - 🕒 **Checked** · %{checked_at}
+      - 💬 [Status request](#issuecomment-%{request_id})
+
+      This is a snapshot. Running `/ab status` does not trigger automation.
+
+      </details>
+      """
 
   @testreview
   Scenario: Omit a completed review from status
@@ -78,7 +223,32 @@ Feature: Process accepted reviews independently
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the pull request has already received a test review
     When a maintainer with "write" access comments "/ab status"
-    Then the status reply should show no reviews in progress
+    Then the status reply is:
+      """markdown
+      ### 🤖 Abgleich status
+
+      ⏸️ **No automation requested**
+
+      This PR has no `automerge` label and doesn't qualify for automatic Dependabot merging.
+
+      👉 **Next step**
+
+      To request a squash merge, post `/ab automerge` or add the `automerge` label.
+
+      🔀 **GitHub auto-merge** · Disabled
+
+      <details>
+      <summary>🔎 Status details</summary>
+
+      - 📋 **Policy** · none
+      - 🔖 **Commit** · `%{revision}`
+      - 🕒 **Checked** · %{checked_at}
+      - 💬 [Status request](#issuecomment-%{request_id})
+
+      This is a snapshot. Running `/ab status` does not trigger automation.
+
+      </details>
+      """
 
   @codereview
   Scenario: Bound pending code review work without blocking automation

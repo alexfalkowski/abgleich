@@ -2,16 +2,13 @@
 
 {{.Emoji}} **{{.Assessment.Decision}}**
 
-🔀 **GitHub auto-merge:** {{.AutoMerge}}{{"  "}}
-🔎 **Commit:** `{{.SHA}}`{{"  "}}
-🕒 **Checked:** {{.CheckedAt}}{{"  "}}
-📋 **Policy:** {{.Assessment.Policy}}
-
-📝 **Reason**
 {{.Assessment.Reason}}
 
 👉 **Next step**
-{{.Assessment.NextStep}}{{if .Reviews}}
+
+{{.Assessment.NextStep}}
+
+🔀 **GitHub auto-merge** · {{.AutoMerge}}{{if .Reviews}}
 
 #### 🔍 Reviews in progress
 
@@ -19,6 +16,14 @@
 | --- | --- | --- |{{range .Reviews}}
 | [{{.Title}}](#issuecomment-{{.RequestID}}) | {{.Stage}} | {{.Elapsed}} |{{end}}{{end}}
 
-Snapshot from separate GitHub reads; state may change after checking. This command requests no automation.
+<details>
+<summary>🔎 Status details</summary>
 
-↩️ [Status request](#issuecomment-{{.RequestID}})
+- 📋 **Policy** · {{.Assessment.Policy}}
+- 🔖 **Commit** · `{{.SHA}}`
+- 🕒 **Checked** · {{.CheckedAt}}
+- 💬 [Status request](#issuecomment-{{.RequestID}})
+
+This is a snapshot. Running `/ab status` does not trigger automation.
+
+</details>

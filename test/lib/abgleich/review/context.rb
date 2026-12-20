@@ -25,8 +25,8 @@ module Abgleich
     end
 
     def request_review_status
-      event = Abgleich.github.add_comment('contribution', body: '/ab status')
-      expect(Abgleich.deliver_comment(event).code).to eq(204), 'expected status while a review is pending'
+      @status_event = Abgleich.github.add_comment('contribution', body: '/ab status')
+      expect(Abgleich.deliver_comment(@status_event).code).to eq(204), 'expected status while a review is pending'
       Abgleich.github.replies.last.fetch(:body)
     end
 
