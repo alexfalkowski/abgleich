@@ -18,11 +18,23 @@ const maxQueuedCommands = 4
 // independently of the delay.
 type QueueHandler func(ctx context.Context, attempt int) (delay time.Duration, err error)
 
+// Pending describes one operation until its final attempt finishes.
+type Pending[K comparable] struct {
+	// QueuedAt records initial acceptance, including across retries.
+	QueuedAt time.Time
+
+	// Stage is the handler's current activity, empty before its first attempt.
+	Stage string
+
+	// Key identifies the original request even after coalescing.
+	Key K
+}
+
 type queuedCommand[K comparable] struct {
-	run     QueueHandler
-	runAt   time.Time
-	key     K
-	attempt int
+	run      QueueHandler
+	runAt    time.Time
+	snapshot Pending[K]
+	attempt  int
 }
 
 // NewQueue constructs a queue for one command's background work.
@@ -47,15 +59,35 @@ func (q *Queue[K]) Ready() <-chan scheduler.Notification {
 // ContainsFunc reports whether a queued or running key matches. The predicate runs
 // under the queue lock and must not block or call back into the queue.
 func (q *Queue[K]) ContainsFunc(matches func(K) bool) bool {
+	_, ok := q.PendingFunc(matches)
+	return ok
+}
+
+// PendingFunc returns a snapshot of the first queued or running match.
+// The predicate has the same locking constraints as [Queue.ContainsFunc].
+func (q *Queue[K]) PendingFunc(matches func(K) bool) (Pending[K], bool) {
 	q.mutex.Lock()
 	defer q.mutex.Unlock()
 
 	for _, command := range q.pending {
-		if matches(command.key) {
-			return true
+		if matches(command.snapshot.Key) {
+			return command.snapshot, true
 		}
 	}
-	return false
+	return Pending[K]{}, false
+}
+
+// SetStage records a handler's current activity for concurrent readers.
+func (q *Queue[K]) SetStage(key K, stage string) {
+	q.mutex.Lock()
+	defer q.mutex.Unlock()
+
+	for i := range q.pending {
+		if q.pending[i].snapshot.Key == key {
+			q.pending[i].snapshot.Stage = stage
+			return
+		}
+	}
 }
 
 // Enqueue accepts work or coalesces it with an existing key. A full queue returns
@@ -65,7 +97,7 @@ func (q *Queue[K]) Enqueue(key K, run QueueHandler) error {
 	defer q.mutex.Unlock()
 
 	for _, command := range q.pending {
-		if command.key == key {
+		if command.snapshot.Key == key {
 			return nil
 		}
 	}
@@ -74,7 +106,8 @@ func (q *Queue[K]) Enqueue(key K, run QueueHandler) error {
 		return ErrInProgress
 	}
 
-	q.pending = append(q.pending, queuedCommand[K]{key: key, run: run, attempt: 1})
+	snapshot := Pending[K]{Key: key, QueuedAt: time.Now()}
+	q.pending = append(q.pending, queuedCommand[K]{snapshot: snapshot, run: run, attempt: 1})
 	q.notify()
 
 	return nil

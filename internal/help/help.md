@@ -5,7 +5,7 @@ If you have write or admin access, post a new PR comment containing only the com
 | Action | Command | What it does |
 | --- | --- | --- |
 | ❓ Show help | `/ab help` | Posts this guide. |
-| 🔎 Check automation status | `/ab status` | Explains what Abgleich would do on this PR, why, and what to do next. |
+| 🔎 Check automation status | `/ab status` | Explains what Abgleich would do on this PR, why, and what to do next. Shows AI reviews in progress on this worker. |
 | 🏷️ Request auto-merge | `/ab automerge` | Adds the `automerge` label to request a squash merge when eligible. Start with `/ab status` if you're unsure. |
 | 📝 Summarise changes | `/ab summarise` | Posts an AI summary of what changed and where to look. The App posts one summary per PR. |
 | 🔍 Request all enabled reviews | `/ab review` | Runs every configured AI review. |

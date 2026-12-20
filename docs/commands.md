@@ -53,6 +53,17 @@ opt-out, Dependabot exclusions, PR eligibility (including ignored forks), `hold`
 squash settings, label consent, and the applicable strategy, explicitly reporting
 missing history or comparison evidence.
 
+When this worker has outstanding [AI reviews](reviews.md) for the PR, the
+**Reviews in progress** table links each review to its original request and
+shows its stage and elapsed time since it entered the queue. Stages include
+queued, collecting source files, analysing changes, waiting to retry, and
+publishing the review. Elapsed time includes any retry delay.
+
+The table is a snapshot. Post `/ab status` again to refresh it. A review can
+still appear after a push until the worker rechecks the revisions. Completed
+reviews disappear from subsequent snapshots. Queues are local to the worker
+and are lost on restart.
+
 Status is advisory and performs no merge automation. Consult GitHub's merge box
 for individual failing checks or missing reviews. A detected revision or policy
 change rejects the request without a reply (HTTP 409); post a new command to retry.

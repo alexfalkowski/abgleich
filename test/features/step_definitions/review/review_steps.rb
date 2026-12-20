@@ -133,6 +133,13 @@ Given(/^a (code|security) review request was interrupted by restart$/) do |kind|
   interrupt_review_request(kind)
 end
 
+Given('a code review has waited at least one second for a retry') do
+  @comment_event = queue_review('code')
+  wait_for { Abgleich.job_logs('code') }.to include(a_hash_including('error' => a_string_including('retry scheduled')))
+  first_second = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 1
+  wait_for { Process.clock_gettime(Process::CLOCK_MONOTONIC) }.to be >= first_second
+end
+
 When(/^two maintainers request (code|security) review while a review is being prepared$/) do |kind|
   Abgleich.openai.pause_responses
   @comment_event = queue_review(kind)
@@ -144,15 +151,6 @@ end
 
 When('another maintainer requests {string} on the same pull request') do |command|
   request_competing_review(command)
-end
-
-Then(/^the competing request should identify the busy (code|security|test) review and explain how to retry$/) do |kind|
-  expect_busy_review(kind)
-end
-
-Then('the queued security review should finish for the original request') do
-  Abgleich.openai.resume_responses
-  wait_for_requested_review('security', @comment_event)
 end
 
 When(/^GitHub delivers the same (code|security) review request twice$/) do |kind|
@@ -184,16 +182,70 @@ When(/^the maintainer reissues the (code|security) review request after new comm
 end
 
 When(/^the maintainer asks for status while (code|security) review is running$/) do |kind|
-  Abgleich.openai.mode = 'slow'
-  event = Abgleich.github.add_comment('contribution', body: "/ab #{review_command(kind)}")
-  Nonnative.start
-  expect(Abgleich.deliver_comment(event).code).to eq(204)
+  Abgleich.openai.pause_responses
+  @comment_event = queue_review(kind)
   wait_for { Abgleich.openai.requests.length }.to eq(1)
   started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-  event = Abgleich.github.add_comment('contribution', body: '/ab status')
-  expect(Abgleich.deliver_comment(event).code).to eq(204)
+  @status_body = request_review_status
   expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be < 0.7
-  expect(Abgleich.github.replies).to include(a_hash_including(body: a_string_including('### 🤖 Abgleich status')))
+ensure
+  Abgleich.openai.resume_responses
+end
+
+When('the maintainer asks for status while reviews are pending') do
+  @status_body = request_review_status
+ensure
+  Abgleich.openai.resume_responses
+end
+
+When('the maintainer asks for status during test review source collection') do
+  Abgleich.github.with_paused_requests([:changed_files]) do
+    @comment_event = queue_review('test')
+    Abgleich.github.wait_for_paused_request(:changed_files)
+    @status_body = request_review_status
+  end
+end
+
+When('the maintainer asks for status during security review publication') do
+  Abgleich.openai.pause_responses
+  @comment_event = queue_review('security')
+  wait_for { Abgleich.openai.requests.length }.to eq(1)
+  Abgleich.github.with_paused_requests([:reviews]) do
+    Abgleich.openai.resume_responses
+    Abgleich.github.wait_for_paused_request(:reviews)
+    @status_body = request_review_status
+  end
+ensure
+  Abgleich.openai.resume_responses
+end
+
+Then(/^the competing request should identify the busy (code|security|test) review and explain how to retry$/) do |kind|
+  expect_busy_review(kind)
+end
+
+Then('the queued security review should finish for the original request') do
+  Abgleich.openai.resume_responses
+  wait_for_requested_review('security', @comment_event)
+end
+
+Then('the status reply should list only these reviews for the request:') do |table|
+  expect(@status_body).to include('### 🤖 Abgleich status', '👉 **Next step**', '#### 🔍 Reviews in progress', '| Review | Stage | Elapsed |')
+  request = @comment_event.fetch(:comment).fetch('id')
+  expected = table.hashes.map do |row|
+    prefix = "| [#{row.fetch('review')} review](#issuecomment-#{request}) | #{row.fetch('stage')} | "
+    a_string_matching(/\A#{Regexp.escape(prefix)}(?:\d+h)?(?:\d+m)?\d+s \|\z/)
+  end
+  expect(@status_body.lines(chomp: true).grep(/^\| \[/)).to match_array(expected)
+end
+
+Then('the elapsed review time should include the retry wait') do
+  expect(@status_body).to match(/\| Waiting to retry \| [1-9]\d*s \|/)
+end
+
+Then('the status reply should show no reviews in progress') do
+  body = Abgleich.github.replies.last.fetch(:body)
+  expect(body).to include('### 🤖 Abgleich status')
+  expect(body).not_to include('Reviews in progress', '| [Test review]')
 end
 
 Then('the review should finish before repository scanning resumes') do

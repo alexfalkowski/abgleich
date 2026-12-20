@@ -35,6 +35,9 @@ func (c *Command) Process(ctx context.Context) error {
 }
 
 func (c *Command) process(ctx context.Context, task *reviewTask, attempt int, budget *provider.Budget) (time.Duration, error) {
+	key := task.key()
+	c.queue.SetStage(key, "Collecting source files")
+
 	current, reviews, err := c.recheck(ctx, task)
 	if err != nil || current == nil {
 		return 0, task.processingError("request recheck", err)
@@ -50,9 +53,14 @@ func (c *Command) process(ctx context.Context, task *reviewTask, attempt int, bu
 		return 0, task.processingError(stageSource.String(), c.reportFailure(ctx, current, stageSource, err))
 	}
 
+	c.queue.SetStage(key, "Analysing changes")
 	completion, err := c.generateReview(ctx, current, review, paths, budget)
 	if err != nil {
-		return c.generationFailed(ctx, current, attempt, err)
+		delay, err := c.generationFailed(ctx, current, attempt, err)
+		if delay > 0 {
+			c.queue.SetStage(key, "Waiting to retry")
+		}
+		return delay, err
 	}
 	if err := ctx.Err(); err != nil {
 		return 0, task.processingError(stageGeneration.String(), err)
@@ -73,6 +81,7 @@ func (c *Command) process(ctx context.Context, task *reviewTask, attempt int, bu
 		return 0, task.processingError(stageResult.String(), c.reportFailure(ctx, current, stageResult, err))
 	}
 
+	c.queue.SetStage(key, "Publishing review")
 	return 0, task.processingError("publication", c.publishReview(ctx, current, draft, review))
 }
 
