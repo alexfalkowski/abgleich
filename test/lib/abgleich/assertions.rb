@@ -19,8 +19,16 @@ module Abgleich
       wait_for { Abgleich.job_logs('summarise').length }.to be >= next_check, 'expected a completed summary check after the request'
     end
 
+    def expect_status_reply(body, markdown, event, **values)
+      revision = Abgleich.github.pull_state('contribution').dig(:head, :sha)
+      request_id = event.fetch(:comment).fetch('id')
+      expected = format("#{markdown}\n", revision:, request_id:, checked_at: status_checked_at(body), **values)
+      expect(body).to eq(expected)
+      expect(body.length).to be < 4000, 'expected a bounded status explanation'
+    end
+
     def status_checked_at(body)
-      timestamp = body[/\*\*Checked:\*\* (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC)/, 1]
+      timestamp = body[/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC/]
       expect(timestamp).not_to be_nil
       checked_at = Time.strptime(timestamp, '%Y-%m-%d %H:%M:%S %Z')
       expect(checked_at).to be_between(Time.now.utc - 10, Time.now.utc), 'expected the actual UTC assessment time for this request'

@@ -228,24 +228,14 @@ Then('the queued security review should finish for the original request') do
   wait_for_requested_review('security', @comment_event)
 end
 
-Then('the status reply should list only these reviews for the request:') do |table|
-  expect(@status_body).to include('### 🤖 Abgleich status', '👉 **Next step**', '#### 🔍 Reviews in progress', '| Review | Stage | Elapsed |')
-  request = @comment_event.fetch(:comment).fetch('id')
-  expected = table.hashes.map do |row|
-    prefix = "| [#{row.fetch('review')} review](#issuecomment-#{request}) | #{row.fetch('stage')} | "
-    a_string_matching(/\A#{Regexp.escape(prefix)}(?:\d+h)?(?:\d+m)?\d+s \|\z/)
-  end
-  expect(@status_body.lines(chomp: true).grep(/^\| \[/)).to match_array(expected)
+Then('the status reply during review is:') do |markdown|
+  review_id = @comment_event.fetch(:comment).fetch('id')
+  body = @status_body.gsub(/\b(?:\d+h)?(?:\d+m)?\d+s \|$/, '<elapsed> |')
+  expect_status_reply(body, markdown, @status_event, review_id:)
 end
 
 Then('the elapsed review time should include the retry wait') do
   expect(@status_body).to match(/\| Waiting to retry \| [1-9]\d*s \|/)
-end
-
-Then('the status reply should show no reviews in progress') do
-  body = Abgleich.github.replies.last.fetch(:body)
-  expect(body).to include('### 🤖 Abgleich status')
-  expect(body).not_to include('Reviews in progress', '| [Test review]')
 end
 
 Then('the review should finish before repository scanning resumes') do

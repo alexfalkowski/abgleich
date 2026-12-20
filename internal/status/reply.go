@@ -18,7 +18,7 @@ var statusTemplate = template.Must(template.ParseFS(statusTemplates, "status.md.
 // Reply holds the observed assessment and display values for a status comment.
 // CheckedAt is formatted in UTC, and RequestID identifies the request comment.
 type Reply struct {
-	// Emoji distinguishes unavailable assessments, possible actions, and paused outcomes.
+	// Emoji highlights the decision without replacing its text.
 	Emoji string
 
 	// AutoMerge displays whether GitHub auto-merge is enabled at the observed snapshot.
@@ -61,6 +61,10 @@ func reply(assessment automerge.Assessment, pull *github.PullRequest, requestID 
 	switch {
 	case assessment.Decision == automerge.DecisionUnavailable:
 		emoji = "❓"
+	case assessment.Decision == automerge.DecisionReadyToMerge, assessment.Decision == automerge.DecisionBranchCurrent:
+		emoji = "✅"
+	case assessment.Decision == automerge.DecisionBranchBehind:
+		emoji = "🔄"
 	case assessment.Action.IsDefined():
 		emoji = "▶️"
 	default:

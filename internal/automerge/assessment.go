@@ -7,7 +7,16 @@ import (
 )
 
 // DecisionUnavailable identifies assessments that lack the evidence needed for a policy decision.
-const DecisionUnavailable = "Assessment unavailable"
+const DecisionUnavailable = "Unable to determine automation status"
+
+// DecisionReadyToMerge means GitHub reported the PR ready for a squash merge.
+const DecisionReadyToMerge = "Ready to squash-merge"
+
+// DecisionBranchCurrent means the PR branch includes all commits from the base branch.
+const DecisionBranchCurrent = "Branch is up to date"
+
+// DecisionBranchBehind means the PR branch is missing commits from the base branch.
+const DecisionBranchBehind = "Branch needs a rebase"
 
 // Action aliases [strategy.Action] for read-only automation assessments.
 type Action = strategy.Action
@@ -40,8 +49,8 @@ func (r *Reconciler) Assess(ctx context.Context, repo *github.Repository, pull *
 	if !strategy.EligibleRepository(repo) {
 		return Assessment{
 			Policy: "repository opt-in", Decision: "Repository automation disabled",
-			Reason:   "The repository is archived, disabled, or does not allow auto-merge. Scheduled automation skips it.",
-			NextStep: "Ask a repository administrator to review the repository's state and Allow auto-merge setting.",
+			Reason:   "This repository is archived, disabled, or has auto-merge turned off.",
+			NextStep: "Ask an administrator to check the repository's status and Allow auto-merge setting.",
 		}
 	}
 
@@ -52,29 +61,29 @@ func (r *Reconciler) Assess(ctx context.Context, repo *github.Repository, pull *
 	if err := github.ValidatePullRequestMetadata(pull); err != nil {
 		return Assessment{
 			Policy: "pull request metadata", Decision: DecisionUnavailable,
-			Reason:   "Pull request branch metadata is incomplete; the worker cannot establish an automation decision.",
-			NextStep: "Retry /ab status after GitHub supplies complete pull request metadata.",
+			Reason:   "GitHub returned incomplete branch information for this PR.",
+			NextStep: "Try `/ab status` again when GitHub can provide the missing information.",
 		}
 	}
 
 	if !r.github.IsSameRepository(repo, pull) {
 		return Assessment{
 			Policy: "PR eligibility", Decision: "Fork pull request ignored",
-			Reason:   "Merge automation requires both branches in the repository. Fork contributions do not run the repository's CI.",
-			NextStep: "Use a branch in the target repository for merge automation. Disable any existing GitHub auto-merge separately if needed.",
+			Reason:   "This PR comes from a fork, so it skips the repository's CI. Abgleich requires both branches in the same repository.",
+			NextStep: "Open a PR from a branch in the target repository. To cancel existing auto-merge, disable it in GitHub.",
 		}
 	}
 
 	if selected := r.matchingStrategy(repo, pull); selected != nil {
 		// Decision reasons retain unavailable evidence alongside remote errors.
 		decision, _ := selected.Assess(ctx, repo, pull)
-		return explainDecision(decision)
+		return explainDecision(repo, decision)
 	}
 
 	return Assessment{
 		Policy: "none", Decision: "No automation requested",
-		Reason:   "No Dependabot, automerge-label, or same-repository auto-merge strategy applies to this pull request.",
-		NextStep: "An authorized maintainer can apply automerge or post /ab automerge to request labeled automation.",
+		Reason:   "This PR has no `automerge` label and doesn't qualify for automatic Dependabot merging.",
+		NextStep: mergeRequestNextStep(repo),
 	}
 }
 
@@ -93,48 +102,54 @@ func (r *Reconciler) SamePolicyState(currentRepo, expectedRepo *github.Repositor
 	return sameSettings && sameEligibility && sameMergeState && sameRevision
 }
 
-func explainDecision(decision strategy.Decision) Assessment {
+func mergeRequestNextStep(repo *github.Repository) string {
+	if !repo.GetAllowSquashMerge() {
+		return "This repository has disabled squash merging. Ask a repository administrator to enable it."
+	}
+
+	return "To request a squash merge, post `/ab automerge` or add the `automerge` label."
+}
+
+func explainDecision(repo *github.Repository, decision strategy.Decision) Assessment {
 	assessment := Assessment{Policy: decision.Policy, Action: decision.Action}
 
 	switch decision.Reason {
 	case strategy.ReasonDependabotExcluded:
 		assessment.Decision = "Dependabot automation disabled"
-		assessment.Reason = "This repository is excluded from automatic Dependabot merging by worker configuration."
-		assessment.NextStep = "An authorized maintainer can apply automerge or post /ab automerge to request labeled automation."
+		assessment.Reason = "The worker configuration excludes this repository from automatic Dependabot merging."
+		assessment.NextStep = mergeRequestNextStep(repo)
 	case strategy.ReasonReadyToMerge:
-		assessment.Decision = "Would squash-merge"
-		assessment.Reason = "GitHub reports this pull request ready to merge. Optional check failures do not block merging."
-		assessment.NextStep = "No new request is needed. GitHub still enforces repository rules when a sweep attempts the merge."
+		assessment.Decision = DecisionReadyToMerge
+		assessment.Reason = "GitHub reports that this PR is ready to merge. Failing optional checks don't block the merge."
+		assessment.NextStep = "No action needed. GitHub checks repository rules again when Abgleich attempts the merge."
 	case strategy.ReasonPendingRequirements:
-		assessment.Decision = "Would enable squash auto-merge"
-		assessment.Reason = "GitHub has not confirmed this pull request ready to merge. The worker would request squash auto-merge " +
-			"and let GitHub enforce checks, reviews, and repository rules."
-		assessment.NextStep = "Inspect GitHub's merge box for outstanding requirements; this assessment does not identify individual checks or reviews."
+		assessment.Decision = "Abgleich would enable auto-merge"
+		assessment.Reason = "GitHub hasn't confirmed this PR is ready. Abgleich would ask GitHub to squash-merge it once all requirements are met."
+		assessment.NextStep = "Check GitHub's merge box for outstanding checks, reviews, or other requirements."
 	case strategy.ReasonSquashMergeDisabled:
 		assessment.Decision = "Squash merging unavailable"
-		assessment.Reason = "The selected merge policy requires squash merging, which this repository has disabled."
-		assessment.NextStep = "Ask a repository administrator to enable squash merging if this automation is wanted."
+		assessment.Reason = "Abgleich requires squash merging, which this repository has disabled."
+		assessment.NextStep = "Ask a repository administrator to enable squash merging."
 	case strategy.ReasonLabelAuthorizationRevoked:
-		assessment.Decision = "Waiting for renewed authorization"
-		assessment.Reason = "The automerge label has no application strictly newer than its latest removal and the latest auto-merge disablement. " +
-			"Missing application events and equal timestamps do not authorize automation."
-		assessment.NextStep = "Remove and reapply automerge to renew the request. Wait at least a second before reapplying it."
+		assessment.Decision = "Auto-merge needs to be requested again"
+		assessment.Reason = "The `automerge` label is present, but GitHub's history doesn't show a fresh request after the last removal or cancellation."
+		assessment.NextStep = "Remove the `automerge` label, wait at least one second, then add it again."
 	case strategy.ReasonHistoryUnavailable:
 		assessment.Decision = DecisionUnavailable
-		assessment.Reason = "Complete automation history is unavailable; label authorization cannot be established."
-		assessment.NextStep = "Retry /ab status when GitHub history is available. No authorization is inferred from missing evidence."
+		assessment.Reason = "GitHub's event history is incomplete, so Abgleich can't verify the `automerge` request."
+		assessment.NextStep = "Try `/ab status` again when GitHub's event history is available."
 	case strategy.ReasonComparisonUnavailable:
 		assessment.Decision = DecisionUnavailable
-		assessment.Reason = "Branch comparison evidence is unavailable; branch freshness cannot be established."
-		assessment.NextStep = "Retry /ab status when GitHub can compare the branches."
+		assessment.Reason = "GitHub's branch comparison is unavailable, so Abgleich can't tell whether this PR needs a rebase."
+		assessment.NextStep = "Try `/ab status` again when GitHub can compare the branches."
 	case strategy.ReasonBranchCurrent:
-		assessment.Decision = "Branch is current"
-		assessment.Reason = "The comparison reports no missing base commits at the observed revision."
-		assessment.NextStep = "No rebase is needed. GitHub controls the existing auto-merge request and its requirements."
+		assessment.Decision = DecisionBranchCurrent
+		assessment.Reason = "This PR includes all commits from the base branch."
+		assessment.NextStep = "No rebase needed. GitHub manages the existing auto-merge request."
 	case strategy.ReasonBranchBehind:
-		assessment.Decision = "Would request a rebase"
-		assessment.Reason = "Auto-merge is enabled and the same-repository branch is missing base commits."
-		assessment.NextStep = "No new request is needed. A sweep would request a guarded server-side rebase; GitHub may still reject it."
+		assessment.Decision = DecisionBranchBehind
+		assessment.Reason = "This PR is missing commits from the base branch. Abgleich would ask GitHub to rebase it."
+		assessment.NextStep = "No new request needed. GitHub may still reject the rebase."
 	}
 
 	return assessment
@@ -172,22 +187,22 @@ func explainIneligible(pull *github.PullRequest) Assessment {
 	if pull.GetState() != github.PullOpen {
 		return Assessment{
 			Policy: "PR eligibility", Decision: "Pull request is closed",
-			Reason:   "Only open pull requests are eligible for Abgleich automation.",
-			NextStep: "No worker action is needed for a closed pull request.",
+			Reason:   "Abgleich only automates merges for open PRs.",
+			NextStep: "No action needed.",
 		}
 	}
 
 	if pull.GetDraft() {
 		return Assessment{
 			Policy: "PR eligibility", Decision: "Draft pull request",
-			Reason:   "Abgleich leaves draft pull requests untouched.",
-			NextStep: "Mark the pull request ready for review when it is ready for automation.",
+			Reason:   "Abgleich skips merge automation for drafts.",
+			NextStep: "Mark this PR ready for review when you want automation to start.",
 		}
 	}
 
 	return Assessment{
-		Policy: "hold", Decision: "On hold",
-		Reason:   "The exact hold label pauses Abgleich. It does not disable auto-merge already enabled on GitHub.",
-		NextStep: "Remove hold to resume normal policy. To stop existing GitHub auto-merge, disable it in GitHub separately.",
+		Policy: "hold", Decision: "Merge automation is paused",
+		Reason:   "The `hold` label pauses Abgleich. GitHub can still merge this PR if auto-merge is enabled.",
+		NextStep: "Remove `hold` to resume automation. To stop an existing auto-merge request, disable it in GitHub.",
 	}
 }

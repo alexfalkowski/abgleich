@@ -50,44 +50,16 @@ When('GitHub delivers the same status request twice') do
   @comment_response = Abgleich.deliver_comment(@comment_event)
 end
 
-Then('the status reply should explain {string}') do |decision|
-  replies = Abgleich.github.replies
-  expect(replies.length).to eq(1), "expected one published status reply explaining #{decision}"
-  body = replies.first.fetch(:body)
-  expect(body).to start_with("### 🤖 Abgleich status\n\n")
-  expect(body).to include("**#{decision}**"), "expected status decision #{decision}, got #{body}"
-  expect(body).to match(/\n[^\n\w*\s]+ \*\*#{Regexp.escape(decision)}\*\*/), 'expected an emoji beside the written decision'
-  expect(body.length).to be < 4000, 'expected a bounded status explanation'
-end
-
-Then('the status reply should include its policy, reason, and next step') do
-  body = Abgleich.github.replies.last.fetch(:body)
-  expect(body).to include('📝 **Reason**', '👉 **Next step**', '**Policy:**')
-  expect(body).to match(/\*\*Policy:\*\* [^\n]+/), 'expected the applicable automation policy'
-  expect(body).to match(/📝 \*\*Reason\*\*\n[^\n]+/), 'expected an explanation for the observed decision'
-  expect(body).to match(/👉 \*\*Next step\*\*\n[^\n]+/), 'expected an actionable next step'
-end
-
-Then('the status reply should identify the observed revision and request with auto-merge {string}') do |state|
-  body = Abgleich.github.replies.last.fetch(:body)
-  sha = Abgleich.github.pull_state('contribution').dig(:head, :sha)
-  expect(body).to include("**GitHub auto-merge:** #{state}  \n", "**Commit:** `#{sha}`  \n")
-  status_checked_at(body)
-  comment_id = @comment_event.fetch(:comment).fetch('id')
-  expect(body).to include("[Status request](#issuecomment-#{comment_id})")
-end
-
 Then('the status reply is:') do |markdown|
   replies = Abgleich.github.replies
-  expect(replies.length).to eq(1)
-  body = replies.first.fetch(:body)
-  revision = Abgleich.github.pull_state('contribution').dig(:head, :sha)
-  request_id = @comment_event.fetch(:comment).fetch('id')
-  expect(body).to eq(format("#{markdown}\n", hard_break: '  ', revision:, checked_at: status_checked_at(body), request_id:))
+  expect(replies.length).to eq(1), 'expected one published status reply'
+  expect_status_reply(replies.first.fetch(:body), markdown, @comment_event)
 end
 
-Then('the status reply should include {string}') do |text|
-  expect(Abgleich.github.replies.last.fetch(:body)).to include(text)
+Then('both status replies are:') do |markdown|
+  replies = Abgleich.github.replies
+  expect(replies.length).to eq(2), 'expected a reply to each delivery'
+  replies.each { |reply| expect_status_reply(reply.fetch(:body), markdown, @comment_event) }
 end
 
 Then('the status request should cause no automation mutations') do

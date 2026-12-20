@@ -366,9 +366,9 @@ Then('the summary should leave pull request automation unchanged') do
   expect_no_automation_mutations
 end
 
-Then('the maintainer should receive status before the AI service finishes') do
+Then('the maintainer should receive this status before the AI service finishes:') do |markdown|
   expect(@command_duration).to be < 1, 'expected summary preparation to leave status responsive'
-  expect(Abgleich.github.replies).to include(a_hash_including(body: a_string_including('### 🤖 Abgleich status')))
+  expect_status_reply(Abgleich.github.replies.first.fetch(:body), markdown, @comment_event)
 end
 
 Then('the maintainer should be asked to request a summary of the new revision') do

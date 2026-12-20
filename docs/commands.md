@@ -47,11 +47,17 @@ acceptance feedback. Consult current PR state for the outcome.
 
 ## 🔎 Explain a pull request's automation status
 
-`/ab status` replies with the observed policy decision, reason, next step, head
-commit, UTC assessment time, auto-merge state, and request link. It explains
-opt-out, Dependabot exclusions, PR eligibility (including ignored forks), `hold`,
-squash settings, label consent, and the applicable strategy, explicitly reporting
-missing history or comparison evidence.
+`/ab status` explains what Abgleich would do, why, and what to do next.
+The reply shows GitHub's current auto-merge state separately. For example,
+`hold` pauses Abgleich while GitHub auto-merge can remain enabled.
+When a PR needs explicit opt-in, the reply suggests `/ab automerge` or
+the `automerge` label only if the repository allows squash merging.
+Otherwise, it explains which setting an administrator needs to enable.
+
+Expand **Status details** to see the applicable policy, head commit, UTC
+assessment time, and link to the original request. If GitHub can't provide
+the event history or branch comparison needed for a decision, the reply
+explains what's missing and when to retry.
 
 When this worker has outstanding [AI reviews](reviews.md) for the PR, the
 **Reviews in progress** table links each review to its original request and
