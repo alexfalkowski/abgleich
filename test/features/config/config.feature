@@ -50,6 +50,8 @@ Feature: Start with a usable worker configuration
       | a missing AI provider URL        |
       | a remote AI provider URL on HTTP |
       | a missing Go module proxy URL    |
+      | a missing Einblick token         |
+      | an empty Einblick token file     |
 
   Scenario Outline: Reject credentials for the public Go module proxy
     Given the worker is configured with "<credential> for the Go module proxy"

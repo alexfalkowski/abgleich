@@ -10,8 +10,7 @@ import (
 	"github.com/alexfalkowski/go-signal/v2"
 )
 
-// ClientParams supplies startup credentials and the GitHub transport settings.
-type ClientParams struct {
+type apiParams struct {
 	// In marks the injected dependencies.
 	signal.In
 
@@ -34,16 +33,14 @@ type ClientParams struct {
 	UserAgent env.UserAgent
 }
 
-// NewClient reads the App key at startup and prepares App and installation clients.
-// The key must be valid RSA PEM. Replacing it requires a restart.
-func NewClient(params ClientParams) (*Client, error) {
+func newAPI(params apiParams) (*api.Client, error) {
 	app := params.Config.App
 	key, err := params.FS.ReadSource(app.PrivateKey)
 	if err != nil {
 		return nil, errors.Prefix("github: app private key", err)
 	}
 
-	client, err := api.NewClient(api.ClientParams{
+	return api.NewClient(api.ClientParams{
 		Lifecycle:      params.Lifecycle,
 		ID:             params.ID,
 		Config:         params.Config.Client,
@@ -55,14 +52,4 @@ func NewClient(params ClientParams) (*Client, error) {
 		AppID:          app.ID,
 		InstallationID: app.InstallationID,
 	})
-	if err != nil {
-		return nil, err
-	}
-
-	return &Client{api: client}, nil
-}
-
-// Client holds the shared authenticated GitHub API clients for service wiring.
-type Client struct {
-	api *api.Client
 }

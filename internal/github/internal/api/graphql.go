@@ -1,13 +1,12 @@
 package api
 
 import (
+	"github.com/alexfalkowski/abgleich/internal/github/internal/ratelimit"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
 	"github.com/alexfalkowski/go-service/v3/net/http"
 	"github.com/alexfalkowski/go-service/v3/net/http/media"
 )
-
-const graphQLRateLimited = "RATE_LIMITED"
 
 // GraphQL sends one operation through the installation client. Callers validate
 // GraphQL errors and response identity before accepting the result.
@@ -24,8 +23,8 @@ func (c *Client) GraphQL[T any](ctx context.Context, body any) (T, Errors, error
 		return response.Data, response.Errors, err
 	}
 	for _, failure := range response.Errors {
-		if secondaryLimitMessage(failure.Message) {
-			c.limit.pause(ctx, result.Response)
+		if ratelimit.IsSecondary(failure.Message) {
+			c.limit.Pause(ctx, result.Response)
 			break
 		}
 	}
@@ -50,15 +49,15 @@ type Errors []struct {
 	Type string `json:"type"`
 }
 
-// Validate joins reported failures and includes [ErrRateLimited] for rate limits.
+// Validate joins reported failures and includes [ratelimit.ErrLimited] for rate limits.
 // It returns nil when Errors is empty or nil.
 func (e Errors) Validate() error {
 	var failures error
 	for _, failure := range e {
 		failures = errors.Join(failures, errors.Prefix("github", errors.New(failure.Message)))
 
-		if failure.Type == graphQLRateLimited || rateLimitMessage(failure.Message) {
-			failures = errors.Join(failures, ErrRateLimited)
+		if ratelimit.IsGraphQLLimit(failure.Type, failure.Message) {
+			failures = errors.Join(failures, ratelimit.ErrLimited)
 		}
 	}
 

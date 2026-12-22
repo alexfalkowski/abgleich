@@ -142,7 +142,7 @@ Then('sensitive evidence stays out of model requests, replies, and worker logs')
   expect(Abgleich.openai.requests).to contain_exactly(a_hash_including('store' => false))
   visible = [Abgleich.openai.requests, Abgleich.github.replies, Abgleich.logs].to_json
   sensitive = %w[older-version-sensitive-text excluded-warning-text excluded-fatal-text
-                 manifest-context-sensitive-text check-output-sensitive-text]
+                 manifest-context-sensitive-text check-output-sensitive-text nonnative-einblick-token]
   sensitive.each { |value| expect(visible).not_to include(value) }
 end
 

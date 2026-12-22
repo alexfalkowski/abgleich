@@ -12,7 +12,6 @@ import (
 	"github.com/alexfalkowski/go-service/v3/net/http"
 	"github.com/alexfalkowski/go-service/v3/os"
 	"github.com/alexfalkowski/go-service/v3/strings"
-	transporthttp "github.com/alexfalkowski/go-service/v3/transport/http"
 	"github.com/alexfalkowski/go-service/v3/transport/retry"
 	"github.com/alexfalkowski/go-signal/v2"
 )
@@ -32,15 +31,8 @@ func NewProvider(lc signal.Lifecycle, cfg *provider.Config, fs *os.FS) (provider
 		registry.Retry = &retry.Config{Attempts: 2}
 	}
 
-	opts, err := provider.ClientOptions(lc, &registry, fs)
+	connection, endpoint, err := provider.NewClient(lc, &registry, fs)
 	if err != nil {
-		return provider.Registration{}, errors.Prefix(configPath, err)
-	}
-	connection, endpoint, err := transporthttp.NewClientFromConfig(&registry, opts...)
-	if err != nil {
-		return provider.Registration{}, errors.Prefix(configPath, err)
-	}
-	if err := provider.ValidateEndpoint(endpoint); err != nil {
 		return provider.Registration{}, errors.Prefix(configPath, err)
 	}
 	connection.CheckRedirect = func(request *http.Request, via []*http.Request) error {
@@ -50,7 +42,7 @@ func NewProvider(lc signal.Lifecycle, cfg *provider.Config, fs *os.FS) (provider
 		return http.SameOriginRedirect(request, via)
 	}
 
-	return provider.Registration{Strategy: &Provider{client: connection, gemRegistry: strings.TrimRight(endpoint.String(), "/")}}, nil
+	return provider.Registration{Strategy: &Provider{client: connection, gemRegistry: endpoint}}, nil
 }
 
 // Provider shares a credential-free RubyGems HTTP client across review commands.

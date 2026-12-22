@@ -1,6 +1,7 @@
 package api
 
 import (
+	"github.com/alexfalkowski/abgleich/internal/github/internal/ratelimit"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/net/http"
 	"github.com/alexfalkowski/go-service/v3/net/http/body"
@@ -9,10 +10,21 @@ import (
 	"github.com/bradleyfalzon/ghinstallation/v2"
 )
 
+func newInstallationTransport(shared *http.Client, app *ghinstallation.AppsTransport, installationID int64, limit *ratelimit.Throttle) *installationTransport {
+	tokens := ghinstallation.NewFromAppsTransport(app, installationID)
+	tokens.Client = shared
+	return &installationTransport{
+		RoundTripper: shared.Transport,
+		tokens:       tokens,
+		limit:        limit,
+		tokenLock:    sync.NewSemaphore(1),
+	}
+}
+
 type installationTransport struct {
 	http.RoundTripper
 	tokens    *ghinstallation.Transport
-	limit     *throttle
+	limit     *ratelimit.Throttle
 	tokenLock *sync.Semaphore
 }
 
@@ -25,7 +37,7 @@ func (t *installationTransport) RoundTrip(req *http.Request) (*http.Response, er
 		return nil, err
 	}
 
-	request := req.Clone(context.WithValue(ctx, installationRequest, true))
+	request := req.Clone(ratelimit.WithInstallation(ctx))
 	request.Header.Set("Authorization", "token "+token)
 	if strings.IsEmpty(request.Header.Get(http.AcceptKey)) {
 		request.Header.Set(http.AcceptKey, "application/vnd.github.v3+json")
@@ -34,7 +46,7 @@ func (t *installationTransport) RoundTrip(req *http.Request) (*http.Response, er
 }
 
 func (t *installationTransport) token(ctx context.Context) (string, error) {
-	if err := t.limit.check(ctx, nil); err != nil {
+	if err := t.limit.Check(ctx); err != nil {
 		return strings.Empty, err
 	}
 
@@ -45,8 +57,8 @@ func (t *installationTransport) token(ctx context.Context) (string, error) {
 	defer t.tokenLock.Release(1)
 
 	// The throttle may have activated while we waited.
-	if err := t.limit.check(ctx, nil); err != nil {
+	if err := t.limit.Check(ctx); err != nil {
 		return strings.Empty, err
 	}
-	return t.tokens.Token(context.WithValue(ctx, installationRenewalRequest, true))
+	return t.tokens.Token(ratelimit.WithTokenRenewal(ctx))
 }

@@ -1,4 +1,4 @@
-package api
+package ratelimit
 
 import (
 	"math"
@@ -32,8 +32,24 @@ var (
 	quotaNumber     = regexp.MustCompile(`^[0-9]{1,19}$`)
 )
 
-// throttle pauses installation API calls after secondary limits and throttled token renewals.
-type throttle struct {
+// WithInstallation marks a request authenticated with an installation token.
+func WithInstallation(ctx context.Context) context.Context {
+	return context.WithValue(ctx, installationRequest, true)
+}
+
+// WithTokenRenewal marks an App request that acquires an installation token.
+func WithTokenRenewal(ctx context.Context) context.Context {
+	return context.WithValue(ctx, installationRenewalRequest, true)
+}
+
+// NewThrottle sends requests through upstream and shares the pool's idle connection cleanup.
+func NewThrottle(pool *http.Transport, upstream http.RoundTripper, log *logger.Logger) *Throttle {
+	return &Throttle{Transport: pool, upstream: upstream, logger: log}
+}
+
+// Throttle pauses installation API calls after secondary limits and throttled token renewals.
+type Throttle struct {
+	// Transport exposes the underlying pool for lifecycle cleanup.
 	*http.Transport
 	upstream http.RoundTripper
 	logger   *logger.Logger
@@ -41,7 +57,8 @@ type throttle struct {
 	mu       sync.Mutex
 }
 
-func (t *throttle) RoundTrip(req *http.Request) (*http.Response, error) {
+// RoundTrip applies the shared cooldown to installation requests and token renewals.
+func (t *Throttle) RoundTrip(req *http.Request) (*http.Response, error) {
 	ctx := req.Context()
 	if ctx.Value(installationRenewalRequest) != nil {
 		return t.roundTripTokenRenewal(req)
@@ -49,7 +66,7 @@ func (t *throttle) RoundTrip(req *http.Request) (*http.Response, error) {
 	if ctx.Value(installationRequest) == nil {
 		return t.upstream.RoundTrip(req)
 	}
-	if err := t.check(ctx, req); err != nil {
+	if err := t.checkRequest(ctx, req); err != nil {
 		body.Close(req.Body)
 		return nil, err
 	}
@@ -61,51 +78,20 @@ func (t *throttle) RoundTrip(req *http.Request) (*http.Response, error) {
 	if limit := secondaryError(response); limit != nil {
 		defer body.Close(response.Body)
 
-		t.pause(ctx, response)
+		t.Pause(ctx, response)
 		// LocalError prevents a configured retry of the throttled status.
-		return nil, status.LocalError(status.SafeError(response.StatusCode, errors.Join(ErrRateLimited, limit)))
+		return nil, status.LocalError(status.SafeError(response.StatusCode, errors.Join(ErrLimited, limit)))
 	}
 	return response, nil
 }
 
-func (t *throttle) roundTripTokenRenewal(req *http.Request) (*http.Response, error) {
-	ctx := req.Context()
-	if err := t.check(ctx, nil); err != nil {
-		body.Close(req.Body)
-		return nil, err
-	}
-
-	response, err := t.upstream.RoundTrip(req)
-	if err != nil || !tokenRenewalRateLimited(response) {
-		return response, err
-	}
-	defer body.Close(response.Body)
-
-	t.pause(ctx, response)
-	return nil, status.LocalError(status.SafeError(response.StatusCode, ErrRateLimited))
+// Check reports whether token acquisition can proceed without ending the cooldown.
+func (t *Throttle) Check(ctx context.Context) error {
+	return t.checkRequest(ctx, nil)
 }
 
-// Only an authenticated request can end the pause. Token acquisition also
-// checks the deadline, before it knows whether the API request can proceed.
-func (t *throttle) check(ctx context.Context, request *http.Request) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if time.Now().Before(t.resumeAt) {
-		return status.LocalError(status.SafeError(http.StatusTooManyRequests, ErrRateLimited))
-	}
-	if request != nil && !t.resumeAt.IsZero() {
-		t.logger.Log(ctx, logger.NewMessage("resumed GitHub installation requests", nil),
-			logger.String("resume_at", t.resumeAt.Format(time.RFC3339Nano)),
-			logger.String("http.request.method", strings.ToLower(request.Method)), logger.String("url.path", request.URL.EscapedPath()))
-		t.resumeAt = time.Time{}
-	}
-	return nil
-}
-
-func (t *throttle) pause(ctx context.Context, response *http.Response) {
+// Pause extends the cooldown using GitHub's retry and quota reset headers.
+func (t *Throttle) Pause(ctx context.Context, response *http.Response) {
 	now := time.Now()
 	headers := response.Header
 	retryAt, delay := retryAfter(headers.Get("Retry-After"), now)
@@ -123,6 +109,43 @@ func (t *throttle) pause(ctx context.Context, response *http.Response) {
 		logger.String("resume_at", t.resumeAt.Format(time.RFC3339Nano)), logger.Int("http_status", response.StatusCode),
 		logger.String("github_request_id", githubRequestID.FindString(headers.Get(github.HeaderRequestID))),
 		logger.String("retry_after", delay), logger.String("rate_limit_remaining", remaining), logger.String("rate_limit_reset", reset))
+}
+
+func (t *Throttle) roundTripTokenRenewal(req *http.Request) (*http.Response, error) {
+	ctx := req.Context()
+	if err := t.Check(ctx); err != nil {
+		body.Close(req.Body)
+		return nil, err
+	}
+
+	response, err := t.upstream.RoundTrip(req)
+	if err != nil || !tokenRenewalRateLimited(response) {
+		return response, err
+	}
+	defer body.Close(response.Body)
+
+	t.Pause(ctx, response)
+	return nil, status.LocalError(status.SafeError(response.StatusCode, ErrLimited))
+}
+
+// Only an authenticated request can end the pause. Token acquisition also
+// checks the deadline, before it knows whether the API request can proceed.
+func (t *Throttle) checkRequest(ctx context.Context, request *http.Request) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if time.Now().Before(t.resumeAt) {
+		return status.LocalError(status.SafeError(http.StatusTooManyRequests, ErrLimited))
+	}
+	if request != nil && !t.resumeAt.IsZero() {
+		t.logger.Log(ctx, logger.NewMessage("resumed GitHub installation requests", nil),
+			logger.String("resume_at", t.resumeAt.Format(time.RFC3339Nano)),
+			logger.String("http.request.method", strings.ToLower(request.Method)), logger.String("url.path", request.URL.EscapedPath()))
+		t.resumeAt = time.Time{}
+	}
+	return nil
 }
 
 func resumeTime(now, retryAt time.Time, remaining, reset string) time.Time {

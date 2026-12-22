@@ -1,7 +1,7 @@
 // Package github provides owner-wide discovery and repository access through
 // Service, using go-github for REST reads and merges, and GraphQL rebase and
-// auto-merge requests and automation history. Client loads the App private key at
-// startup. Rebases, auto-merge enablement, and immediate merges are guarded by
+// auto-merge requests and automation history. The worker loads the App private key
+// at startup. Rebases, auto-merge enablement, and immediate merges are guarded by
 // the expected PR head SHA.
 // Signing and installation token renewal are delegated to ghinstallation.
 // Webhook verifies raw GitHub deliveries; worker and comment requests share Service.
