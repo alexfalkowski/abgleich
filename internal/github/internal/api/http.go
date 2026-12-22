@@ -1,23 +1,37 @@
 package api
 
 import (
+	"github.com/alexfalkowski/abgleich/internal/github/internal/ratelimit"
 	"github.com/alexfalkowski/go-service/v3/config/client"
 	"github.com/alexfalkowski/go-service/v3/crypto/tls"
 	"github.com/alexfalkowski/go-service/v3/meta"
 	"github.com/alexfalkowski/go-service/v3/net/http"
-	"github.com/alexfalkowski/go-service/v3/strings"
 	transporthttp "github.com/alexfalkowski/go-service/v3/transport/http"
 	"github.com/alexfalkowski/go-service/v3/transport/http/breaker"
 	"github.com/alexfalkowski/go-service/v3/transport/http/retry"
 )
 
-func newHTTPClient(params ClientParams, limit *throttle) (*http.Client, string, error) {
+func newHTTPClient(params ClientParams) (*http.Client, *ratelimit.Throttle, error) {
 	cfg := params.Config
+	var tlsConfig *tls.Config
+	if cfg.TLS.IsEnabled() {
+		var err error
+		tlsConfig, err = client.NewConfig(params.FS, cfg.TLS)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+
 	// Retries run through the throttle. The throttle wraps the shared breaker.
-	httpClient, endpoint, err := transporthttp.NewClientFromConfig(cfg,
+	pool := http.NewTransport(tlsConfig)
+	var upstream http.RoundTripper = pool
+	if breakerConfig := breaker.NewConfig(cfg.Breaker); breakerConfig != nil {
+		upstream = breaker.NewRoundTripper(pool, breakerConfig.Options()...)
+	}
+	limit := ratelimit.NewThrottle(pool, upstream, params.Logger)
+	client, err := transporthttp.NewClient(
 		transporthttp.WithClientLifecycle(params.Lifecycle),
 		transporthttp.WithClientRoundTripper(limit),
-		transporthttp.WithClientBreaker(nil),
 		transporthttp.WithClientTimeout(params.Timeout),
 		transporthttp.WithClientRetry(retry.NewConfig(cfg.Retry), retry.SafeMethods),
 		transporthttp.WithClientLogger(params.Logger),
@@ -25,37 +39,12 @@ func newHTTPClient(params ClientParams, limit *throttle) (*http.Client, string, 
 		transporthttp.WithClientID(params.ID),
 	)
 	if err != nil {
-		return nil, strings.Empty, err
+		return nil, nil, err
 	}
 
-	httpClient.CheckRedirect = http.SameOriginRedirect
-	httpClient.Transport = &userAgentTransport{RoundTripper: httpClient.Transport}
+	client.Transport = &userAgentTransport{RoundTripper: client.Transport}
 
-	return httpClient, endpoint.String(), nil
-}
-
-func newThrottle(params ClientParams) (*throttle, error) {
-	cfg := params.Config
-
-	var tlsConfig *tls.Config
-	if cfg.TLS.IsEnabled() {
-		var err error
-		tlsConfig, err = client.NewConfig(params.FS, cfg.TLS)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	pool := http.NewTransport(tlsConfig)
-
-	var upstream http.RoundTripper
-	if breakerConfig := breaker.NewConfig(cfg.Breaker); breakerConfig != nil {
-		upstream = breaker.NewRoundTripper(pool, breakerConfig.Options()...)
-	} else {
-		upstream = pool
-	}
-
-	return &throttle{Transport: pool, upstream: upstream, logger: params.Logger}, nil
+	return client, limit, nil
 }
 
 type userAgentTransport struct {

@@ -1,17 +1,15 @@
 package api
 
 import (
+	"github.com/alexfalkowski/abgleich/internal/github/internal/ratelimit"
 	"github.com/alexfalkowski/go-service/v3/config/client"
 	"github.com/alexfalkowski/go-service/v3/env"
 	"github.com/alexfalkowski/go-service/v3/errors"
 	"github.com/alexfalkowski/go-service/v3/id"
-	"github.com/alexfalkowski/go-service/v3/net/http"
 	"github.com/alexfalkowski/go-service/v3/os"
 	"github.com/alexfalkowski/go-service/v3/telemetry/logger"
 	"github.com/alexfalkowski/go-service/v3/time"
 	"github.com/alexfalkowski/go-signal/v2"
-	"github.com/alexfalkowski/go-sync"
-	"github.com/bradleyfalzon/ghinstallation/v2"
 	"github.com/google/go-github/v93/github"
 )
 
@@ -53,35 +51,18 @@ type ClientParams struct {
 
 // NewClient constructs the App and installation clients around a shared HTTP pool.
 func NewClient(params ClientParams) (*Client, error) {
-	limit, err := newThrottle(params)
-	if err != nil {
-		return nil, errors.Prefix("github.client", err)
-	}
-	httpClient, endpoint, err := newHTTPClient(params, limit)
+	shared, limit, err := newHTTPClient(params)
 	if err != nil {
 		return nil, errors.Prefix("github.client", err)
 	}
 
-	appAuth, err := ghinstallation.NewAppsTransport(httpClient.Transport, params.AppID, params.Key)
-	if err != nil {
-		return nil, err
-	}
-	appAuth.BaseURL = endpoint
-
-	application, err := newAPIClient(httpClient, appAuth, endpoint)
+	application, appAuth, err := newApplication(shared, params)
 	if err != nil {
 		return nil, err
 	}
 
-	tokens := ghinstallation.NewFromAppsTransport(appAuth, params.InstallationID)
-	tokens.Client = httpClient
-	auth := &installationTransport{
-		RoundTripper: httpClient.Transport,
-		tokens:       tokens,
-		limit:        limit,
-		tokenLock:    sync.NewSemaphore(1),
-	}
-	installation, err := newAPIClient(httpClient, auth, endpoint)
+	auth := newInstallationTransport(shared, appAuth, params.InstallationID, limit)
+	installation, err := application.Clone(github.WithTransport(auth))
 	if err != nil {
 		return nil, err
 	}
@@ -94,7 +75,7 @@ func NewClient(params ClientParams) (*Client, error) {
 type Client struct {
 	installation *github.Client
 	application  *github.Client
-	limit        *throttle
+	limit        *ratelimit.Throttle
 }
 
 // Installation returns the SDK client authenticated as the configured installation.
@@ -105,10 +86,4 @@ func (c *Client) Installation() *github.Client {
 // Application returns the SDK client authenticated with the App JWT.
 func (c *Client) Application() *github.Client {
 	return c.application
-}
-
-func newAPIClient(shared *http.Client, auth http.RoundTripper, endpoint string) (*github.Client, error) {
-	client := *shared
-	client.Transport = auth
-	return github.NewClient(github.WithHTTPClient(&client), github.WithURLs(&endpoint, &endpoint))
 }

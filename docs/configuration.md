@@ -242,7 +242,17 @@ telemetry:
   client:
     endpoint: https://einblick.lean-thoughts.com
     timeout: 3s
+    token:
+      kind: opaque
+      opaque:
+        bearer: file:/etc/secrets/abgleich/einblick-api-token
 ```
+
+If you already use Einblick, add the `token` block before restarting the worker.
+Store the raw token without the `Bearer ` prefix in the file, or set `bearer` to
+`env:EINBLICK_API_TOKEN`. The worker validates the bearer at startup. The
+Einblick client reads it again for each request, including each page of a search.
+Omit `diagnose.release.telemetry` to run without Einblick access.
 
 Verify that the worker can reach the trusted Einblick endpoint before enabling
 it. The lookup runs after a complete update window is available. Einblick filters
@@ -251,10 +261,10 @@ with the released `service.version`. The search covers the update and up to five
 minutes afterwards.
 
 All pages share half the remaining job time. The client timeout still applies to
-each request. If any page times out, redirects, or lacks a valid response,
-Abgleich discards the partial results and reports telemetry as unavailable.
-A valid empty page can confirm zero matching errors. Einblick retention can
-leave coverage incomplete.
+each request. If the RPC times out or returns an error on any page, Abgleich
+discards the partial results and reports telemetry as unavailable. The client
+does not follow redirects. An empty response body ends the search with the
+records received so far. Einblick retention can leave coverage incomplete.
 
 The provider receives the Pulumi outcome, matching error count, coverage, and
 up to 16 KiB of distinct log examples, including timestamps and quoting.
@@ -642,6 +652,8 @@ scheduler:
 | `diagnose.release.interval` | `30s` | Time between release diagnosis queue processing runs. |
 | `diagnose.release.timeout` | `2m` | Deadline for a complete diagnosis job run. |
 | `diagnose.release.telemetry.client.endpoint` | None | Required trusted Einblick base endpoint when `telemetry` is configured. |
+| `diagnose.release.telemetry.client.token.kind` | None | Must be `opaque` when release telemetry is configured. |
+| `diagnose.release.telemetry.client.token.opaque.bearer` | None | Required Einblick token source when release telemetry is configured. |
 | `diagnose.release.telemetry.client.timeout` | `30s` | Deadline for each Einblick request within the job deadline. |
 | `review.code.provider` | None | Required named AI connection when code reviews are configured. |
 | `review.code.model` | None | Required model when code reviews are configured. |
@@ -681,13 +693,14 @@ timeouts are invalid. AI effort must be omitted or one of `none`,
 
 ## 🔐 Credentials
 
-App private keys, webhook secrets, and AI keys use go-service sources such as
+App private keys, webhook secrets, AI keys, and Einblick tokens use go-service sources such as
 `file:/etc/secrets/abgleich/github-app-private-key.pem` or `env:OPENAI_API_KEY`.
-Credentials and TLS sources, including trusted roots, are resolved once at startup.
+The worker resolves credentials and TLS sources, including trusted roots, at startup.
 Keep credential files in a `secrets/` directory.
 
 > [!IMPORTANT]
 > Missing or empty configured credential sources and invalid RSA PEM or TLS
-> sources prevent startup. Restart the worker after replacing these sources.
+> sources prevent startup. Restart the worker after replacing these sources,
+> except for the Einblick token file, which the client reads on each request.
 > Installation access tokens renew automatically. Authentication failures during
 > requests do not make worker health fail.

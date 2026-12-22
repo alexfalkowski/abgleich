@@ -211,7 +211,7 @@ type ServiceParams struct {
 	Config *Config
 
 	// Client provides GitHub App and installation access.
-	Client *Client
+	Client *api.Client
 
 	// CacheConfig selects the configured cache backend. Only ttlcache is used.
 	CacheConfig *config.Config
@@ -228,12 +228,11 @@ type ServiceParams struct {
 // Shared source retention uses the supplied cache when configured for ttlcache.
 // A nil cache or any other backend leaves source retention disabled.
 func NewService(params ServiceParams) Service {
-	client := params.Client.api
 	remote := &service{
-		Access:  source.NewAccess(client, params.CacheConfig, params.SourceCache),
-		Service: review.NewService(client),
+		Access:  source.NewAccess(params.Client, params.CacheConfig, params.SourceCache),
+		Service: review.NewService(params.Client),
 		config:  params.Config,
-		client:  client,
+		client:  params.Client,
 	}
 
 	return &loggingService{Service: remote, logger: params.Logger}

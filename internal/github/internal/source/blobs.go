@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"unicode/utf8"
 
-	"github.com/alexfalkowski/abgleich/internal/github/internal/api"
+	"github.com/alexfalkowski/abgleich/internal/github/internal/ratelimit"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
 	"github.com/alexfalkowski/go-service/v3/io"
@@ -67,14 +67,14 @@ func (s *remoteAccess) readSourceBatch(ctx context.Context, repo *github.Reposit
 
 	data, failures, err := s.client.GraphQL[sourceFilesData](ctx, payload)
 	if err != nil {
-		if api.IsRateLimited(err) {
-			return nil, api.ErrRateLimited
+		if ratelimit.IsLimited(err) {
+			return nil, ratelimit.ErrLimited
 		}
 		return nil, errors.New("github: source unavailable")
 	}
 	validationErr := failures.Validate()
-	if errors.Is(validationErr, api.ErrRateLimited) {
-		return nil, api.ErrRateLimited
+	if errors.Is(validationErr, ratelimit.ErrLimited) {
+		return nil, ratelimit.ErrLimited
 	}
 	if validationErr != nil || data == nil {
 		return nil, errors.New("github: source query returned missing or failed data")

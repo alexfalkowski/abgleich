@@ -289,12 +289,11 @@ Feature: Diagnose an Infraops application release
     And the diagnosis model receives no telemetry counts
 
     Examples:
-      | lookup               | reason                        |
-      | no content           | log request failed (HTTP 204) |
-      | empty body           | invalid log response          |
-      | redirect             | log request failed (HTTP 302) |
-      | empty continuation   | invalid log response          |
-      | stalled continuation | the Einblick lookup timed out |
+      | lookup                 | reason                        |
+      | token rejected         | log request failed (HTTP 401) |
+      | malformed page         | invalid log response          |
+      | malformed continuation | invalid log response          |
+      | stalled continuation   | the Einblick lookup timed out |
 
   Scenario: Count every error while limiting repeated and large log examples across pages
     Given release diagnosis is configured

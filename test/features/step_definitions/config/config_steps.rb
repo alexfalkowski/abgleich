@@ -21,6 +21,8 @@ Given('the worker is configured with {string}') do |problem|
     'a missing AI provider URL' => 'ai_url_missing',
     'a remote AI provider URL on HTTP' => 'ai_url_insecure',
     'a missing Go module proxy URL' => 'review_module_proxy_missing',
+    'a missing Einblick token' => 'diagnose_release_missing_token',
+    'an empty Einblick token file' => 'diagnose_release_empty_token',
     'TLS client credentials for the Go module proxy' => 'review_module_proxy_tls_credentials',
     'token credentials for the Go module proxy' => 'review_module_proxy_token',
     'URL credentials for the Go module proxy' => 'review_module_proxy_url_credentials'

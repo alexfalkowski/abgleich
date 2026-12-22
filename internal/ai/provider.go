@@ -5,11 +5,12 @@ import (
 	"github.com/alexfalkowski/go-service/v3/bytes"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
-	"github.com/alexfalkowski/go-service/v3/net/http"
+	"github.com/alexfalkowski/go-service/v3/net/url"
 	"github.com/alexfalkowski/go-service/v3/os"
 	"github.com/alexfalkowski/go-service/v3/strings"
 	"github.com/alexfalkowski/go-service/v3/telemetry/logger"
 	transporthttp "github.com/alexfalkowski/go-service/v3/transport/http"
+	"github.com/alexfalkowski/go-service/v3/transport/http/breaker"
 	"github.com/alexfalkowski/go-signal/v2"
 )
 
@@ -56,6 +57,9 @@ func NewRegistry(params RegistryParams) (*Registry, error) {
 		if strings.IsEmpty(strings.TrimSpace(name)) {
 			return nil, errors.New("ai: invalid provider connection")
 		}
+		if config.Kind != ProviderOpenAI {
+			return nil, errors.New("ai: unsupported provider kind")
+		}
 
 		key, err := params.FS.ReadSource(config.APIKey)
 		apiKey := strings.TrimSpace(bytes.String(key))
@@ -63,26 +67,24 @@ func NewRegistry(params RegistryParams) (*Registry, error) {
 			return nil, errors.Prefix("ai: "+name, errors.New("api key unavailable"))
 		}
 
-		connection, endpoint, err := transporthttp.NewClientFromConfig(config.Client,
+		cfg := config.Client
+		endpoint, err := url.ParseSecureURL(cfg.Endpoint)
+		if err != nil {
+			return nil, errors.Prefix("ai.providers."+name+".client", err)
+		}
+		connection, err := transporthttp.NewClient(
 			transporthttp.WithClientLifecycle(params.Lifecycle),
 			transporthttp.WithClientFS(params.FS),
+			transporthttp.WithClientTLS(cfg.TLS),
+			transporthttp.WithClientBreaker(breaker.NewConfig(cfg.Breaker)),
 			transporthttp.WithClientTimeout(config.GetTimeout()),
 		)
 		if err != nil {
 			return nil, errors.Prefix("ai.providers."+name+".client", err)
 		}
-		connection.CheckRedirect = http.SameOriginRedirect
-
-		var backend Provider
-		switch config.Kind {
-		case ProviderOpenAI:
-			backend = openai.NewProvider(name, apiKey, endpoint.String(), connection)
-		default:
-			return nil, errors.New("ai: unsupported provider kind")
-		}
 
 		registry.providers[name] = &loggingProvider{
-			Provider: backend,
+			Provider: openai.NewProvider(name, apiKey, endpoint.String(), connection),
 			logger:   params.Logger, name: name, kind: config.Kind,
 		}
 	}

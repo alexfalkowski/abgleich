@@ -6,22 +6,22 @@ import (
 	v1 "github.com/alexfalkowski/abgleich/internal/diagnose/internal/einblick/v1"
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/errors"
-	"github.com/alexfalkowski/go-service/v3/net/http/client"
-	"github.com/alexfalkowski/go-service/v3/net/http/content/stream"
-	"github.com/alexfalkowski/go-service/v3/net/http/content/unary"
+	"github.com/alexfalkowski/go-service/v3/net/http"
+	"github.com/alexfalkowski/go-service/v3/net/http/content"
 	"github.com/alexfalkowski/go-service/v3/net/http/media"
 	"github.com/alexfalkowski/go-service/v3/net/http/rpc"
 	"github.com/alexfalkowski/go-service/v3/net/http/status"
 	"github.com/alexfalkowski/go-service/v3/net/url"
 	"github.com/alexfalkowski/go-service/v3/os"
 	"github.com/alexfalkowski/go-service/v3/strings"
+	transporthttp "github.com/alexfalkowski/go-service/v3/transport/http"
+	"github.com/alexfalkowski/go-service/v3/transport/http/breaker"
+	"github.com/alexfalkowski/go-service/v3/transport/http/token"
 	"github.com/alexfalkowski/go-signal/v2"
-	"github.com/alexfalkowski/go-sync"
 )
 
-const listLogsPath = "/einblick.v1.Service/ListLogs"
-
-var errListLogs = errors.New("telemetry: log request failed")
+// ErrListLogs is wrapped by [Client.ListLogs] when the request fails with an HTTP status error.
+var ErrListLogs = errors.New("telemetry: log request failed")
 
 // ClientParams supplies Einblick's HTTP settings and shared service dependencies.
 type ClientParams struct {
@@ -34,45 +34,51 @@ type ClientParams struct {
 	// Config enables the optional Einblick client.
 	Config *Config
 
-	// FS resolves configured TLS sources.
+	// FS resolves the bearer and TLS sources.
 	FS *os.FS
 
-	// Pool supplies reusable buffers for HTTP requests and responses.
-	Pool *sync.BufferPool
-
-	// Unary handles single-message RPC requests and responses.
-	Unary *unary.Content
-
-	// Stream supplies the HTTP client's streaming codecs.
-	Stream *stream.Content
+	// Content supplies the shared HTTP codecs for RPC requests and responses.
+	Content *content.Content
 }
 
-// NewClient prepares the HTTP connection pool without contacting Einblick. A nil config disables the client.
+// NewClient validates the required opaque bearer without contacting Einblick.
+// A nil config disables the client.
 func NewClient(params ClientParams) (*Client, error) {
-	cfg := params.Config
-	if cfg == nil {
+	if params.Config == nil {
 		return nil, nil
 	}
-	if cfg.Client == nil || cfg.Client.Timeout < 0 {
+	cfg := params.Config.Client
+	if cfg == nil {
 		return nil, errors.New("telemetry: invalid client settings")
 	}
-
-	endpoint, err := url.ParseSecureURL(cfg.Client.Endpoint)
+	endpoint, err := url.ParseSecureURL(cfg.Endpoint)
 	if err != nil {
-		return nil, errors.New("telemetry: invalid client endpoint")
+		return nil, errors.Prefix("telemetry: Einblick endpoint", err)
 	}
 
-	transport, err := newTransport(params)
+	auth := cfg.Token
+	if auth == nil || auth.Kind != "opaque" || auth.Opaque == nil {
+		return nil, errors.New("telemetry: Einblick requires an opaque bearer token")
+	}
+	if _, err := auth.Opaque.GetBearer(params.FS); err != nil {
+		return nil, errors.New("telemetry: Einblick bearer token unavailable or invalid")
+	}
+
+	generator := token.NewToken(token.TokenParams{Config: auth, FS: params.FS})
+	connection, err := transporthttp.NewClient(
+		transporthttp.WithClientLifecycle(params.Lifecycle),
+		transporthttp.WithClientFS(params.FS),
+		transporthttp.WithClientTLS(cfg.TLS),
+		transporthttp.WithClientTimeout(cfg.Timeout),
+		transporthttp.WithClientBreaker(breaker.NewConfig(cfg.Breaker)),
+		transporthttp.WithClientRedirect(http.IgnoreRedirect),
+		transporthttp.WithClientTokenGenerator(strings.Empty, generator),
+	)
 	if err != nil {
 		return nil, errors.New("telemetry: could not configure HTTP client")
 	}
 
-	httpClient := client.NewClient(params.Unary, params.Stream, params.Pool,
-		client.WithRoundTripper(transport),
-		client.WithRedirect(client.RedirectIgnore),
-		client.WithTimeout(cfg.Client.Timeout),
-	)
-	rpcClient := rpc.NewClient(strings.TrimRight(endpoint.String(), "/"), httpClient,
+	rpcClient := rpc.NewClient(strings.TrimRight(endpoint.String(), "/"), connection, params.Content,
 		rpc.WithClientContentType(media.ProtobufJSON),
 		rpc.WithClientAccept(media.ProtobufJSON),
 	)
@@ -87,12 +93,12 @@ type Client struct {
 // ListLogs returns a single page from the Einblick ListLogs RPC.
 func (c *Client) ListLogs(ctx context.Context, request *v1.ListLogsRequest) (*v1.ListLogsResponse, error) {
 	response := &v1.ListLogsResponse{}
-	err := c.connection.Post(ctx, listLogsPath, request, response)
+	err := c.connection.Post(ctx, "/einblick.v1.Service/ListLogs", request, response)
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
 		return nil, errors.New("telemetry: the Einblick lookup timed out")
 	case status.IsError(err):
-		return nil, fmt.Errorf("%w (HTTP %d)", errListLogs, status.Code(err))
+		return nil, fmt.Errorf("%w (HTTP %d)", ErrListLogs, status.Code(err))
 	case err != nil:
 		return nil, errors.New("telemetry: invalid log response")
 	default:

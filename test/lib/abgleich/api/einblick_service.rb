@@ -6,23 +6,23 @@ module Abgleich
     LONG_ERROR = "credential file could not be opened: #{'x' * 600}".freeze
 
     post '/einblick.v1.Service/ListLogs' do
+      halt 401 unless request.env['HTTP_AUTHORIZATION'] == 'Bearer nonnative-einblick-token'
       halt 415 unless request.media_type == 'application/pbjson'
       halt 406 unless request.env['HTTP_ACCEPT'] == 'application/pbjson'
 
       query = JSON.parse(request.body.read)
       Abgleich.github.record_release_telemetry(query)
       mode = Abgleich.github.release_telemetry
+      halt 401 if mode == 'token rejected'
       halt 503 if mode == 'unavailable'
-      halt 204 if mode == 'no content'
-      halt 200, '' if mode == 'empty body'
-      redirect '/unexpected', 302 if mode == 'redirect'
+      content_type 'application/pbjson'
+      halt 200, '{' if mode == 'malformed page'
       if query.key?('pageToken')
         sleep 3 if mode == 'stalled continuation'
-        halt 200, '' if mode == 'empty continuation'
+        halt 200, '{' if mode == 'malformed continuation'
       end
       Abgleich.github.set_collaborator('maintainer', id: 77, permission: 'read') if mode == 'permission revoked'
 
-      content_type 'application/pbjson'
       halt 200, '{}' if mode == 'empty page'
 
       page = release_page(query, mode)
@@ -39,7 +39,7 @@ module Abgleich
       page = { logs: [older] }
       page[:effectiveStartTime] = '2026-01-01T00:00:06Z' if mode == 'partial'
       return large_error_page(query) if mode == 'repeated and large errors'
-      return release_continuation(page, query) if ['five pages', 'stalled continuation', 'empty continuation'].include?(mode)
+      return release_continuation(page, query) if ['five pages', 'stalled continuation', 'malformed continuation'].include?(mode)
 
       page[:logs].concat(current_version_logs(mode)) unless mode == 'older version'
       page
