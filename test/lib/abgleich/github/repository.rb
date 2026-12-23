@@ -50,7 +50,7 @@ module Abgleich
                    repositories: {}, repository_failures: {}, repository_pagination: false, discovery_complete: false, request_paths: {},
                    login: 'alexfalkowski', listed: {}, automation_pagination: false, statuses: {}, checks: {}, ci_pages: false,
                    file_mode: nil, branches: {}, commits: {}, deletions: [], branch_pages: false, branch_listed: {}, cleanup_mode: nil,
-                   token_requests: 0, token_lifetime: 3600, comments: {}, replies: [], reply_requests: 0, label_requests: 0 }
+                   trace_ids: [], token_requests: 0, token_lifetime: 3600, comments: {}, replies: [], reply_requests: 0, label_requests: 0 }
         @state[:repositories][DEFAULT_REPOSITORY] = repository_data(DEFAULT_REPOSITORY)
         @raced_sha = nil
       end
@@ -113,10 +113,15 @@ module Abgleich
       @mutex.synchronize { @state[:request_paths].each_value.any? { |paths| paths.include?(path) } }
     end
 
-    def record_request_path(request_id, path)
-      return unless request_id
+    def trace_ids
+      @mutex.synchronize { @state[:trace_ids].uniq }
+    end
 
-      @mutex.synchronize { (@state[:request_paths][request_id] ||= []) << path }
+    def record_request(request_id, path, traceparent)
+      @mutex.synchronize do
+        (@state[:request_paths][request_id] ||= []) << path if request_id
+        @state[:trace_ids] << traceparent.to_s.split('-')[1]
+      end
     end
 
     # Pause selected API calls and let the test observe arrival before continuing.

@@ -37,3 +37,13 @@ Feature: Keep checking pull requests through slowdowns and restarts
     When GitHub becomes available again
     Then the branch check should succeed
     And the worker should remain healthy
+
+  Scenario: Retain accepted actions and failures when successful checks are sampled out
+    Given the startup sweep rebased branch "feature" with trace sampling set to zero
+    And repository "alexfalkowski/infraops" fails with "repository settings"
+    When GitHub delivers a "push" notification with action ""
+    Then the event check should fail
+    And the successful sweep summary should be omitted
+    And the worker should report these accepted rebases:
+      | pull request | branch  |
+      | 1            | feature |

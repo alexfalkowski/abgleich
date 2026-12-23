@@ -61,7 +61,17 @@ counts transport failures and HTTP responses with status 400 or higher.
 Only observed fields appear. Check the outcome's `error` for application
 failures such as GraphQL errors returned with HTTP 200.
 
-Collect logs and alert on repeated failures, overruns, and missing completed runs.
+With [tracing enabled](configuration.md#-trace-sampling), each scheduled or
+queued job starts a trace named `job.<job>.<trigger>`. Each repository check
+queued by a webhook starts its own `automerge.event` trace. Use the summary's
+`trace_id` to find the run and its outbound HTTP spans in your trace backend.
+
+Unsampled runs omit routine success summaries. Warnings, failures, summaries
+with recorded HTTP errors, and explicit action logs still follow the configured
+log level. An unsampled trace can have a log record without an exported trace.
+Alert on repeated failures and overruns. Use missing completion logs to detect
+missed runs only when every successful run is logged.
+
 When GitHub reports a secondary rate limit via HTTP 403, HTTP 429, or an
 HTTP 200 GraphQL error, the worker pauses installation requests. The same pause
 applies when installation-token renewal returns HTTP 429 or HTTP 403 with

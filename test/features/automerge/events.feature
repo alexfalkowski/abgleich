@@ -176,6 +176,7 @@ Feature: Keep pull requests current when GitHub reports changes
     Then the event check should fail
     And no event mutations should reach GitHub
     And the sweep and failed event check should each summarize their GitHub calls
+    And GitHub should receive a separate trace for each check
 
   Scenario: Combine notifications while a scheduled sweep is running
     Given a scheduled sweep is waiting for its repository snapshot

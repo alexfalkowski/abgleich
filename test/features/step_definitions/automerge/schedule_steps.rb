@@ -37,6 +37,13 @@ Given('the worker is waiting for GitHub to check branch {string}') do |branch|
   Abgleich.github.fail_with(nil)
 end
 
+Given('the startup sweep rebased branch {string} with trace sampling set to zero') do |branch|
+  Abgleich.use_config('events_unsampled')
+  Abgleich.github.add_pull(branch)
+  Nonnative.start
+  wait_for { Abgleich.github.rebased?(branch) }.to be(true), "expected the startup sweep to rebase #{branch}"
+end
+
 When('the worker restarts') do
   Abgleich.restart
 end
@@ -57,4 +64,8 @@ Then('branch checks should not overlap') do
   expected_scans = Abgleich.github.progress.fetch(:scans) + 2
   wait_for { Abgleich.github.progress.fetch(:scans) }.to be >= expected_scans, 'expected two more scheduled branch checks'
   expect(Abgleich::GitHubService.request_counts.fetch(:peak_scans)).to eq(1), 'GitHub received overlapping branch checks'
+end
+
+Then('the successful sweep summary should be omitted') do
+  expect(Abgleich.job_logs('automerge')).to be_empty, 'expected the unsampled startup sweep to omit its success log'
 end
