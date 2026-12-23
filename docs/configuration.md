@@ -50,6 +50,29 @@ Set `github.client.endpoint` and the endpoint for each configured AI, review sou
 or Einblick client explicitly. Use HTTPS for remote hosts. Plain HTTP is accepted for
 `localhost` and loopback addresses, such as the local test services.
 
+## 🔍 Trace sampling
+
+To sample about 10% of new traces, add this `tracer` block under the existing
+`telemetry` section. Replace the example endpoint with your OTLP HTTP collector.
+
+```yaml
+telemetry:
+  tracer:
+    kind: otlp
+    endpoint: https://collector.example.com/v1/traces
+    sampler:
+      kind: ratio
+      ratio: 0.1
+```
+
+The ratio ranges from `0` to `1`. Each background run starts a new trace.
+Incoming requests with a parent trace keep its sampling decision. Without a
+`sampler` block, the OpenTelemetry SDK selects the sampler. The starter
+configuration leaves tracing disabled.
+
+Sampling also affects [successful completion logs](operations.md#-telemetry).
+Check alerts that depend on seeing every run before lowering the ratio.
+
 ## 🤖 GitHub App setup
 
 Register one App with **Contents**, **Pull requests**, and **Issues** permissions

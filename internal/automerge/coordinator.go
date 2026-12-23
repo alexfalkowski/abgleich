@@ -14,21 +14,24 @@ type reconcileRequest struct {
 }
 
 // NewCoordinator constructs the shared execution path for scheduled sweeps and
-// webhook checks. Pending repositories are held only in memory.
-func NewCoordinator(reconciler *Reconciler, cfg *scheduler.Config, log *logger.Logger) *Coordinator {
+// webhook checks. Use the tracer from [NewTracer] for webhook checks.
+// Scheduled sweeps keep the scheduler's trace.
+func NewCoordinator(reconciler *Reconciler, cfg *scheduler.Config, log *logger.Logger, tracer Tracer) *Coordinator {
 	return &Coordinator{
-		reconciler: reconciler, config: cfg, logger: log,
-		repositories: make(map[string]bool), wake: make(chan scheduler.Notification, 1), reconcileRequests: make(chan reconcileRequest),
+		reconciler:        &telemetryReconciler{Reconciler: reconciler, logger: log, tracer: tracer},
+		config:            cfg,
+		repositories:      make(map[string]bool),
+		wake:              make(chan scheduler.Notification, 1),
+		reconcileRequests: make(chan reconcileRequest),
 	}
 }
 
 // Coordinator serializes all auto-merge checks within one process. Pending
-// repositories coalesce; events during a check request one subsequent pass.
+// repositories coalesce in memory. Events during a check request one subsequent pass.
 // Start and Stop must be connected to the service lifecycle before scheduling.
 type Coordinator struct {
-	reconciler        *Reconciler
+	reconciler        *telemetryReconciler
 	config            *scheduler.Config
-	logger            *logger.Logger
 	repositories      map[string]bool // Entries have a pending pass, including during a running check.
 	wake              chan scheduler.Notification
 	reconcileRequests chan reconcileRequest
@@ -139,18 +142,8 @@ func (c *Coordinator) reconcileRepository(ctx context.Context, repository string
 	ctx, cancel := context.WithTimeout(ctx, c.config.GetTimeout())
 	defer cancel()
 
-	ctx, operation := c.logger.Start(ctx, "automerge event finished")
-	defer operation.End()
-	logger.Add(ctx, logger.String("repository", repository))
-
-	err := c.reconciler.ReconcileRepository(ctx, repository)
-	if err == nil {
-		err = context.Cause(ctx)
-	}
-
-	if err != nil {
-		operation.EndWithError(err)
-	}
+	// Event failures are logged and left for a later notification or sweep.
+	_ = c.reconciler.ReconcileRepository(ctx, repository)
 }
 
 func (c *Coordinator) notify() {

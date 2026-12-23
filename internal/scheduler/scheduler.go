@@ -8,7 +8,6 @@ import (
 	"github.com/alexfalkowski/go-service/v3/errors"
 	"github.com/alexfalkowski/go-service/v3/strings"
 	"github.com/alexfalkowski/go-service/v3/telemetry/logger"
-	"github.com/alexfalkowski/go-service/v3/time"
 	"github.com/alexfalkowski/go-sync"
 )
 
@@ -36,16 +35,17 @@ type TriggeredHandler interface {
 	Ready() <-chan Notification
 }
 
-// NewScheduler constructs a scheduler with no jobs. Feature packages register
-// their jobs before the application starts.
-func NewScheduler(log *logger.Logger) *Scheduler {
-	return &Scheduler{logger: log}
+// NewScheduler uses the tracer from [NewTracer] for scheduled and queued runs.
+// Feature packages register their jobs before the application starts.
+func NewScheduler(log *logger.Logger, tracer Tracer) *Scheduler {
+	return &Scheduler{logger: log, tracer: tracer}
 }
 
 // Scheduler runs registered jobs independently and coordinates their lifecycle.
 // Registration must finish before Start; call Start and Stop once through the
 // service lifecycle.
 type Scheduler struct {
+	tracer Tracer
 	logger *logger.Logger
 	jobs   []*Job
 }
@@ -53,7 +53,7 @@ type Scheduler struct {
 // Register adds a job with its own schedule and handler. Names must be unique;
 // a duplicate wraps [ErrJobRegistered] with the name and leaves the existing job intact. Register
 // before Start. The handler must observe cancellation and return its full outcome.
-// Outcomes and overruns are logged after each run.
+// Each run starts a new trace. Routine success logs follow its sampling decision.
 // A nil configuration uses the default interval and timeout.
 func (s *Scheduler) Register(name string, cfg Schedule, handler sync.Handler) error {
 	return s.register(NewJob(name, cfg, handler))
@@ -114,42 +114,12 @@ func (s *Scheduler) register(job *Job) error {
 		}
 	}
 
-	job.handler = s.logHandler(job, job.handler, triggerSchedule)
+	job.handler = s.telemetryHandler(job, job.handler, triggerSchedule)
 	if job.triggered != nil {
-		job.triggered = s.logHandler(job, job.triggered, triggerQueue)
+		job.triggered = s.telemetryHandler(job, job.triggered, triggerQueue)
 	}
 
 	s.jobs = append(s.jobs, job)
 
 	return nil
-}
-
-func (s *Scheduler) logHandler(job *Job, handler sync.Handler, trigger string) sync.Handler {
-	return func(ctx context.Context) error {
-		const outcome = "job finished"
-		ctx, operation := s.logger.Start(ctx, outcome)
-		defer operation.End()
-		logger.Add(ctx, logger.String("job", job.name), logger.String("trigger", trigger))
-
-		started := time.Now()
-		err := handler(ctx)
-		if err == nil {
-			err = context.Cause(ctx)
-		}
-
-		duration := time.Since(started)
-		interval := job.config.GetInterval()
-		overrun := duration > interval
-
-		message := logger.NewMessage(outcome, err)
-		level := message.Level()
-		if err == nil && overrun {
-			level = logger.LevelWarn
-		}
-
-		s.logger.LogOutcome(ctx, level, message, logger.String("duration", duration.String()),
-			logger.String("interval", interval.String()), logger.Bool("overrun", overrun))
-
-		return err
-	}
 }

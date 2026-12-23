@@ -22,6 +22,13 @@ When composing directly, register review commands together through
 lifecycle starts the automerge coordinator before the scheduler and stops it
 after the scheduler.
 
+Keep tracing and outcome logging together so each run uses one sampling decision.
+The [scheduler](../../../internal/scheduler/telemetry.go) decorates scheduled
+and queued handlers at registration. The [automerge decorator](../../../internal/automerge/telemetry.go)
+traces only repository events so sweeps keep the scheduler's trace. Direct callers
+pass each package's `NewTracer()` result to `NewScheduler` or `NewCoordinator`,
+as the modules do.
+
 Jobs start immediately and then run on independent schedules with per-job
 deadlines and overlap protection. Skip scheduled starts missed during active
 work. Review queue notifications wake the existing job and share its deadline

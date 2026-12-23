@@ -212,6 +212,14 @@ Then('the sweep and failed event check should each summarize their GitHub calls'
   expect(logs).not_to include(a_hash_including('system' => 'http', 'url.path' => a_string_starting_with('/github/')))
 end
 
+Then('GitHub should receive a separate trace for each check') do
+  sweep = Abgleich.job_logs('automerge').first
+  event = Abgleich.logs.find { |record| record['msg'] == 'automerge event finished' }
+  traces = [sweep, event].map { |record| record.fetch('trace_id') }
+  expect(traces.uniq.size).to eq(2), 'expected independent traces for the scheduled sweep and event check'
+  expect(Abgleich.github.trace_ids).to match_array(traces)
+end
+
 Then('event and scheduled checks should not overlap') do
   expect(Abgleich::GitHubService.request_counts.fetch(:peak_scans)).to eq(1), 'expected event checks and sweeps to share execution'
 end
