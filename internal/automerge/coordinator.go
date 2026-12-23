@@ -5,7 +5,6 @@ import (
 	"github.com/alexfalkowski/go-service/v3/context"
 	"github.com/alexfalkowski/go-service/v3/strings"
 	"github.com/alexfalkowski/go-service/v3/telemetry/logger"
-	"github.com/alexfalkowski/go-service/v3/time"
 	"github.com/alexfalkowski/go-sync"
 )
 
@@ -140,16 +139,18 @@ func (c *Coordinator) reconcileRepository(ctx context.Context, repository string
 	ctx, cancel := context.WithTimeout(ctx, c.config.GetTimeout())
 	defer cancel()
 
-	started := time.Now()
+	ctx, operation := c.logger.Start(ctx, "automerge event finished")
+	defer operation.End()
+	logger.Add(ctx, logger.String("repository", repository))
 
 	err := c.reconciler.ReconcileRepository(ctx, repository)
 	if err == nil {
 		err = context.Cause(ctx)
 	}
 
-	message := logger.NewMessage("automerge event finished", err)
-	c.logger.LogAttrs(ctx, message.Level(), message,
-		logger.String("repository", repository), logger.String("duration", time.Since(started).String()))
+	if err != nil {
+		operation.EndWithError(err)
+	}
 }
 
 func (c *Coordinator) notify() {

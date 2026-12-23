@@ -200,6 +200,18 @@ Then('the event check should fail') do
   expect_healthy_worker
 end
 
+Then('the sweep and failed event check should each summarize their GitHub calls') do
+  logs = Abgleich.logs
+  checks = logs.select { |record| ['job finished', 'automerge event finished'].include?(record['msg']) }
+  expect(checks).to contain_exactly(
+    a_hash_including('msg' => 'job finished', 'job' => 'automerge', 'trigger' => 'schedule',
+                     'http' => { 'calls' => a_value > 1, 'duration' => a_kind_of(String) }),
+    a_hash_including('msg' => 'automerge event finished', 'level' => 'error',
+                     'http' => a_hash_including('calls' => a_value > 1, 'duration' => a_kind_of(String), 'errors' => 1))
+  )
+  expect(logs).not_to include(a_hash_including('system' => 'http', 'url.path' => a_string_starting_with('/github/')))
+end
+
 Then('event and scheduled checks should not overlap') do
   expect(Abgleich::GitHubService.request_counts.fetch(:peak_scans)).to eq(1), 'expected event checks and sweeps to share execution'
 end

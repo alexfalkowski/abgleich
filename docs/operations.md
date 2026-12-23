@@ -50,6 +50,17 @@ records. Event failures do not affect readiness or liveness and are not
 automatically requeued; later events and scheduled sweeps reconcile fresh state.
 An event check can succeed without a rebase while waiting for final CI evidence.
 
+Each `job finished` or `automerge event finished` record summarizes the GitHub
+HTTP calls made during that run. Calls made while handling a webhook appear
+in the webhook's HTTP summary. A queued check gets its own summary when it
+finishes. These summaries replace individual GitHub HTTP client logs.
+
+Use `http.calls` to count calls and `http.duration` for their combined duration.
+Concurrent calls can add up to more than the run's duration. `http.errors`
+counts transport failures and HTTP responses with status 400 or higher.
+Only observed fields appear. Check the outcome's `error` for application
+failures such as GraphQL errors returned with HTTP 200.
+
 Collect logs and alert on repeated failures, overruns, and missing completed runs.
 When GitHub reports a secondary rate limit via HTTP 403, HTTP 429, or an
 HTTP 200 GraphQL error, the worker pauses installation requests. The same pause
@@ -65,10 +76,10 @@ while the pause is active. Restarting the worker clears it.
 
 To verify a cooldown, find the next `resumed GitHub installation requests`
 record on the same worker instance. Its timestamp marks the first installation
-request admitted after `resume_at`. Match its request metadata, HTTP method,
-and path to the HTTP client log for the outcome. A circuit breaker can still
-reject an admitted request. App-authenticated installation validation uses a
-separate request path and can run during the pause.
+request admitted after `resume_at`. The record identifies the HTTP method and
+path. Check the job, event, or webhook summary for the overall outcome.
+A circuit breaker can still reject an admitted request. App-authenticated
+installation validation uses a separate request path and can run during the pause.
 For repeated throttling, increase the [auto-merge interval](configuration.md#-auto-merge-schedule).
 There are no custom job metrics; standard go-service HTTP and runtime exporters
 remain available.

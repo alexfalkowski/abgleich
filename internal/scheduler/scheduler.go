@@ -126,6 +126,11 @@ func (s *Scheduler) register(job *Job) error {
 
 func (s *Scheduler) logHandler(job *Job, handler sync.Handler, trigger string) sync.Handler {
 	return func(ctx context.Context) error {
+		const outcome = "job finished"
+		ctx, operation := s.logger.Start(ctx, outcome)
+		defer operation.End()
+		logger.Add(ctx, logger.String("job", job.name), logger.String("trigger", trigger))
+
 		started := time.Now()
 		err := handler(ctx)
 		if err == nil {
@@ -136,14 +141,13 @@ func (s *Scheduler) logHandler(job *Job, handler sync.Handler, trigger string) s
 		interval := job.config.GetInterval()
 		overrun := duration > interval
 
-		message := logger.NewMessage("job finished", err)
+		message := logger.NewMessage(outcome, err)
 		level := message.Level()
 		if err == nil && overrun {
 			level = logger.LevelWarn
 		}
 
-		s.logger.LogAttrs(ctx, level, message,
-			logger.String("job", job.name), logger.String("trigger", trigger), logger.String("duration", duration.String()),
+		s.logger.LogOutcome(ctx, level, message, logger.String("duration", duration.String()),
 			logger.String("interval", interval.String()), logger.Bool("overrun", overrun))
 
 		return err
