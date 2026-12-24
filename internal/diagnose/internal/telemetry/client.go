@@ -15,9 +15,9 @@ import (
 	"github.com/alexfalkowski/go-service/v3/net/url"
 	"github.com/alexfalkowski/go-service/v3/os"
 	"github.com/alexfalkowski/go-service/v3/strings"
+	"github.com/alexfalkowski/go-service/v3/token"
 	transporthttp "github.com/alexfalkowski/go-service/v3/transport/http"
 	"github.com/alexfalkowski/go-service/v3/transport/http/breaker"
-	"github.com/alexfalkowski/go-service/v3/transport/http/token"
 	"github.com/alexfalkowski/go-signal/v2"
 )
 
@@ -68,7 +68,7 @@ func NewClient(params ClientParams) (*Client, error) {
 		return nil, errors.New("telemetry: Einblick bearer token unavailable or invalid")
 	}
 
-	generator := token.NewToken(auth, params.FS, params.ID, strings.Empty)
+	generator := token.NewToken(auth, token.Opaque, params.FS, params.ID, strings.Empty)
 	connection, err := transporthttp.NewClient(
 		transporthttp.WithClientLifecycle(params.Lifecycle),
 		transporthttp.WithClientFS(params.FS),
