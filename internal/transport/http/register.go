@@ -6,6 +6,6 @@ import "github.com/alexfalkowski/go-service/v3/net/http"
 // the route, which bypasses the service's transport token authentication.
 func Register(router *http.Router, handler *Handler) {
 	if handler != nil {
-		router.HandleRoute("POST /webhooks/github", handler, http.WithRouteUnauthenticated())
+		router.HandleRoute("POST /webhooks/github", handler, http.WithRouteAuth(http.AuthNone))
 	}
 }
