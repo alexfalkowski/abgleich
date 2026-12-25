@@ -413,14 +413,18 @@ These endpoints must be free of credentials, queries, and fragments. Source
 clients can configure trusted roots in `tls`, and startup rejects client
 certificate, private key, or token settings for these clients.
 
-All review commands include every patch returned by GitHub and complete changed-file
-text where available. Read-only tools let the model find relevant repository files,
-inspect helpers/callers/tests, and resolve public Go and Ruby dependencies. A separate read-only tool retrieves
+All review commands start with PR metadata and every patch returned by GitHub.
+The worker validates and caches changed files before inference. The model
+can request their complete text through read-only tools without another GitHub
+download in the same review. These tools also let it inspect related files and
+resolve public Go and Ruby dependencies. A separate read-only tool retrieves
 official release notes for the Go language version declared in the reviewed
-`go.mod`, so compiler claims can be checked against current language rules. Repository
-reads normally use the reviewed head SHA. Deleted files and `read_base_sources`
-use the reviewed base SHA. Follow-ups offer `read_base_sources` so reviewers can
-inspect target-branch changes and recheck evidence against the same base. Symlinks
+`go.mod`, so compiler claims can be checked against current language rules.
+`read_sources` uses the reviewed head SHA. On initial reviews,
+`read_base_sources` is available for deleted files only. A valid path that
+matches no deleted files gets the same notice whether or not it exists at the
+base. This notice does not prevent approval. Follow-ups can use the tool to
+inspect other regular files at the reviewed base SHA as well. Symlinks
 and binary files are excluded and disclosed. An unreadable or incomplete repository
 tree, failed source request, or missing, truncated, or inconsistent response for an
 expected text file fails the review. Failures during investigation stop the
@@ -475,9 +479,8 @@ from the verified dependency archive; links to published documentation are not f
 Both bounds must be null or omitted for whole-file reads. Invalid ranges are
 rejected before file reads. Excerpts carry line numbers and are recorded as partial
 inspection; an empty range does not claim the file was inspected. Repository reads
-remain whole-file reads. The worker still validates complete dependency archives
-and includes complete changed files before inference. Large complete reads or
-individual lines can still exhaust context.
+remain whole-file reads. The worker still validates complete dependency archives.
+Large patches, complete reads, or individual lines can still exhaust context.
 
 Changed files and each source lookup download their uncached files in sequential
 GraphQL batches of at most 50 files to avoid GitHub query timeouts. Every file is

@@ -340,8 +340,8 @@ end
 
 Then('the reviewer should receive current source for the fix') do
   earlier_head = @original_review.fetch(:commit_id)
-  expect(followup_input).to include("Source: worker.go at #{@fixed_head}", 'func Worker() bool { return true }')
-  expect(followup_input).not_to include("Source: worker.go at #{earlier_head}")
+  expect(followup_input).to include("Head: #{@fixed_head}", '+func Worker() bool { return true }')
+  expect(followup_input).not_to include('complete-file-context', "Head: #{earlier_head}")
 end
 
 Then('the follow-up should confirm the blockers without opening another thread') do
@@ -377,13 +377,8 @@ end
 Then('the fix verification should approve the corrected revision') do
   expect(@fix_review).to include(state: 'APPROVED', commit_id: @fixed_head)
   expect(@fix_review.fetch(:body)).to include('**Cleared findings**', *@original_finding_ids.map { |id| "`#{id}`" })
-  fixed_source = <<~SOURCE
-    Source: worker.go at #{@fixed_head}
-    package worker
-    // complete-file-context for worker.go
-    func Worker() bool { return true }
-  SOURCE
-  expect(followup_input).to include('+func Worker() bool { return true }', fixed_source)
+  expect(followup_input).to include("Head: #{@fixed_head}", '+func Worker() bool { return true }')
+  expect(followup_input).not_to include('complete-file-context')
 end
 
 Then('the follow-up should account for every earlier blocker once') do

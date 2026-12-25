@@ -85,21 +85,20 @@ end
 
 Then('the reviewer should receive complete files at the reviewed revisions') do
   request = Abgleich.openai.requests.first
-  expect(request.fetch('input').to_json).to include('complete-file-context'), 'expected complete changed files before review'
+  expect(request.fetch('input').to_json).not_to include('complete-file-context')
   expect(request.fetch('reasoning')).to include('effort' => 'high')
-  pull = Abgleich.github.pull_state('contribution')
-  expected = [pull.dig(:head, :sha)]
-  expected << pull.dig(:base, :sha) if Abgleich.github.file_mode == 'removed file'
-  actual = Abgleich.github.source_requests.map { |source| source.fetch(:revision) }.uniq
-  expect(actual).to contain_exactly(*expected), 'expected source only at the reviewed head and deleted-file base'
+  head = Abgleich.github.pull_state('contribution').dig(:head, :sha)
+  expect(Abgleich.github.source_requests.map { |source| source.fetch(:revision) }.uniq).to eq([head])
+  expect(review_source_results.join).to include("Source: helpers/guard.go at #{head}", 'helper-context')
 end
 
-Then(/^the (code|security) reviewer should receive complete text for every changed file$/) do |kind|
-  wait_for_review(kind)
+Then('the code reviewer should receive every patch without full files') do
   input = Abgleich.openai.requests.first.fetch('input').map { |item| item.fetch('content', '') }.join("\n")
-  Abgleich.github.summary_paths.each do |filename|
-    expect(input).to include("complete-file-context for #{filename}\n"), "expected complete source for #{filename} before inference"
+  Abgleich.github.summary_files.each do |file|
+    expect(input).to include("File: #{file.fetch(:filename)} (modified)\n#{file.fetch(:patch)}")
   end
+  expect(input).not_to include('complete-file-context')
+  expect(review_text('code')).not_to include('Inspected source')
 end
 
 Then('public dependency access should omit credentials') do
@@ -241,9 +240,26 @@ Then('the excluded repository path {string} should not be fetched') do |path|
   expect(review_source_results.join("\n")).not_to include("Source: #{path} at ")
 end
 
-Then('deleted source should be read from the reviewed base revision') do
+Then('the reviewer should receive only deleted files from the reviewed base') do
   base = Abgleich.github.pull_state('contribution').dig(:base, :sha)
-  expect(Abgleich.github.source_requests).to include(path: 'main.go', revision: base)
+  input = Abgleich.openai.requests.first.fetch('input').to_json
+  expect(input).to include('File: main.go (removed)', '-package worker')
+  expect(input).not_to include('complete-file-context')
+  sources = review_source_results
+  expect(sources.length).to eq(2), 'expected both the root lookup and the mixed batch'
+  sources.each do |source|
+    expect(source).to include("Source: main.go at #{base}", 'complete-file-context for main.go')
+    expect(source.scan(/^Source: (.+) at /).flatten).to eq(['main.go'])
+  end
+  expect(review_text('code')).to include("#{base}:main.go")
+  expect(Abgleich.github.source_requests.select { |item| item[:revision] == base }).to eq([{ path: 'main.go', revision: base }])
+end
+
+Then('the reviewer should receive the same scope notice for unrelated and nonexistent base paths') do
+  source = review_source_results.last
+  notices = %w[helpers helpers/guard.go missing.go].map { |path| "Outside deleted-file scope: #{path}" }
+  expect(source.lines(chomp: true)).to include(*notices)
+  expect(source).not_to include('Source unavailable:', 'Source not found:')
 end
 
 Then('the source-enabled review should coexist with the old patch-only review') do

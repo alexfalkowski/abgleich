@@ -13,7 +13,7 @@ Feature: Require complete and verified repository source
     And the AI code review answer has "no findings"
     When a maintainer with "write" access comments "/ab review code"
     Then the code review decision should be "APPROVED"
-    And the code reviewer should receive complete text for every changed file
+    And the code reviewer should receive every patch without full files
 
   @secreview
   Scenario: Withhold all source when a later part of a large contribution is unavailable

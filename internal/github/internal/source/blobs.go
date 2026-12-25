@@ -85,21 +85,30 @@ func (s *remoteAccess) readSourceBatch(ctx context.Context, repo *github.Reposit
 
 // Source queries bind revision/path expressions as variables, never GraphQL text.
 type sourceFilesRequest struct {
+	// Variables binds repository names and file expressions separately from the GraphQL query.
 	Variables map[string]string `json:"variables"`
-	Query     string            `json:"query"`
+
+	// Query assigns a distinct alias to each file in the batch.
+	Query string `json:"query"`
 }
 
 type sourceRepository struct {
+	// Repository supplies the node ID and full name checked against the requested repository.
 	github.Repository
 
+	// Object holds the blob at the requested revision and path. A missing blob fails the batch.
 	Object *sourceBlob `json:"object"`
 }
 
 // GraphQL adds binary/truncation flags to the SDK's pointer-valued content fields.
 type sourceBlob struct {
+	// RepositoryContent supplies the text and metadata checked against the requested blob.
 	github.RepositoryContent
 
-	Binary    *bool `json:"binary"`
+	// Binary reports GitHub's classification so the worker can exclude binary blobs.
+	Binary *bool `json:"binary"`
+
+	// Truncated must be false before the worker can accept the text as complete.
 	Truncated *bool `json:"truncated"`
 }
 

@@ -15,5 +15,6 @@ end
 
 Then('the test reviewer should receive the weakened assertion') do
   input = Abgleich.openai.requests.first.fetch('input').to_json
+  expect(input).not_to include('complete-file-context')
   expect(input).to include('worker_test.go', '-func TestWorker', '+func TestWorker', 'func TestWorker(t *testing.T) { Worker() }')
 end

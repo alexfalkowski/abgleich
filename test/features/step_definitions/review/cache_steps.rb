@@ -47,12 +47,15 @@ Then(/^the (code|security) review should account for all reused source$/) do |ki
   review = @comment_event ? wait_for_requested_review(kind, @comment_event) : wait_for_review(kind)
   body = review.fetch(:body).delete('\\').delete("\u200b")
   revision = Abgleich.github.pull_state(@review_cache_branch || 'contribution').dig(:head, :sha)
-  expected = %w[main.go worker.go test.go helpers/guard.go go.mod].map { |path| "#{revision}:#{path}" }
+  expected = %w[worker.go helpers/guard.go go.mod].map { |path| "#{revision}:#{path}" }
   expect(body).to include('Inspected source', *expected)
-  expect(body).not_to include('Limitations')
+  expect(body).not_to include('Limitations', "#{revision}:main.go", "#{revision}:test.go")
   model = kind == 'code' ? 'test-review' : 'test-security'
   payload = Abgleich.openai.requests.rfind { |request| request.fetch('model') == model }
-  expect(payload.fetch('input').to_json).to include('complete-file-context', 'helper-context', 'module example.com/worker')
+  source = review_source_results(payload).join
+  expect(source).to include("Source: worker.go at #{revision}", 'complete-file-context for worker.go',
+                            'helper-context', 'module example.com/worker')
+  expect(source).not_to include('complete-file-context for main.go', 'complete-file-context for test.go')
   expect_no_automation_mutations
 end
 
@@ -60,6 +63,11 @@ Then('GitHub should have served {int} source tree(s) and {int} source download(s
   counts = Abgleich::GitHubService.request_counts
   expect(counts.fetch(:source_tree_reads)).to eq(trees), 'expected complete repository trees to be reused at the same commit'
   expect(counts.fetch(:source_reads)).to eq(downloads), 'expected only new verified blobs to be downloaded from GitHub'
+end
+
+Then('GitHub should have served the requested changed file {int} time(s)') do |count|
+  reads = Abgleich.github.source_requests.count { |request| request[:path] == 'worker.go' }
+  expect(reads).to eq(count), 'expected the reviewer to reuse the validated copy of worker.go'
 end
 
 Then('the reviewer should receive the updated helper') do

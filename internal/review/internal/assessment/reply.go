@@ -12,28 +12,71 @@ import (
 )
 
 type reviewReply struct {
-	Snapshot       *history.Snapshot
-	Followup       *history.Followup
-	Completion     *ai.Completion
-	Title          string
-	HeadSHA        string
-	BaseSHA        string
-	Marker         string
-	Assessment     string
-	Decision       string
-	Event          github.ReviewEvent
-	Comments       []*github.DraftReviewComment
+	// Snapshot records the reviewed revisions and unresolved blockers for later reviews.
+	Snapshot *history.Snapshot
+
+	// Followup supplies the previous assessment used to verify earlier blockers.
+	Followup *history.Followup
+
+	// Completion pairs the decoded overview with the provider, model, and token usage.
+	Completion *ai.Completion
+
+	// Title names the review feature in the heading and request link.
+	Title string
+
+	// HeadSHA identifies the commit reviewed for this request.
+	HeadSHA string
+
+	// BaseSHA identifies the target revision used for comparison.
+	BaseSHA string
+
+	// Marker identifies the assessment and flags partial results for retry.
+	Marker string
+
+	// Assessment summarizes the outcome before any cross-feature approval checks.
+	Assessment string
+
+	// Decision explains the final verdict, including any reason for withholding approval.
+	Decision string
+
+	// Event selects the native GitHub action when the review is submitted.
+	Event github.ReviewEvent
+
+	// Comments contains the draft inline comments sent with the review.
+	Comments []*github.DraftReviewComment
+
+	// InlineFindings lists the blockers summarized in the body and explained inline.
 	InlineFindings []reviewFinding
-	Findings       []reviewFinding
-	Advisories     []reviewFinding
-	LowSeverity    []reviewFinding
-	Cleared        []clearedFinding
-	Unverified     []string
-	Sources        []string
-	Missing        []string
-	External       []string
-	Binary         []string
-	RequestID      int64
+
+	// Findings holds carried blockers and new blockers that could not be placed inline.
+	Findings []reviewFinding
+
+	// Advisories contains new P2 findings raised while verifying earlier blockers.
+	Advisories []reviewFinding
+
+	// LowSeverity groups P3 findings that do not block approval.
+	LowSeverity []reviewFinding
+
+	// Cleared lists earlier blockers verified as fixed in a complete review.
+	Cleared []clearedFinding
+
+	// Unverified lists earlier blocker IDs that still need verification.
+	Unverified []string
+
+	// Sources lists the repository and external text inspected during the review.
+	Sources []string
+
+	// Missing lists unavailable patches or required source that prevent approval.
+	Missing []string
+
+	// External describes gaps in optional dependency or reference material.
+	External []string
+
+	// Binary lists confirmed binary files excluded from text review.
+	Binary []string
+
+	// RequestID links the review to the comment that authorized it.
+	RequestID int64
 }
 
 // Input contains the evidence and provenance used to build one review.

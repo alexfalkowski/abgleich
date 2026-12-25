@@ -14,6 +14,7 @@ Feature: Reduce GitHub source reads across reviews
     When a maintainer with "write" access comments "/ab <command>"
     Then the <kind> review should account for all reused source
     And GitHub should have served 1 source tree and 2 source downloads
+    And GitHub should have served the requested changed file 1 time
 
     @codereview
     Examples:
@@ -113,6 +114,7 @@ Feature: Reduce GitHub source reads across reviews
     When a maintainer with "write" access comments "/ab review security"
     Then the security review should account for all reused source
     And GitHub should have served 2 source trees and 4 source downloads
+    And GitHub should have served the requested changed file 2 times
 
   @secreview
   Scenario: Read complete source that exceeds the cache value limit

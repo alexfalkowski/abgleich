@@ -48,6 +48,7 @@ func newHTTPClient(params ClientParams) (*http.Client, *ratelimit.Throttle, erro
 }
 
 type userAgentTransport struct {
+	// RoundTripper sends requests after the webhook's user agent has been cleared.
 	http.RoundTripper
 }
 

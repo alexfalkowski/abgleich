@@ -10,6 +10,7 @@ import (
 )
 
 type loggingProvider struct {
+	// Provider runs the generation whose duration and token usage are logged.
 	Provider
 	logger *logger.Logger
 	name   string

@@ -70,7 +70,9 @@ type UpdatePullRequestBranchRequest struct {
 type updatePullRequestBranchData struct {
 	// Update identifies the PR accepted for a branch update.
 	Update struct {
+		// PullRequest identifies the PR for which GitHub accepted the branch update.
 		PullRequest struct {
+			// ID must match the node ID sent with the mutation.
 			ID string `json:"id"`
 		} `json:"pullRequest"`
 	} `json:"updatePullRequestBranch"`

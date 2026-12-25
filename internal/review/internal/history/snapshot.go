@@ -28,8 +28,13 @@ type Snapshot struct {
 
 // Stored v1 records can include the former patch and source fingerprints.
 type snapshotRecord struct {
+	// Snapshot holds the revisions and blocker references used by current reviews.
 	Snapshot
+
+	// Patches accepts legacy patch fingerprints when decoding older v1 records.
 	Patches json.RawMessage `json:"patches"`
+
+	// Sources accepts legacy source fingerprints when decoding older v1 records.
 	Sources json.RawMessage `json:"sources"`
 }
 

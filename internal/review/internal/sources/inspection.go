@@ -10,11 +10,12 @@ import (
 	"github.com/alexfalkowski/go-service/v3/strings"
 )
 
-type sourceSide uint8
+type readScope uint8
 
 const (
-	headSide sourceSide = iota
-	baseSide
+	allHeadFiles readScope = iota
+	allBaseFiles
+	deletedBaseFiles
 )
 
 func (s *Session) list(ctx context.Context, filter string) ([]string, error) {
@@ -36,16 +37,54 @@ func (s *Session) list(ctx context.Context, filter string) ([]string, error) {
 	return paths, nil
 }
 
-func (s *Session) read(ctx context.Context, filenames []string, side sourceSide) (string, error) {
-	revision := s.headSHA
-	if side == baseSide {
-		revision = s.baseSHA
-	}
-	paths, err := s.treeFiles(ctx, revision)
+func (s *Session) read(ctx context.Context, filenames []string, scope readScope) (string, error) {
+	revision, paths, err := s.readablePaths(ctx, scope)
 	if err != nil {
 		return strings.Empty, err
 	}
 
+	contents, err := s.requestedFiles(ctx, revision, filenames, paths)
+	if err != nil {
+		return strings.Empty, err
+	}
+
+	var source strings.Builder
+	for _, filename := range filenames {
+		if err := ctx.Err(); err != nil {
+			return strings.Empty, err
+		}
+
+		if request, found := s.submodulePath(filename, scope); found {
+			content, err := s.readSubmodule(ctx, request)
+			if err != nil {
+				return strings.Empty, err
+			}
+
+			source.WriteString(strings.Concat(content, "\n"))
+			continue
+		}
+
+		source.WriteString(s.readPath(ctx, scope, revision, filename, paths, contents))
+		source.WriteString("\n")
+	}
+
+	return source.String(), nil
+}
+
+func (s *Session) readablePaths(ctx context.Context, scope readScope) (string, []string, error) {
+	if scope == deletedBaseFiles {
+		return s.baseSHA, s.deleted, nil
+	}
+
+	revision := s.headSHA
+	if scope == allBaseFiles {
+		revision = s.baseSHA
+	}
+	paths, err := s.treeFiles(ctx, revision)
+	return revision, paths, err
+}
+
+func (s *Session) requestedFiles(ctx context.Context, revision string, filenames, paths []string) (map[string]string, error) {
 	var selected []string
 	for _, filename := range paths {
 		if slices.ContainsFunc(filenames, func(requested string) bool {
@@ -57,33 +96,20 @@ func (s *Session) read(ctx context.Context, filenames []string, side sourceSide)
 
 	contents, err := s.repositoryFiles(ctx, revision, selected)
 	if err != nil {
-		return strings.Empty, err
+		return nil, err
 	}
 
-	var source strings.Builder
-	for _, filename := range filenames {
-		if err := ctx.Err(); err != nil {
-			return strings.Empty, err
+	for _, filename := range selected {
+		key := strings.Concat(revision, ":", filename)
+		if _, verified := s.files[key]; verified && !slices.Contains(s.binary, key) {
+			s.Inspected(key)
 		}
-
-		if request, found := s.submodulePath(filename, side); found {
-			content, err := s.readSubmodule(ctx, request)
-			if err != nil {
-				return strings.Empty, err
-			}
-
-			source.WriteString(strings.Concat(content, "\n"))
-			continue
-		}
-
-		source.WriteString(s.readPath(ctx, revision, filename, paths, contents))
-		source.WriteString("\n")
 	}
 
-	return source.String(), nil
+	return contents, nil
 }
 
-func (s *Session) readPath(ctx context.Context, revision, filename string, paths []string, contents map[string]string) string {
+func (s *Session) readPath(ctx context.Context, scope readScope, revision, filename string, paths []string, contents map[string]string) string {
 	if !io.ValidPath(filename) || strings.Contains(filename, "\\") {
 		return s.unavailable("review: invalid repository path")
 	}
@@ -107,11 +133,16 @@ func (s *Session) readPath(ctx context.Context, revision, filename string, paths
 		source.WriteString("\n")
 	}
 
-	if source.Len() == 0 {
-		return s.missingPath(revision, filename)
+	if source.Len() > 0 {
+		return source.String()
 	}
 
-	return source.String()
+	// Consulting the full base tree would reveal whether an unrelated path exists.
+	if scope == deletedBaseFiles {
+		return strings.Concat("Outside deleted-file scope: ", filename)
+	}
+
+	return s.missingPath(revision, filename)
 }
 
 // missingPath distinguishes absent paths from excluded source using the complete tree.

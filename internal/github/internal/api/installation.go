@@ -22,6 +22,7 @@ func newInstallationTransport(shared *http.Client, app *ghinstallation.AppsTrans
 }
 
 type installationTransport struct {
+	// RoundTripper sends requests authenticated with the installation token.
 	http.RoundTripper
 	tokens    *ghinstallation.Transport
 	limit     *ratelimit.Throttle

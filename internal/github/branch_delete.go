@@ -86,6 +86,7 @@ type UpdateRefsRequest struct {
 type updateRefsData struct {
 	// Update confirms an accepted updateRefs mutation by echoing its request ID.
 	Update *struct {
+		// ClientMutationID must match the request ID before the worker reports a deletion.
 		ClientMutationID string `json:"clientMutationId"`
 	} `json:"updateRefs"`
 }

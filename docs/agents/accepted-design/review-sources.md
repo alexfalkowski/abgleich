@@ -4,17 +4,27 @@ Part of the [accepted-design index](../accepted-design.md).
 
 ## Repository evidence
 
-Include PR metadata, all available changed-file patches from complete GitHub
-pagination, and complete changed-file text where available. Read at the
-reviewed head SHA and use the reviewed base SHA for deleted files. Require a
+Start every review with PR metadata and all available patches from complete
+GitHub pagination. Sending full files alongside small, repetitive patches can
+exhaust the model's context window. Group equivalent mechanical edits after
+checking for exceptions. Keep every changed text path in scope. Trace distinct
+behavior changes through supported callers and check alternate paths before
+concluding the review. Request related files together when the patch omits
+relevant code. This can add provider round trips. Revisit the trade-off if
+reviews miss relevant context or regularly run out of time during lookups.
+
+Validate and cache changed files before inference. Read at the reviewed head
+SHA and use the reviewed base SHA for deleted files. Require a
 complete tree, read regular files, and reject symlinks, binary data, and
 inconsistent blob responses. Preserve patches when full source is unavailable.
 Disclose confirmed binary exclusions separately, including absent patches.
 Binary exclusions do not prevent approval.
 
 Share read-only repository listing, file reads, and dependency tools across
-review features. Follow-ups use `read_base_sources` for regular files at the
-reviewed base, including when the base is unchanged. Every source tool call
+review features. Limit `read_base_sources` to deleted files on initial reviews.
+Follow-ups can read regular files at the reviewed base, including when the
+base is unchanged. Report text supplied through tools as inspected. Validation
+alone does not count as inspection. Every source tool call
 uses the workflow's consent and revision guard.
 
 Use worker-owned instructions. Reviews are static and exclude code execution,

@@ -14,11 +14,15 @@ const (
 )
 
 type cachedSourceFile struct {
+	// Content holds validated text, including the empty string for an empty file.
 	Content string `json:"content"`
-	Binary  bool   `json:"binary"`
+
+	// Binary distinguishes an excluded binary blob from an empty text file.
+	Binary bool `json:"binary"`
 }
 
 type cachedAccess struct {
+	// Access reads trees and blobs when the cache misses or fails.
 	Access
 	cache *cache.Cache
 }
