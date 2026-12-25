@@ -2,6 +2,7 @@ package review
 
 import (
 	"github.com/alexfalkowski/abgleich/internal/review/code"
+	"github.com/alexfalkowski/abgleich/internal/review/doc"
 	"github.com/alexfalkowski/abgleich/internal/review/internal/sources/provider"
 	"github.com/alexfalkowski/abgleich/internal/review/security"
 	"github.com/alexfalkowski/abgleich/internal/review/test"
@@ -18,6 +19,9 @@ type Config struct {
 
 	// Test enables test reviews and their independent model and schedule when present.
 	Test *test.Config `yaml:"test,omitempty" json:"test,omitempty" toml:"test,omitempty" validate:"omitempty"`
+
+	// Doc enables documentation reviews with their own model and schedule.
+	Doc *doc.Config `yaml:"doc,omitempty" json:"doc,omitempty" toml:"doc,omitempty" validate:"omitempty"`
 
 	// Config shares trusted source endpoint settings between review features.
 	provider.Config `yaml:",inline" json:",inline" toml:",inline"`
@@ -51,6 +55,14 @@ func testConfig(cfg *Config) *test.Config {
 	}
 
 	return cfg.Test
+}
+
+func docConfig(cfg *Config) *doc.Config {
+	if !cfg.IsEnabled() {
+		return nil
+	}
+
+	return cfg.Doc
 }
 
 func sourceConfig(cfg *Config) *provider.Config {

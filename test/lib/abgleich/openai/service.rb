@@ -110,8 +110,7 @@ module Abgleich
 
       halt 200, source_review_response(payload, mode).to_json if mode&.start_with?('review source')
 
-      output = payload.fetch('model') == 'test-review' ? review_output(payload, mode) : SUMMARY
-      output = review_output(payload, mode) if %w[test-security test-quality].include?(payload.fetch('model'))
+      output = %w[test-review test-security test-quality test-doc].include?(payload.fetch('model')) ? review_output(payload, mode) : SUMMARY
       output = release_diagnosis(mode) if payload.fetch('model') == 'test-diagnosis'
       case mode
       when 'hostile prose' then output = SUMMARY_WITH_HOSTILE_PROSE

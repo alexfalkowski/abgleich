@@ -18,7 +18,7 @@ features-labels:
 
 # Run help, automerge, and status comment command features.
 features-commands:
-	@$(MAKE) features tags="@commands and not (@summaries or @reactions or @codereview or @secreview or @testreview)"
+	@$(MAKE) features tags="@commands and not (@summaries or @reactions or @codereview or @secreview or @testreview or @docreview)"
 
 # Run code-review and shared review workflow features, including source access.
 features-codereview:
@@ -75,6 +75,10 @@ features-secreview-workflow:
 # Run test-quality review and shared review workflow features.
 features-testreview:
 	@$(MAKE) features tags="@testreview"
+
+# Run documentation review and shared review workflow features.
+features-docreview:
+	@$(MAKE) features tags="@docreview"
 
 # Run summary and comment reaction features.
 features-summaries:

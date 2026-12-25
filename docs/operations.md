@@ -17,7 +17,7 @@ or Ingress.
 
 ## 📊 Telemetry
 
-Each completed job logs `job` (`automerge`, `cleanup`, `summarise`, `code`, `security`, `test`, or `diagnose release`), `duration`,
+Each completed job logs `job` (`automerge`, `cleanup`, `summarise`, `code`, `security`, `test`, `doc`, or `diagnose release`), `duration`,
 `interval`, `overrun`, and `trigger` (`schedule` or `queue`):
 
 | Outcome | Log level | Details |
@@ -104,7 +104,7 @@ comment contents.
 `published pull request review` includes repository, PR, reviewed head SHA, and
 the submitted `event` (`COMMENT`, `APPROVE`, or `REQUEST_CHANGES`).
 
-Monitor `ai generation` for task (including `code`, `security`, and `test`),
+Monitor `ai generation` for task (including `code`, `security`, `test`, and `doc`),
 `provider` (connection name), `provider_kind` (adapter kind), model, duration,
 and successful token usage.
 `largest_tool` and `largest_tool_output_bytes` identify the largest successful tool
@@ -234,6 +234,10 @@ comment asks for another request. Use `/ab review` to request remaining configur
 features still apply when another feature considers approval. A later assessment
 that meets the severity and context requirements for approval or a human
 dismissal clears that feature's request for changes.
+
+### 📖 Documentation review recovery
+
+If a restart loses a pending request or a failure comment asks you to retry, post a new `/ab review doc`. Check the `doc` job and AI generation logs. The [shared recovery rules](#-code-review-recovery) apply. Disabling `review.doc` leaves earlier requests for changes in effect until the reviewer verifies a fix or a maintainer dismisses the review.
 
 ### 🧹 Cleanup recovery
 

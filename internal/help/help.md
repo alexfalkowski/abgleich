@@ -12,6 +12,7 @@ If you have write or admin access, post a new PR comment containing only the com
 | 🔬 Review code | `/ab review code` | Checks correctness and regressions in the proposed changes. |
 | 🛡️ Review security | `/ab review security` | Checks for security issues introduced or worsened by the changes. |
 | 🧪 Review tests | `/ab review test` | Checks whether tests cover changed behavior. |
+| 📖 Review documentation | `/ab review doc` | Checks whether readers can follow the docs and examples for the changed behavior. |
 | 🩺 Diagnose a release | `/ab diagnose release` | Explains deployment evidence for a merged Infraops application release when configured. |
 
 Look for replies and completed reviews in this PR's **Conversation** tab. Summaries and reviews require the corresponding feature and an open, non-draft PR with both branches in this repository. Release diagnosis requires an opted-in Infraops release PR merged to `master`.

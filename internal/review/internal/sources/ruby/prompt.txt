@@ -12,3 +12,7 @@ Check keyword arguments, nil versus false, mutation of shared objects, exception
 handling, ensure cleanup, and process/thread lifetime where the change affects them.
 For a library, check its documented public API and supported downstream usage;
 the development lockfile does not constrain every consumer's dependency versions.
+
+For documentation reviews, trace the gem's require path and public RDoc
+examples. Check keyword arguments, blocks, return values, exceptions and
+resource ownership against the supported calling conventions.

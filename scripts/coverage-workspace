@@ -17,7 +17,7 @@ case "$action" in
     readonly partition="$2"
 
     case "$partition" in
-      merges | dependabot | labels | commands | codereview | codereview-results | codereview-workflow | secreview | testreview | summaries | reconciliation | worker) ;;
+      merges | dependabot | labels | commands | codereview | codereview-results | codereview-workflow | secreview | testreview | docreview | summaries | reconciliation | worker) ;;
       codereview-dependencies | codereview-followups | codereview-findings | codereview-requests | codereview-processing) ;;
       codereview-execution | codereview-threads) ;;
       secreview-results | secreview-workflow | reconciliation-events | reconciliation-sweeps) ;;

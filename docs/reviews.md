@@ -4,10 +4,7 @@
 
 ## 🔍 Request all configured reviews
 
-Post `/ab review` to request every enabled review, currently code, security, and test
-reviews. It uses the existing [review configuration](configuration.md#-code-review-settings)
-and needs no additional setting or job. Omitted review features are skipped;
-with no reviews configured, the command receives rejection feedback.
+Post `/ab review` to request all enabled reviews. You can enable code, security, test, and [documentation reviews](#-ai-documentation-reviews) independently in the [review configuration](configuration.md#-code-review-settings). The command needs no extra setting or job. If you enable no reviews, the worker declines the request.
 
 With the **Pull request** [webhook subscription](configuration.md#-comment-webhooks),
 the App posts a guide to the review commands when an account with current write
@@ -40,7 +37,7 @@ Acceptance feedback requires every review to be queued or already complete.
 If one queue is full with other PRs, the command returns HTTP 503 and keeps
 work accepted by the other features. Reissue `/ab review` after they finish
 to request the remaining reviews. It reuses completed results requested through
-`/ab review code`, `/ab review security`, or `/ab review test`. Individual commands also reuse results
+`/ab review code`, `/ab review security`, `/ab review test`, or `/ab review doc`. Individual commands also reuse results
 from `/ab review`. [Restart and failure recovery](operations.md#-code-review-recovery)
 still applies per feature. Summaries are requested separately with `/ab summarise`.
 
@@ -64,13 +61,12 @@ manual requests; repository-wide thread maintenance retains its configured inter
 After a transient provider failure, the job retries the affected review once using
 the original comment and revisions. A failure comment asks for a new command if
 recovery still needs a maintainer. See [review recovery](operations.md#-code-review-recovery).
-The complete source-lookup conversation uses
-half the remaining job budget, reserving time for final checks and publication.
-With the default two-minute job, that is at most one minute. Increase the feature
-`timeout` for deeper reviews; individual HTTP timeouts remain independent. Source is untrusted data; the model receives read-only
-source tools without GitHub credentials. Each attempt uses one conversation bounded
-by its deadline, with no response storage or review-specific output-token cap.
-Code, security, and test reviews start with every available patch. Reviewers
+
+Each review reserves half the remaining job time for final checks and publication. With the default settings, the model has at most one minute for code, security and test reviews and two minutes for [documentation reviews](configuration.md#-documentation-review-settings). Increase the feature’s `timeout` for deeper reviews. Individual HTTP requests have separate timeouts.
+
+The worker gives the model read-only tools without GitHub credentials and instructs it to treat source as untrusted data. Each attempt uses one conversation bounded by its deadline, with no response storage or review-specific output-token cap.
+
+All reviews start with every available patch. Reviewers
 check repetitive edits for exceptions before grouping equivalent changes.
 They trace distinct behavior changes from a supported caller to the outcome,
 requesting complete files when the patch omits relevant code. For intentional
@@ -137,8 +133,7 @@ trigger and the severe consequence.
 
 The model assigns severity from the consequence of a supported trigger. P3
 covers localized defects worth correcting in the current PR. P2 covers material
-failures of supported behavior and test gaps that meet the [test-review blocking
-criteria](#-ai-test-reviews). Standalone regression-coverage gaps belong to test
+failures of supported behavior and gaps that meet the blocking criteria for [test reviews](#-ai-test-reviews) or [documentation reviews](#-ai-documentation-reviews). Standalone regression-coverage gaps belong to test
 review. If missing evidence could move a finding across this boundary, the
 prompt tells the model to report the review as incomplete.
 
@@ -380,8 +375,7 @@ tests for that code or suggest removing or narrowing exclusions to require tests
 Patterns follow the repository's coverage tooling semantics. Excluded source stays
 available as context, and weaknesses in changed existing tests remain in scope.
 The overview describes applicable exclusions; they do not by themselves make the
-assessment incomplete. This policy applies to test reviews; code and security
-reviews retain their scope.
+assessment incomplete. This policy applies only to test reviews.
 
 These are static source assessments. Tests and mutation tests are not run,
 coverage is not measured, and suspected flakiness is not reproduced. Findings
@@ -395,3 +389,17 @@ inference budgets, safe native reviews, actual token usage, and outdated-thread
 maintenance. Its queue and revision-specific `test` result markers remain
 independent of other reviews. See [recovery](operations.md#-test-review-recovery)
 and [evaluation guidance](development.md#-test-review-evaluation).
+
+## 📖 AI documentation reviews
+
+Post `/ab review doc` to check whether someone can follow the documentation to use or upgrade the changed feature. Once [configured](configuration.md#-documentation-review-settings), it also runs as part of `/ab review`.
+
+A new, unedited comment from a writer or administrator authorizes sharing PR metadata, patches and requested files, including private source, with the selected provider. The [shared review safeguards](#-ai-code-reviews) apply. The PR must be open, ready for review and have both branches in the same repository.
+
+The reviewer checks changed guidance and looks for existing docs that a code change may have made inaccurate. It follows a reader's task from the README, command help or API reference through examples, configuration and migration instructions. It can inspect callers in the available source. It cannot search unrelated client repositories or run examples.
+
+The reviewer looks for clear language and examples that follow the conventions of the language or framework. It may suggest a diagram if readers would struggle to follow a sequence of steps. Essential instructions should also be available in text.
+
+For example, if a library changes how callers release a connection, the reviewer can check the quickstart and API comments for the new cleanup step. It can request changes if following the example would exhaust the connection pool. A confusing heading that hides the right example may warrant a low-severity finding. Wording preferences and harmless line wrapping alone do not warrant findings.
+
+The `doc` job publishes its own GitHub review. Use `/ab status` to check progress. For interrupted requests, see [documentation review recovery](operations.md#-documentation-review-recovery).

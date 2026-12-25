@@ -1,0 +1,65 @@
+package doc
+
+import (
+	_ "embed"
+
+	"github.com/alexfalkowski/abgleich/internal/commands"
+	"github.com/alexfalkowski/abgleich/internal/github"
+	"github.com/alexfalkowski/abgleich/internal/review/internal/workflow"
+	"github.com/alexfalkowski/go-service/v3/context"
+	"github.com/alexfalkowski/go-signal/v2"
+)
+
+const reviewName = "doc"
+
+//go:embed prompt.txt
+var instructions string
+
+// CommandParams supplies documentation review configuration and shared workflow dependencies.
+type CommandParams struct {
+	// In marks this struct as an injected dependency group.
+	signal.In
+
+	// Config enables documentation reviews and selects their model and schedule.
+	Config *Config
+
+	// Workflow constructs commands sharing source access and verdict publication.
+	Workflow *workflow.Factory
+}
+
+// NewCommand constructs the optional documentation review using the shared workflow.
+// Omitted configuration returns nil. Enabled reviews require a provider.
+func NewCommand(params CommandParams) (*Command, error) {
+	if !params.Config.IsEnabled() {
+		return nil, nil
+	}
+
+	command, err := params.Workflow.NewCommand(workflow.ReviewProfile{
+		Name:         reviewName,
+		Title:        "Documentation review",
+		ModelConfig:  params.Config.ModelConfig,
+		Instructions: instructions,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return &Command{Command: command, config: params.Config}, nil
+}
+
+// Command handles documentation review requests and runs the scheduled job.
+type Command struct {
+	// Command supplies consent checks, source access, publication and a dedicated queue.
+	*workflow.Command
+	config *Config
+}
+
+// Handle declines disabled reviews through a nil receiver, preserving command
+// reaction feedback. Enabled commands delegate authorization to the workflow.
+func (c *Command) Handle(ctx context.Context, event *github.IssueCommentEvent) error {
+	if c == nil {
+		return commands.ErrDeclined
+	}
+
+	return c.Command.Handle(ctx, event)
+}

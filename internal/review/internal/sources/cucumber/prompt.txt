@@ -7,3 +7,7 @@ Inspect tags and lifecycle hooks before claiming missing setup or cleanup. In
 Nonnative suites, inspect process/server configuration and start/stop ownership.
 Use the repository's existing test harness and conventions; the application's
 implementation language does not determine its test language.
+
+For documentation reviews, check scenarios used as examples against their
+steps. Distinguish prerequisites a user must supply from setup the harness
+provides. Keep fixture details out of instructions for users.

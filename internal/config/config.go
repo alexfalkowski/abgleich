@@ -30,7 +30,7 @@ type Config struct {
 	// Summarise enables AI summaries with their own model and job schedule when present.
 	Summarise *summarise.Config `yaml:"summarise,omitempty" json:"summarise,omitempty" toml:"summarise,omitempty" validate:"omitempty"`
 
-	// Review configures optional code and security reviews and their shared source access.
+	// Review configures optional AI reviews and their shared source access.
 	Review *review.Config `yaml:"review,omitempty" json:"review,omitempty" toml:"review,omitempty" validate:"omitempty"`
 
 	// Diagnose enables optional release diagnosis.

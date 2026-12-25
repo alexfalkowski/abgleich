@@ -6,7 +6,7 @@
 
 With [webhooks configured](configuration.md#-comment-webhooks), post a new PR comment containing
 exactly `/ab help`, `/ab automerge`, `/ab status`, `/ab summarise`, `/ab review`,
-`/ab review code`, `/ab review security`, `/ab review test`, or `/ab diagnose release`. Commands are
+`/ab review code`, `/ab review security`, `/ab review test`, `/ab review doc`, or `/ab diagnose release`. Commands are
 case-sensitive and allow surrounding whitespace.
 The worker ignores extra text, unknown commands, and bot-authored comments
 before taking a delivery slot or adding reactions. Edited comments do not authorize
@@ -127,7 +127,7 @@ can run together, including on the same PR.
 Help, automerge, and status finish within the request. Summaries and release diagnosis
 queue in memory and run inference in the background.
 
-The four review commands share two webhook delivery slots per process. A
+All review commands share two webhook delivery slots per process. A
 review delivery returns HTTP 503 before calling GitHub when both slots are in
 use. Review deliveries check authorization independently and run inference in
 the background. If a new command overlaps a review already queued or running

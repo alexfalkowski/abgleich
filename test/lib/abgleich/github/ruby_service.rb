@@ -28,7 +28,9 @@ module Abgleich
     end
 
     def source_project_patch(path)
-      return File.read('fixtures/review_test.patch') if file_mode == 'test review' && path == 'worker_test.go'
+      return "@@ -1,2 +1,2 @@\n # Quickstart\n-Check the result.\n+Worker() always returns true.\n" if path == 'README.md'
+      return Reviews::PATCH if file_mode == 'doc review'
+      return File.read('fixtures/review_test.patch') if path == 'worker_test.go'
 
       if file_mode == 'fixed follow-up'
         return Reviews::PATCH unless path == 'worker.go'
@@ -76,7 +78,7 @@ module Abgleich
 
     def source_language_paths(revision)
       go = review_source_paths(%w[main.go worker.go test.go helpers helpers/guard.go go.mod go.sum], revision)
-      go |= Abgleich.github.summary_paths if ['large review', 'test review'].include?(Abgleich.github.file_mode)
+      go |= Abgleich.github.summary_paths if ['large review', 'test review', 'doc review', 'quickstart'].include?(Abgleich.github.file_mode)
       ruby = %w[lib/worker.rb Gemfile Gemfile.lock features/worker.feature features/step_definitions/worker_steps.rb]
       return ruby if Abgleich.github.file_mode == 'Ruby'
 
@@ -105,11 +107,9 @@ module Abgleich
     end
 
     def source_project_content(filename, revision)
-      if Abgleich.github.file_mode == 'test review' && filename == 'worker_test.go'
-        return "package worker\nimport \"testing\"\nfunc TestWorker(t *testing.T) { Worker() }\n"
-      end
-
       case filename
+      when 'worker_test.go' then "package worker\nimport \"testing\"\nfunc TestWorker(t *testing.T) { Worker() }\n"
+      when 'README.md' then "# Quickstart\nWorker() always returns true.\n"
       when 'lib/worker.rb', 'features/step_definitions/worker_steps.rb' then "# ruby-repository-context\ndef worker = false\n"
       when 'features/worker.feature' then "Feature: Worker behavior\n  Scenario: Successful work\n    Then work succeeds\n"
       when 'Gemfile' then "source 'https://rubygems.org'\ngem 'example'\n"

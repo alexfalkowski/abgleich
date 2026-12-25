@@ -8,3 +8,8 @@ implementation questions, especially for generated SDKs. Inspect local replaceme
 workspaces, and vendored code through repository source.
 For language/compiler restrictions, consult read_go_reference when available;
 do not apply remembered restrictions from older Go releases.
+
+For documentation reviews, check package and exported Go doc comments and
+Example functions against actual imports and calls. Look for non-obvious
+zero values, nil handling, errors, cancellation, concurrency, cleanup and
+Deprecated: guidance that affect callers.

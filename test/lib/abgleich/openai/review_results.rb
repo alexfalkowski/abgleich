@@ -11,6 +11,14 @@ module Abgleich
     TEST_REVIEW_TEXT = 'The test calls Worker without asserting its result. ' \
                        'A broken result would still pass. Restore the behavioral assertion.'
 
+    DOC_REVIEW = {
+      overview: 'The README promises success even when Worker returns false. Correct the example result.',
+      findings: [{ title: 'Misleading quickstart result', severity: 'P2', trigger: 'A new user follows the README.',
+                   impact: 'The example treats a failure as success.', fix: 'Show the failure result.',
+                   path: 'README.md', line: 2, side: 'RIGHT' }],
+      complete: true
+    }.freeze
+
     CODE_REVIEW_TEXT = 'Worker now always returns false. When work succeeds, preserve its successful result ' \
                        'to avoid reporting a failure.'
 
@@ -91,6 +99,8 @@ module Abgleich
     end
 
     def review_result(payload, mode)
+      return DOC_REVIEW if payload.fetch('model') == 'test-doc' && !mode&.start_with?('review ')
+
       text = payload.fetch('model') == 'test-security' ? security_review_text(payload, mode) : review_text(payload, mode)
       result = { overview: text, findings: review_findings(mode, text) }.merge(REVIEW_COMPLETION.fetch(mode, { complete: true }))
       if ['review no findings', 'review low-severity findings'].include?(mode)

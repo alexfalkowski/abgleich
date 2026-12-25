@@ -4,8 +4,7 @@ Part of the [accepted-design index](../accepted-design.md).
 
 ## Per-feature requests and consent
 
-Keep `/ab review code`, `/ab review security`, and `/ab review test` optional under
-`review.code`, `review.security`, and `review.test`. Each uses the shared workflow
+Keep `/ab review code`, `/ab review security`, `/ab review test`, and `/ab review doc` optional under `review.code`, `review.security`, `review.test`, and `review.doc`. Each uses the shared workflow
 with its own queue and job. Require a fresh, unedited human comment, current
 write or admin permission, and an open, non-draft PR with both branches in
 the repository. Eligibility is independent of topics, `hold`, and auto-merge
@@ -95,6 +94,8 @@ concrete high-impact failure path. Use the overview for other concrete risks
 and omit routine coverage suggestions.
 Apply the same criteria to earlier blockers and newly discovered gaps.
 
+[Documentation review](../../../internal/review/doc/prompt.txt) owns changed guidance and documentation affected by changes to a supported task. Check the reader's path against inspected callers and the public contract. Keep the review independent so operators can choose its model and cost. Reserve blockers for material consequences. Use P3 for concrete, localized obstacles and omit wording preferences. Keep language guidance in the source providers and respect the [existing source boundaries](review-sources.md).
+
 Publish one native review pinned to the reviewed head. Open a separate inline
 conversation for each new blocker that can be placed on the
 fetched patch. List inline blockers below the decision alongside findings
@@ -131,7 +132,7 @@ patch-only results do not suppress them. New revisions allow new requests.
 Re-review also remains possible when a newer assessment supersedes the result
 for a restored revision. Summaries keep independent history.
 
-Use `code`, `security`, and `test` as the review job names, AI generation task
+Use `code`, `security`, `test`, and `doc` as the review job names, AI generation task
 names, and result namespaces. Reuse, follow-up evidence, and thread ownership
 require the current feature namespace. Generic approval checks still honor
 authenticated requests for changes under earlier namespaces. See the

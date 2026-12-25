@@ -6,6 +6,4 @@ calls, and actual callers to its observable outcome. Check guards, error handlin
 and supported configuration before deciding it is a bug. Distinguish new behavior
 from existing behavior and explain the trigger, impact, and practical correction.
 
-Leave standalone regression-coverage gaps to test review. Report defects in
-tests or required checks when they cause a concrete failure in a supported
-workflow.
+Leave standalone documentation gaps to documentation review and regression-coverage gaps to test review. Report defects in tests or required checks when they cause a concrete failure in a supported workflow.

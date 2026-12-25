@@ -8,7 +8,8 @@ modules. Package docs describe [cleanup](../internal/cleanup/doc.go), [help](../
 [status](../internal/status/doc.go), [summaries](../internal/summarise/doc.go),
 [code reviews](../internal/review/code/doc.go),
 [security reviews](../internal/review/security/doc.go),
-[test reviews](../internal/review/test/doc.go), and
+[test reviews](../internal/review/test/doc.go),
+[documentation reviews](../internal/review/doc/doc.go), and
 [release diagnosis](../internal/diagnose/release/doc.go).
 
 [`diagnose`](../internal/diagnose/doc.go) composes the release command,
@@ -23,7 +24,7 @@ share packages under `diagnose/internal`. [Pulumi](../internal/diagnose/internal
 from GitHub. [Telemetry](../internal/diagnose/internal/telemetry/doc.go) owns
 the Einblick RPC and HTTP pool.
 
-[`review`](../internal/review/doc.go) composes the code, security, and test feature modules
+[`review`](../internal/review/doc.go) composes the code, security, test, and documentation review modules
 and their configuration, and registers `/ab review`. Every enabled command
 constructed through `workflow.Factory` joins aggregate requests automatically.
 The aggregate checks consent and PR eligibility once on delivery and passes the
@@ -126,10 +127,10 @@ sequenceDiagram
     F->>G: Re-read comment and PR<br/>Check permissions
     alt /ab help, /ab automerge, or /ab status
         F->>G: Add automerge label or publish help/status reply
-    else /ab summarise, /ab review, /ab review code, /ab review security, /ab review test, or /ab diagnose release
+    else Summary, review, or release diagnosis
         F->>F: Queue request in memory
-        opt /ab review, /ab review code, /ab review security, or /ab review test
-            F->>S: Wake the existing review job
+        opt Individual or aggregate review
+            F->>S: Wake each requested review job
         end
     end
     F-->>D: Command outcome
@@ -157,10 +158,7 @@ source providers construct their own outbound connections from their
 
 ## 🗓️ Job registration
 
-Feature modules use the same constructors and registration functions available
-to direct Go callers. Use [`review.Register`](../internal/review/register.go)
-to assemble the enabled reviews with a shared publication gate when composing
-the worker directly.
+Use [`review.Module`](../internal/review/module.go) to assemble the review features. Each feature registers its own command and job. [`review.Register`](../internal/review/register.go) adds `/ab review` using the factory shared by those features.
 
 Features register jobs before startup through `Scheduler.Register` or
 `Scheduler.RegisterTriggered`. They register review commands through

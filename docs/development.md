@@ -20,8 +20,7 @@ make features feature=features/automerge
 
 Use `make help` for commands and CI feature groups, such as
 `make features-dependabot` and `make features-summaries`.
-`make features-codereview`, `make features-secreview`, and
-`make features-testreview` select separate scenarios
+`make features-codereview`, `make features-secreview`, `make features-testreview` and `make features-docreview` select separate scenarios
 and example groups, including their cases in the shared `features/review` files.
 Cases exercising multiple review commands belong to one group so they run once across CI.
 CI runs named groups in separate jobs. For a smaller local run, use the same
@@ -30,7 +29,7 @@ targets, such as `make features-codereview-followups`, `make features-codereview
 The broader targets, including `make features-codereview-results` and
 `make features-reconciliation`, run their full groups locally.
 Individual review features live in [`code`](../test/features/review/code),
-[`security`](../test/features/review/security), and [`test`](../test/features/review/test)
+[`security`](../test/features/review/security), [`test`](../test/features/review/test), and [`doc`](../test/features/review/doc)
 under [`test/features/review`](../test/features/review). Feature-specific step
 definitions use the same folders under [`step_definitions/review`](../test/features/step_definitions/review).
 Shared review scenarios and steps live in their respective review parent
@@ -105,8 +104,7 @@ Shared prompt rules live in `internal/review/internal/workflow/prompts`; each
 feature retains its review focus. Language/framework providers in
 `internal/review/internal/sources` own their matching rules, guides, and tools.
 Each provider's module contributes a `provider.Registration` to the
-`review_sources` DI value group. Add a new provider to `sources.Module` and
-`sources.NewDefaultRegistry` so both DI and direct review registration use it.
+`review_sources` DI value group. Add the provider's module to [`sources.Module`](../internal/review/internal/sources/module.go) so all review features can use it.
 
 ## 🛡️ Security-review evaluation
 
@@ -190,3 +188,13 @@ from issues introduced by later fixes. Include test-only follow-ups that fix
 the original regression check as well as ones that still miss its failure path.
 Include fresh PRs and clean controls beyond the examples used to develop the
 prompt; fewer findings or earlier approval alone does not demonstrate improvement.
+
+## 📖 Documentation review evaluation
+
+Run `make features-docreview` to check the command, source access, model request and GitHub verdicts with the local fakes. CircleCI runs `@docreview` in its own job, including the tagged examples in shared features.
+
+The [prompt](../internal/review/doc/prompt.txt) draws on [ISO 24495-1](https://www.iso.org/standard/78907.html), the [W3C guidance on clear words](https://www.w3.org/WAI/WCAG2/supplemental/patterns/o3p01-clear-words/) and the [shared documentation standards](../bin/skills/doc-standards/SKILL.md). These are references for maintainers. The worker embeds its instructions at build time.
+
+For an authorized [model evaluation](#-code-review-evaluation), record the reader, task and expected consequence before each run. Include a README-only change that breaks first use, a Go change that invalidates an unchanged example, a Ruby upgrade with new exceptions and a Cucumber example that hides required setup. Check whether the reviewer finds the relevant guide and callers on its own.
+
+Pair these with correct examples, harmless Markdown wrapping and a guide that already explains a complex workflow with a diagram and text. Record missed blockers, unsupported claims about downstream clients and unnecessary rewrites separately. Live evaluation stays outside CI.

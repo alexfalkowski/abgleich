@@ -288,7 +288,7 @@ Then('review conversations should be:') do |table|
 end
 
 Then('conversation {string} should receive exactly {int} resolution request across later checks') do |name, count|
-  kind = %w[code security test].find { |name| Abgleich.server_config_path.include?("review_#{name}") }
+  kind = %w[code security test doc].find { |name| Abgleich.server_config_path.include?("review_#{name}") }
   2.times { expect_review_check(kind) }
   expect(Abgleich.github.thread_resolution_requests.count(name)).to eq(count), "expected #{count} resolution request for #{name}"
 end
@@ -309,13 +309,13 @@ Then('conversation {string} should be resolved before maintenance retries the ol
 end
 
 Then('conversation {string} should receive no resolution requests') do |name|
-  kind = %w[code security test].find { |name| Abgleich.server_config_path.include?("review_#{name}") }
+  kind = %w[code security test doc].find { |name| Abgleich.server_config_path.include?("review_#{name}") }
   expect_review_check(kind)
   expect(Abgleich.github.thread_resolution_requests).not_to include(name), "expected no resolution writes for conversation #{name}"
 end
 
 Then('no AI inference should be requested for conversation maintenance') do
-  kind = %w[code security test].find { |name| Abgleich.server_config_path.include?("review_#{name}") }
+  kind = %w[code security test doc].find { |name| Abgleich.server_config_path.include?("review_#{name}") }
   expect_review_check(kind)
   expect(Abgleich.openai.requests).to be_empty, 'expected existing conversations to be maintained without AI inference'
 end
