@@ -23,28 +23,57 @@ func (s severity) String() string {
 }
 
 type reviewResult struct {
-	Complete *bool            `json:"complete"`
-	Overview string           `json:"overview"`
-	Findings []reviewFinding  `json:"findings"`
-	Cleared  []clearedFinding `json:"cleared_findings"`
+	// Complete reports whether the model finished the review. A missing value invalidates the result.
+	Complete *bool `json:"complete"`
+
+	// Overview supplies the required narrative for the review body.
+	Overview string `json:"overview"`
+
+	// Findings lists the issues raised by the model. A review with no issues must supply an empty array.
+	Findings []reviewFinding `json:"findings"`
+
+	// Cleared lists earlier blockers the model reports as fixed.
+	Cleared []clearedFinding `json:"cleared_findings"`
 }
 
 type clearedFinding struct {
-	ID     string `json:"id"`
+	// ID identifies the earlier blocker the model considers fixed.
+	ID string `json:"id"`
+
+	// Reason explains why the earlier finding no longer applies.
 	Reason string `json:"reason"`
 }
 
 type reviewFinding struct {
-	Title    string          `json:"title"`
-	Severity severity        `json:"severity"`
-	Trigger  string          `json:"trigger"`
-	Impact   string          `json:"impact"`
-	Fix      string          `json:"fix"`
-	Path     string          `json:"path"`
-	ID       string          `json:"previous_id,omitempty"`
-	Side     github.DiffSide `json:"side"`
-	Line     int             `json:"line"`
-	ReviewID int64           `json:"-"`
+	// Title summarizes the problem for the review and any inline comment.
+	Title string `json:"title"`
+
+	// Severity ranks the finding from P0 to P3 and helps determine whether it blocks approval.
+	Severity severity `json:"severity"`
+
+	// Trigger describes the conditions that expose the problem.
+	Trigger string `json:"trigger"`
+
+	// Impact explains the consequences when those conditions occur.
+	Impact string `json:"impact"`
+
+	// Fix suggests how to address the problem.
+	Fix string `json:"fix"`
+
+	// Path must match GitHub's changed filename for inline placement.
+	Path string `json:"path"`
+
+	// ID links an earlier finding or holds the identifier assigned to a new blocker.
+	ID string `json:"previous_id,omitempty"`
+
+	// Side selects the base (LEFT) or head (RIGHT) version of the diff.
+	Side github.DiffSide `json:"side"`
+
+	// Line gives the one-based location on the selected side.
+	Line int `json:"line"`
+
+	// ReviewID links a carried blocker to its original review and comes from authenticated history.
+	ReviewID int64 `json:"-"`
 }
 
 // canPlaceInline reports whether the finding's location is present on the requested side of GitHub's patch.

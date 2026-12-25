@@ -9,8 +9,11 @@ import (
 
 // Range optionally selects inclusive one-based source lines; zero reads the whole file.
 type Range struct {
+	// StartLine is the first one-based line to include. Set both bounds to zero for the whole file.
 	StartLine int `json:"start_line"`
-	EndLine   int `json:"end_line"`
+
+	// EndLine is the last line to include and must be at least StartLine.
+	EndLine int `json:"end_line"`
 }
 
 // Validate rejects partial or reversed line bounds before source reads.

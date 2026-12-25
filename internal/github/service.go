@@ -239,7 +239,10 @@ func NewService(params ServiceParams) Service {
 }
 
 type service struct {
+	// Access reads files at pinned revisions and reuses cached source when configured.
 	source.Access
+
+	// Service manages native PR reviews and their comment threads.
 	*review.Service
 	config *Config
 	client *api.Client

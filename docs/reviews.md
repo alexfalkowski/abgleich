@@ -50,8 +50,8 @@ With [code reviews configured](configuration.md#-code-review-settings), post `/a
 request a review of an open, non-draft PR with both branches in the target
 repository. Fork requests are rejected without AI inference.
 A new, unedited human comment from a current writer or administrator authorizes
-sharing PR metadata, patches, whole changed-file text, and relevant repository
-source with OpenAI, including private source in the reviewed repository. Submodule
+sharing PR metadata, patches, and requested files with OpenAI, including
+private source in the reviewed repository. Submodule
 source access is limited to public targets described under
 [source access](configuration.md#-review-source-access).
 No topic, auto-merge setting, label, or removal of `hold` is needed.
@@ -70,7 +70,14 @@ With the default two-minute job, that is at most one minute. Increase the featur
 `timeout` for deeper reviews; individual HTTP timeouts remain independent. Source is untrusted data; the model receives read-only
 source tools without GitHub credentials. Each attempt uses one conversation bounded
 by its deadline, with no response storage or review-specific output-token cap.
-Large changes can exceed provider context limits or worker deadlines.
+Code, security, and test reviews start with every available patch. Reviewers
+check repetitive edits for exceptions before grouping equivalent changes.
+They trace distinct behavior changes from a supported caller to the outcome,
+requesting complete files when the patch omits relevant code. For intentional
+breaking changes, they check whether the documented migration works. They
+also check boundary cases and alternate paths before concluding the review.
+This saves space on large PRs but can add provider calls. Large patches or
+tool results can still exceed provider context limits or worker deadlines.
 Reviews focus on the PR's changes and related source in the reviewed repository,
 with verified Go modules, Ruby gems, and Go language references available through the
 [source tools](configuration.md#-review-source-access). Those tools also inspect
@@ -163,7 +170,9 @@ Indented model examples remain plain text instead of forming Markdown code block
 Review text is published without credential redaction.
 Details identify the request, head/base SHAs, model, and actual token
 usage, or unavailable usage; no dollar costs are estimated. Missing patches are
-disclosed, along with the source actually inspected and any unavailable reads.
+disclosed, along with unavailable reads. **Inspected source** lists text
+supplied through lookups. A file checked by the worker and reviewed only
+through its patch does not appear in that list.
 Citations are not verified, and code/tests are not executed. Findings may be incorrect
 or incomplete. An approval indicates the review reported no blocking findings in
 its stated scope.
@@ -275,8 +284,7 @@ With [security reviews configured](configuration.md#-security-review-settings), 
 to request a focused security review, including in private repositories. Both
 branches must belong to the target repository; fork requests are rejected without
 AI inference. A new, unedited human comment from a current writer or administrator
-consents to sharing PR metadata, patches, whole changed files, and relevant
-repository source with OpenAI.
+consents to sharing PR metadata, patches, and requested files with OpenAI.
 Approve provider data handling and billing before enabling it. The PR must be open
 and non-draft; topics, labels, `hold`, and auto-merge settings do not gate review.
 
@@ -326,8 +334,8 @@ for the same revision. See [security-review recovery](operations.md#-security-re
 With [test reviews configured](configuration.md#-test-review-settings), post
 `/ab review test` to assess whether a PR's tests protect changed behavior.
 `/ab review` includes it when enabled. A new, unedited human comment from a current
-writer or administrator consents to sharing PR metadata, patches, complete changed
-files, and relevant repository source, including private source, with the selected
+writer or administrator consents to sharing PR metadata, patches, and requested
+files, including private source, with the selected
 AI provider. The PR must be open and non-draft with both branches in the target
 repository; forks are rejected. Topics, labels, `hold`, and auto-merge settings do
 not gate review.

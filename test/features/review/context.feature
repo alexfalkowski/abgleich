@@ -1,6 +1,6 @@
 @manual @commands @codereview
-Feature: Collect complete changed-file review context
-  Reviews receive all available patches and changed-file text at the reviewed head or base revision.
+Feature: Start reviews with all available patches
+  Reviewers can request complete files at the reviewed head or base revision.
 
   Scenario Outline: Review every change in a large contribution
     Given AI code reviews are configured for this repository
@@ -79,14 +79,15 @@ Feature: Collect complete changed-file review context
     Then code review collection should fail before sharing source
 
   @review-results
-  Scenario: Inspect deleted source at the reviewed base
+  Scenario: Inspect deleted source without revealing unrelated paths at the reviewed base
     Given repository source and public Go dependencies are available for review
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the contribution contains "a deleted source file"
+    And the reviewer needs "deleted files"
     When a maintainer with "write" access comments "/ab review code"
-    Then the code review should explain the related implementation
-    And the reviewer should receive complete files at the reviewed revisions
-    And deleted source should be read from the reviewed base revision
+    Then the code review decision should be "APPROVED"
+    And the reviewer should receive only deleted files from the reviewed base
+    And the reviewer should receive the same scope notice for unrelated and nonexistent base paths
 
   @review-results
   Scenario: Identify an excluded deleted binary at the base revision

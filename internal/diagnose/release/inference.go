@@ -39,7 +39,10 @@ func (c *Command) assess(ctx context.Context, task *releaseTask, report releaseR
 }
 
 type assessment struct {
-	Summary  string `json:"summary"`
+	// Summary explains what the deployment and log evidence show about the release.
+	Summary string `json:"summary"`
+
+	// NextStep recommends a follow-up action. Both fields are required to publish the assessment.
 	NextStep string `json:"next_step"`
 }
 

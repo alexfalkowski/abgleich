@@ -2,6 +2,7 @@
 
 module Abgleich
   class OpenAIService
+    DELETED_FILE_LOOKUPS = [['.'], %w[main.go helpers helpers/guard.go missing.go]].freeze
     SUBMODULE_SOURCE_PATHS = {
       'review source a submodule directory' => '.', 'review source a nested submodule' => 'nested/private.go',
       'review source an invalid submodule path' => '../private'
@@ -102,7 +103,7 @@ module Abgleich
         [['read_go_dependency', { manifest: 'go.mod', module: 'example.com/library', path: 'query.go', start_line: 3, end_line: 2 }]]
       when 'review source an empty excerpt'
         [['read_go_dependency', { manifest: 'go.mod', module: 'example.com/library', path: 'query.go', start_line: 100, end_line: 110 }]]
-      when 'review source a batch of related files' then [['read_sources', { paths: %w[helpers/guard.go go.mod] }]]
+      when 'review source a batch of related files' then [['read_sources', { paths: %w[worker.go helpers/guard.go go.mod] }]]
       when 'review source a batch with an invalid path' then [['read_sources', { paths: %w[helpers/guard.go ../keys/private go.mod] }]]
       when 'review source a malformed batch' then [['read_sources', { paths: 'helpers/guard.go' }]]
       else dependency_source_calls(mode)
@@ -124,6 +125,7 @@ module Abgleich
 
     def related_source_calls(mode)
       return [['read_sources', { paths: ['.'] }]] if mode == 'review source the repository root'
+      return DELETED_FILE_LOOKUPS.map { |paths| ['read_base_sources', { paths: }] } if mode == 'review source deleted files'
 
       manifest = mode == 'review source a nested Go module' ? 'tools/app/go.mod' : 'go.mod'
       if mode.end_with?('excerpts')

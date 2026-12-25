@@ -65,7 +65,10 @@ func secondaryError(response *http.Response) error {
 }
 
 type replayBody struct {
+	// Reader replays the bytes inspected for rate limits before reading the rest of the response.
 	io.Reader
+
+	// Closer releases the original response body even if the caller stops reading early.
 	io.Closer
 }
 

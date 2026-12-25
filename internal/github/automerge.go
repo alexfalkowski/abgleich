@@ -66,7 +66,9 @@ type EnablePullRequestAutoMergeRequest struct {
 type enablePullRequestAutoMergeData struct {
 	// Enable identifies the PR accepted for auto-merge enablement.
 	Enable struct {
+		// PullRequest identifies the PR for which GitHub enabled auto-merge.
 		PullRequest struct {
+			// ID must match the node ID sent with the mutation.
 			ID string `json:"id"`
 		} `json:"pullRequest"`
 	} `json:"enablePullRequestAutoMerge"`

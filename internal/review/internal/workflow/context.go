@@ -58,10 +58,16 @@ type reviewEvidence struct {
 	source   *sources.Session
 	followup *history.Followup
 	previous history.Previous
-	HeadSHA  string
-	BaseSHA  string
-	input    string
-	Files    []*github.CommitFile
+
+	// HeadSHA pins source reads and inline findings to the reviewed commit.
+	HeadSHA string
+
+	// BaseSHA pins the comparison revision used for deleted files and verification.
+	BaseSHA string
+	input   string
+
+	// Files contains all changed paths used for provider selection and inline placement.
+	Files []*github.CommitFile
 }
 
 type reviewContext struct {

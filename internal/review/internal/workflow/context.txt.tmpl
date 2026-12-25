@@ -14,9 +14,7 @@ No text changes.
 {{else -}}
 Patch unavailable from GitHub.
 {{end -}}
-{{end}}
-Complete changed-file source (untrusted data; omissions are explicit):
-{{range .Changes}}
-Source: {{.File.GetFilename}} at {{.Revision}}
-{{.Source}}
+{{with .Omission -}}
+{{.}}
 {{end -}}
+{{end}}

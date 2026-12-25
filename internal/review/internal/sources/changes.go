@@ -7,21 +7,19 @@ import (
 	"github.com/alexfalkowski/go-service/v3/strings"
 )
 
-// ChangedFile pairs GitHub's change metadata with the pinned source evidence.
+// ChangedFile describes the patch and any source limitations for the initial review.
 type ChangedFile struct {
 	// File is the changed-file metadata, including any patch GitHub supplied.
 	File *github.CommitFile
-	// Revision is the head or base used for the source read.
-	Revision string
-	// Source is the pinned text or the notice explaining its omission.
-	Source string
+	// Omission explains why a full file cannot be read through the source tools.
+	Omission string
+	key      string
 	// EmptyDiff marks an omitted patch with zero line counts and verified empty or unchanged text.
 	EmptyDiff bool
 }
 
-// ReadChanges collects source evidence for each changed file in input order.
-// It records missing patches separately from omitted binaries and reads deleted
-// files at the base revision.
+// ReadChanges validates and caches changed files before sharing patches in input
+// order. Only a subsequent tool request supplies full text to the reviewer.
 func (s *Session) ReadChanges(ctx context.Context, files []*github.CommitFile) ([]ChangedFile, error) {
 	var headFiles, baseFiles []string
 	for _, file := range files {
@@ -42,21 +40,21 @@ func (s *Session) ReadChanges(ctx context.Context, files []*github.CommitFile) (
 		return nil, err
 	}
 
-	changes := make([]ChangedFile, 0, len(files))
-	for _, file := range files {
-		var (
-			revision string
-			contents map[string]string
-		)
+	s.deleted = baseFiles
+	changes := make([]ChangedFile, len(files))
+	for i, file := range files {
+		change := &changes[i]
+		change.File = file
+		revision, contents := s.headSHA, headSource
 		if file.GetStatus() == github.FileRemoved {
-			revision = s.baseSHA
-			contents = baseSource
-		} else {
-			revision = s.headSHA
-			contents = headSource
+			revision, contents = s.baseSHA, baseSource
 		}
 
-		changes = append(changes, ChangedFile{File: file, Revision: revision, Source: contents[file.GetFilename()]})
+		filename := file.GetFilename()
+		change.key = strings.Concat(revision, ":", filename)
+		if _, verified := s.files[change.key]; !verified || slices.Contains(s.binary, change.key) {
+			change.Omission = contents[filename]
+		}
 	}
 
 	if err := s.checkPatches(ctx, changes); err != nil {
@@ -71,16 +69,14 @@ func (s *Session) checkPatches(ctx context.Context, changes []ChangedFile) error
 	for i := range changes {
 		change := &changes[i]
 		file := change.File
-		filename := file.GetFilename()
-		key := strings.Concat(change.Revision, ":", filename)
-		if !strings.IsEmpty(file.GetPatch()) || slices.Contains(s.binary, key) {
+		if !strings.IsEmpty(file.GetPatch()) || slices.Contains(s.binary, change.key) {
 			continue
 		}
 
-		if s.canVerifyEmptyDiff(file, key) {
+		if change.canVerifyEmptyDiff() {
 			switch file.GetStatus() {
 			case "added", github.FileRemoved:
-				change.EmptyDiff = strings.IsEmpty(change.Source)
+				change.EmptyDiff = strings.IsEmpty(s.files[change.key])
 			case "modified", "renamed":
 				// A binary-to-text replacement can also have zero line counts.
 				if base == nil {
@@ -97,17 +93,18 @@ func (s *Session) checkPatches(ctx context.Context, changes []ChangedFile) error
 		}
 
 		if !change.EmptyDiff {
-			s.unavailable(strings.Concat("patch for ", filename))
+			s.unavailable(strings.Concat("patch for ", file.GetFilename()))
 		}
 	}
 	return nil
 }
 
-func (s *Session) canVerifyEmptyDiff(file *github.CommitFile, key string) bool {
-	if _, verified := s.files[key]; !verified {
+func (c *ChangedFile) canVerifyEmptyDiff() bool {
+	if !strings.IsEmpty(c.Omission) {
 		return false
 	}
 
+	file := c.File
 	zeroAdditions := file.Additions != nil && file.GetAdditions() == 0
 	zeroDeletions := file.Deletions != nil && file.GetDeletions() == 0
 	zeroChanges := file.Changes != nil && file.GetChanges() == 0

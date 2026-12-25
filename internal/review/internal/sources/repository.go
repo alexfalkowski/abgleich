@@ -33,7 +33,6 @@ func (s *Session) repositoryFiles(ctx context.Context, revision string, filename
 		filename := file.GetPath()
 		key := revision + ":" + filename
 		if content, ok := current[filename]; ok {
-			s.inspected = append(s.inspected, key)
 			s.files[key] = content
 			contents[filename] = content
 			continue

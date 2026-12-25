@@ -6,6 +6,7 @@ import (
 )
 
 type loggingService struct {
+	// Service performs the GitHub actions whose outcomes are logged.
 	Service
 	logger *logger.Logger
 }

@@ -9,8 +9,8 @@ import (
 	"github.com/alexfalkowski/go-service/v3/strings"
 )
 
-func (s *Session) submodulePath(filename string, side sourceSide) (submoduleRequest, bool) {
-	atHead := side == headSide
+func (s *Session) submodulePath(filename string, scope readScope) (submoduleRequest, bool) {
+	atHead := scope == allHeadFiles
 	validPath := io.ValidPath(filename) && !strings.Contains(filename, "\\")
 	if !atHead || !validPath {
 		return submoduleRequest{}, false

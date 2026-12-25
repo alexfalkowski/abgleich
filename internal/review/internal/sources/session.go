@@ -26,6 +26,7 @@ type Session struct {
 	trees      map[string][]*github.TreeEntry
 	headSHA    string
 	baseSHA    string
+	deleted    []string
 	missing    []string
 	external   []string
 	inspected  []string

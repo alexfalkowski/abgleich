@@ -15,7 +15,10 @@ const manifestPath = "area/apps/apps.hjson"
 var errAmbiguousTarget = errors.New("release: target could not be determined")
 
 type releaseTarget struct {
+	// Service names the single application whose version changed in the merge.
 	Service string
+
+	// Version selects logs for the version recorded at the merge commit.
 	Version string
 }
 
@@ -106,11 +109,15 @@ func compareReleaseVersions(priorApps, currentApps map[string]string) (releaseTa
 }
 
 type manifestApplication struct {
-	Name    string `json:"name"`
+	// Name matches the application across the merge and its first parent.
+	Name string `json:"name"`
+
+	// Version records the release selected for this application in the manifest.
 	Version string `json:"version"`
 }
 
 type applicationManifest struct {
+	// Applications lists the workloads whose versions are compared to identify the release.
 	Applications []manifestApplication `json:"applications"`
 }
 
