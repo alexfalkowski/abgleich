@@ -6,8 +6,8 @@ import (
 	"maps"
 
 	"github.com/alexfalkowski/abgleich/internal/review/internal/history"
-	"github.com/alexfalkowski/go-service/v3/slices"
-	"github.com/alexfalkowski/go-service/v3/strings"
+	"github.com/alexfalkowski/go-service/v4/slices"
+	"github.com/alexfalkowski/go-service/v4/strings"
 )
 
 func (i Input) snapshot(findings []reviewFinding, references map[string]history.Reference, unverified []string) *history.Snapshot {

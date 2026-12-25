@@ -2,7 +2,7 @@ package github
 
 import (
 	"github.com/alexfalkowski/abgleich/internal/github/internal/review"
-	"github.com/alexfalkowski/go-service/v3/strings"
+	"github.com/alexfalkowski/go-service/v4/strings"
 )
 
 // ReviewEvent aliases [review.Event].

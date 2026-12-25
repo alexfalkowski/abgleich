@@ -1,14 +1,14 @@
 package github
 
 import (
-	"github.com/alexfalkowski/go-service/v3/context"
-	"github.com/alexfalkowski/go-service/v3/encoding/codec"
-	"github.com/alexfalkowski/go-service/v3/encoding/json"
-	"github.com/alexfalkowski/go-service/v3/errors"
-	"github.com/alexfalkowski/go-service/v3/net/http"
-	"github.com/alexfalkowski/go-service/v3/net/http/body"
-	"github.com/alexfalkowski/go-service/v3/net/url"
-	"github.com/alexfalkowski/go-service/v3/strings"
+	"github.com/alexfalkowski/go-service/v4/context"
+	"github.com/alexfalkowski/go-service/v4/encoding/codec"
+	"github.com/alexfalkowski/go-service/v4/encoding/json"
+	"github.com/alexfalkowski/go-service/v4/errors"
+	"github.com/alexfalkowski/go-service/v4/net/http"
+	"github.com/alexfalkowski/go-service/v4/net/http/body"
+	"github.com/alexfalkowski/go-service/v4/net/url"
+	"github.com/alexfalkowski/go-service/v4/strings"
 	"github.com/google/go-github/v93/github"
 )
 

@@ -58,6 +58,5 @@ diagnose:
         # Distinguish Einblick from the other localhost clients in Prometheus.
         endpoint: http://127.0.0.1:11001/einblick/
         token:
-          kind: opaque
           opaque:
             bearer: file:secrets/github-webhook-empty-secret

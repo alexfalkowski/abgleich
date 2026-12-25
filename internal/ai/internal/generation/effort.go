@@ -1,6 +1,6 @@
 package generation
 
-import "github.com/alexfalkowski/go-service/v3/strings"
+import "github.com/alexfalkowski/go-service/v4/strings"
 
 // Effort selects provider effort; the zero value preserves the model default.
 type Effort string

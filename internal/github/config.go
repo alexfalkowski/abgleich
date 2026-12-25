@@ -1,8 +1,8 @@
 package github
 
 import (
-	"github.com/alexfalkowski/go-service/v3/config/client"
-	"github.com/alexfalkowski/go-service/v3/time"
+	"github.com/alexfalkowski/go-service/v4/config/client"
+	"github.com/alexfalkowski/go-service/v4/time"
 )
 
 const defaultWebhookTimeout = 5 * time.Second

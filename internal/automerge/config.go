@@ -1,6 +1,6 @@
 package automerge
 
-import "github.com/alexfalkowski/go-service/v3/strings"
+import "github.com/alexfalkowski/go-service/v4/strings"
 
 // Config controls Dependabot enrollment and the final CI signal for event rebasing.
 // CompletionCheck is an exact commit-status context or check-run name; an empty

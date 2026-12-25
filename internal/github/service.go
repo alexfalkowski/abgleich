@@ -4,10 +4,10 @@ import (
 	"github.com/alexfalkowski/abgleich/internal/github/internal/api"
 	"github.com/alexfalkowski/abgleich/internal/github/internal/review"
 	"github.com/alexfalkowski/abgleich/internal/github/internal/source"
-	"github.com/alexfalkowski/go-service/v3/cache"
-	"github.com/alexfalkowski/go-service/v3/cache/config"
-	"github.com/alexfalkowski/go-service/v3/context"
-	"github.com/alexfalkowski/go-service/v3/telemetry/logger"
+	"github.com/alexfalkowski/go-service/v4/cache"
+	"github.com/alexfalkowski/go-service/v4/cache/config"
+	"github.com/alexfalkowski/go-service/v4/context"
+	"github.com/alexfalkowski/go-service/v4/telemetry/logger"
 	"github.com/alexfalkowski/go-signal/v2"
 )
 

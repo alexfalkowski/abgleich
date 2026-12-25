@@ -4,8 +4,8 @@ import (
 	_ "embed"
 
 	"github.com/alexfalkowski/abgleich/internal/github"
-	"github.com/alexfalkowski/go-service/v3/context"
-	"github.com/alexfalkowski/go-service/v3/errors"
+	"github.com/alexfalkowski/go-service/v4/context"
+	"github.com/alexfalkowski/go-service/v4/errors"
 )
 
 // ErrWriteAccessRequired indicates the event actor lacks repository write access.

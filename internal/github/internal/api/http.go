@@ -2,13 +2,13 @@ package api
 
 import (
 	"github.com/alexfalkowski/abgleich/internal/github/internal/ratelimit"
-	"github.com/alexfalkowski/go-service/v3/config/client"
-	"github.com/alexfalkowski/go-service/v3/crypto/tls"
-	"github.com/alexfalkowski/go-service/v3/meta"
-	"github.com/alexfalkowski/go-service/v3/net/http"
-	transporthttp "github.com/alexfalkowski/go-service/v3/transport/http"
-	"github.com/alexfalkowski/go-service/v3/transport/http/breaker"
-	"github.com/alexfalkowski/go-service/v3/transport/http/retry"
+	"github.com/alexfalkowski/go-service/v4/config/client"
+	"github.com/alexfalkowski/go-service/v4/crypto/tls"
+	"github.com/alexfalkowski/go-service/v4/meta"
+	"github.com/alexfalkowski/go-service/v4/net/http"
+	transporthttp "github.com/alexfalkowski/go-service/v4/transport/http"
+	"github.com/alexfalkowski/go-service/v4/transport/http/breaker"
+	"github.com/alexfalkowski/go-service/v4/transport/http/retry"
 )
 
 func newHTTPClient(params ClientParams) (*http.Client, *ratelimit.Throttle, error) {

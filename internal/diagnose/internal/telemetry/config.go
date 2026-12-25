@@ -1,6 +1,6 @@
 package telemetry
 
-import "github.com/alexfalkowski/go-service/v3/config/client"
+import "github.com/alexfalkowski/go-service/v4/config/client"
 
 // Config opts in to reading Einblick. Omission disables telemetry.
 type Config struct {
