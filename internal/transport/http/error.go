@@ -4,9 +4,9 @@ import (
 	"github.com/alexfalkowski/abgleich/internal/commands"
 	"github.com/alexfalkowski/abgleich/internal/github"
 	"github.com/alexfalkowski/abgleich/internal/pr"
-	"github.com/alexfalkowski/go-service/v3/errors"
-	"github.com/alexfalkowski/go-service/v3/net/http"
-	"github.com/alexfalkowski/go-service/v3/net/http/status"
+	"github.com/alexfalkowski/go-service/v4/errors"
+	"github.com/alexfalkowski/go-service/v4/net/http"
+	"github.com/alexfalkowski/go-service/v4/net/http/status"
 )
 
 func (h *Handler) error(err error) error {

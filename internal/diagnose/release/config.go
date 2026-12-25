@@ -4,7 +4,7 @@ import (
 	"github.com/alexfalkowski/abgleich/internal/ai"
 	"github.com/alexfalkowski/abgleich/internal/diagnose/internal/telemetry"
 	"github.com/alexfalkowski/abgleich/internal/scheduler"
-	"github.com/alexfalkowski/go-service/v3/time"
+	"github.com/alexfalkowski/go-service/v4/time"
 )
 
 const (

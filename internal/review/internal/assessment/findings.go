@@ -2,9 +2,9 @@ package assessment
 
 import (
 	"github.com/alexfalkowski/abgleich/internal/github"
-	"github.com/alexfalkowski/go-service/v3/encoding/json"
-	"github.com/alexfalkowski/go-service/v3/errors"
-	"github.com/alexfalkowski/go-service/v3/strings"
+	"github.com/alexfalkowski/go-service/v4/encoding/json"
+	"github.com/alexfalkowski/go-service/v4/errors"
+	"github.com/alexfalkowski/go-service/v4/strings"
 	"github.com/bluekeyes/go-gitdiff/gitdiff"
 )
 

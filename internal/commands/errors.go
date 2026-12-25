@@ -1,6 +1,6 @@
 package commands
 
-import "github.com/alexfalkowski/go-service/v3/errors"
+import "github.com/alexfalkowski/go-service/v4/errors"
 
 // ErrRegistered rejects duplicate command names during registration.
 var ErrRegistered = errors.New("commands: command already registered")

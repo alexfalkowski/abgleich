@@ -2,10 +2,10 @@ package api
 
 import (
 	"github.com/alexfalkowski/abgleich/internal/github/internal/ratelimit"
-	"github.com/alexfalkowski/go-service/v3/context"
-	"github.com/alexfalkowski/go-service/v3/net/http"
-	"github.com/alexfalkowski/go-service/v3/net/http/body"
-	"github.com/alexfalkowski/go-service/v3/strings"
+	"github.com/alexfalkowski/go-service/v4/context"
+	"github.com/alexfalkowski/go-service/v4/net/http"
+	"github.com/alexfalkowski/go-service/v4/net/http/body"
+	"github.com/alexfalkowski/go-service/v4/strings"
 	"github.com/alexfalkowski/go-sync"
 	"github.com/bradleyfalzon/ghinstallation/v2"
 )

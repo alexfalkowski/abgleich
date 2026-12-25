@@ -2,7 +2,7 @@ package strategy
 
 import (
 	"github.com/alexfalkowski/abgleich/internal/github"
-	"github.com/alexfalkowski/go-service/v3/context"
+	"github.com/alexfalkowski/go-service/v4/context"
 )
 
 // EligibleRepository applies the repository opt-in shared by reconciliation and commands.

@@ -1,6 +1,6 @@
 package provider
 
-import "github.com/alexfalkowski/go-service/v3/config/client"
+import "github.com/alexfalkowski/go-service/v4/config/client"
 
 // Config owns trusted, credential-free HTTP clients for shared review source access.
 // Go and Ruby dependencies are selected from reviewed manifests and verified

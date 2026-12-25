@@ -5,7 +5,7 @@ import (
 
 	"github.com/alexfalkowski/abgleich/internal/review/internal/history"
 	"github.com/alexfalkowski/abgleich/internal/review/internal/sources/provider"
-	"github.com/alexfalkowski/go-service/v3/strings"
+	"github.com/alexfalkowski/go-service/v4/strings"
 )
 
 //go:embed prompts/common.txt

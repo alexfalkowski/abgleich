@@ -4,20 +4,21 @@ import (
 	"fmt"
 
 	v1 "github.com/alexfalkowski/abgleich/internal/diagnose/internal/einblick/v1"
-	"github.com/alexfalkowski/go-service/v3/context"
-	"github.com/alexfalkowski/go-service/v3/errors"
-	"github.com/alexfalkowski/go-service/v3/id"
-	"github.com/alexfalkowski/go-service/v3/net/http"
-	"github.com/alexfalkowski/go-service/v3/net/http/content"
-	"github.com/alexfalkowski/go-service/v3/net/http/media"
-	"github.com/alexfalkowski/go-service/v3/net/http/rpc"
-	"github.com/alexfalkowski/go-service/v3/net/http/status"
-	"github.com/alexfalkowski/go-service/v3/net/url"
-	"github.com/alexfalkowski/go-service/v3/os"
-	"github.com/alexfalkowski/go-service/v3/strings"
-	"github.com/alexfalkowski/go-service/v3/token"
-	transporthttp "github.com/alexfalkowski/go-service/v3/transport/http"
-	"github.com/alexfalkowski/go-service/v3/transport/http/breaker"
+	"github.com/alexfalkowski/go-service/v4/context"
+	"github.com/alexfalkowski/go-service/v4/errors"
+	"github.com/alexfalkowski/go-service/v4/id"
+	"github.com/alexfalkowski/go-service/v4/net/http"
+	"github.com/alexfalkowski/go-service/v4/net/http/content"
+	"github.com/alexfalkowski/go-service/v4/net/http/media"
+	"github.com/alexfalkowski/go-service/v4/net/http/rpc"
+	"github.com/alexfalkowski/go-service/v4/net/http/status"
+	"github.com/alexfalkowski/go-service/v4/net/url"
+	"github.com/alexfalkowski/go-service/v4/os"
+	"github.com/alexfalkowski/go-service/v4/strings"
+	"github.com/alexfalkowski/go-service/v4/transport/auth"
+	transporthttp "github.com/alexfalkowski/go-service/v4/transport/http"
+	"github.com/alexfalkowski/go-service/v4/transport/http/breaker"
+	"github.com/alexfalkowski/go-service/v4/transport/token"
 	"github.com/alexfalkowski/go-signal/v2"
 )
 
@@ -60,15 +61,15 @@ func NewClient(params ClientParams) (*Client, error) {
 		return nil, errors.Prefix("telemetry: Einblick endpoint", err)
 	}
 
-	auth := cfg.Token
-	if auth == nil || auth.Kind != "opaque" || auth.Opaque == nil {
+	credentials := cfg.Token
+	if credentials == nil || credentials.Opaque == nil {
 		return nil, errors.New("telemetry: Einblick requires an opaque bearer token")
 	}
-	if _, err := auth.Opaque.GetBearer(params.FS); err != nil {
+	if _, err := credentials.Opaque.GetBearer(params.FS); err != nil {
 		return nil, errors.New("telemetry: Einblick bearer token unavailable or invalid")
 	}
 
-	generator := token.NewToken(auth, token.Opaque, params.FS, params.ID, strings.Empty)
+	generator := token.NewToken(credentials, auth.Opaque, params.FS, params.ID, strings.Empty)
 	connection, err := transporthttp.NewClient(
 		transporthttp.WithClientLifecycle(params.Lifecycle),
 		transporthttp.WithClientFS(params.FS),

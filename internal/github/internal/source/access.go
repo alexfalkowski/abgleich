@@ -2,9 +2,9 @@ package source
 
 import (
 	"github.com/alexfalkowski/abgleich/internal/github/internal/api"
-	"github.com/alexfalkowski/go-service/v3/cache"
-	"github.com/alexfalkowski/go-service/v3/cache/config"
-	"github.com/alexfalkowski/go-service/v3/context"
+	"github.com/alexfalkowski/go-service/v4/cache"
+	"github.com/alexfalkowski/go-service/v4/cache/config"
+	"github.com/alexfalkowski/go-service/v4/context"
 	"github.com/google/go-github/v93/github"
 )
 

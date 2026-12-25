@@ -4,7 +4,7 @@ import (
 	"github.com/alexfalkowski/abgleich/internal/diagnose/internal/circleci"
 	"github.com/alexfalkowski/abgleich/internal/diagnose/internal/pulumi"
 	"github.com/alexfalkowski/abgleich/internal/github"
-	"github.com/alexfalkowski/go-service/v3/context"
+	"github.com/alexfalkowski/go-service/v4/context"
 )
 
 const deploymentJob = "apps_update"

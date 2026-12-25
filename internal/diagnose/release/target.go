@@ -2,11 +2,11 @@ package release
 
 import (
 	"github.com/alexfalkowski/abgleich/internal/github"
-	"github.com/alexfalkowski/go-service/v3/context"
-	"github.com/alexfalkowski/go-service/v3/encoding/codec"
-	"github.com/alexfalkowski/go-service/v3/encoding/hjson"
-	"github.com/alexfalkowski/go-service/v3/errors"
-	"github.com/alexfalkowski/go-service/v3/strings"
+	"github.com/alexfalkowski/go-service/v4/context"
+	"github.com/alexfalkowski/go-service/v4/encoding/codec"
+	"github.com/alexfalkowski/go-service/v4/encoding/hjson"
+	"github.com/alexfalkowski/go-service/v4/errors"
+	"github.com/alexfalkowski/go-service/v4/strings"
 	"golang.org/x/mod/semver"
 )
 

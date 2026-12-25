@@ -3,8 +3,8 @@ package generation
 import (
 	"fmt"
 
-	"github.com/alexfalkowski/go-service/v3/strings"
-	"github.com/alexfalkowski/go-service/v3/time"
+	"github.com/alexfalkowski/go-service/v4/strings"
+	"github.com/alexfalkowski/go-service/v4/time"
 )
 
 // ErrorCode covers HTTP errors, failed responses, and incomplete-response reasons.

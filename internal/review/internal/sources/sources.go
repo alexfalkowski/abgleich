@@ -4,7 +4,7 @@ import (
 	"cmp"
 
 	"github.com/alexfalkowski/abgleich/internal/review/internal/sources/provider"
-	"github.com/alexfalkowski/go-service/v3/slices"
+	"github.com/alexfalkowski/go-service/v4/slices"
 	"github.com/alexfalkowski/go-signal/v2"
 )
 
