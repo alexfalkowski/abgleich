@@ -209,11 +209,7 @@ names, unsupported kinds, and missing or empty credentials prevent startup.
 Set `ai.providers.<name>.client.endpoint` to a trusted API endpoint. It receives
 the configured key and authorized source. Requests stay on the selected connection.
 
-**Migration:** Replace `ai.provider`, `ai.openai`, and `ai.client` with named
-connections as above. Put existing client settings under the connection's `client`
-block. Add `provider` to every enabled `summarise`, `review.code`, and `review.security`
-block, and rename `reasoning_effort` to `effort`. The old keys are unsupported;
-update the configuration and restart the worker.
+**Migration** — Replace `ai.provider`, `ai.openai`, and `ai.client` with named connections as shown above. Move existing client settings into each connection’s `client` block. Set `provider` for each enabled summary and review feature. Rename `reasoning_effort` to `effort` and restart the worker. The old keys are unsupported.
 
 ## 📝 Summary settings
 
@@ -369,6 +365,23 @@ reviews, and summaries. Configured test reviews require a usable AI provider or
 startup fails. Read the [scope and source-sharing safeguards](reviews.md#-ai-test-reviews)
 and [evaluation guidance](development.md#-test-review-evaluation) before enabling.
 
+## 📖 Documentation review settings
+
+Configure [comment webhooks](#-comment-webhooks) and an [AI connection](#-ai-connections). Add the following `doc` block to the same `review` mapping as the [three required source endpoints](#-review-source-access). Choose a model your provider supports.
+
+```yaml
+review:
+  doc:
+    provider: openai
+    model: gpt-6-astra
+```
+
+The worker requires a valid `provider` and `model` at startup. Omit `review.doc` to disable the command and its job.
+
+The documentation review job defaults to four minutes so the model has time to check guides and callers on larger PRs. The conversation can use half the remaining job time, up to two minutes with this default. You can set `effort`, `interval` and `timeout` independently of other reviews.
+
+Once enabled, `/ab review` includes a separate documentation review even when the PR changes only code. This can increase model usage and cost. Read [what the reviewer receives](reviews.md#-ai-documentation-reviews) and [how to evaluate it](development.md#-documentation-review-evaluation) before enabling it.
+
 ## ⬆️ Upgrade review commands and configuration
 
 Update saved commands and integrations that post review requests.
@@ -386,7 +399,7 @@ in your configuration. Keep its `provider`, `model`, `effort`, `interval`, and
 `timeout` settings. The worker rejects the old key at startup. If you omit the
 block, the worker disables security reviews.
 
-Update monitoring filters to use `code`, `security`, and `test` for review jobs
+Update monitoring filters to use `code`, `security`, `test`, and `doc` for review jobs
 and AI generation tasks. The worker uses these same names to identify review
 results and manage outdated threads. A fresh request starts a new assessment
 when the only results are from before the upgrade. Manage outdated threads from
@@ -696,6 +709,11 @@ scheduler:
 | `review.test.effort` | Provider default | Optional model-supported reasoning effort. |
 | `review.test.interval` | `30s` | Time between scheduled thread maintenance and recovery runs; manual requests wake the job immediately. |
 | `review.test.timeout` | `2m` | Deadline for a complete test-review job run. |
+| `review.doc.provider` | None | Required named AI connection for documentation reviews. |
+| `review.doc.model` | None | Required model for documentation reviews. |
+| `review.doc.effort` | Provider default | Optional reasoning effort supported by the model. |
+| `review.doc.interval` | `30s` | Time between thread maintenance and recovery runs. Manual requests wake the job immediately. |
+| `review.doc.timeout` | `4m` | Deadline for a complete documentation review job run. |
 | `review.module_proxy.endpoint` | None | Required trusted Go module source endpoint when `review` is configured. |
 | `review.go_docs.endpoint` | None | Required trusted Go release-note endpoint when `review` is configured. |
 | `review.gem_registry.endpoint` | None | Required trusted RubyGems endpoint when `review` is configured. |

@@ -36,6 +36,7 @@ module Abgleich
     end
 
     def review_heading(kind)
+      kind = 'documentation' if kind == 'doc'
       "### 🤖 Abgleich #{kind} review\n"
     end
 

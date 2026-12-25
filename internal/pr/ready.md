@@ -8,6 +8,7 @@ If you have write or admin access, post a new PR comment containing only the com
 | 🔬 Code | `/ab review code` | Correctness and regressions in the proposed changes. |
 | 🛡️ Security | `/ab review security` | Security issues introduced or worsened by the changes. |
 | 🧪 Test quality | `/ab review test` | Whether tests cover changed behavior. |
+| 📖 Documentation | `/ab review doc` | Whether the docs and examples help readers use what changed. |
 
 Open the completed review in this PR's **Conversation** tab. Inline findings link to the changed lines.
 

@@ -1,17 +1,17 @@
 # frozen_string_literal: true
 
-Given(/^AI (code|security|test) reviews are configured for this repository$/) do |kind|
+Given(/^AI (code|security|test|doc) reviews are configured for this repository$/) do |kind|
   Abgleich.prepare_github_webhook
   Abgleich.github.add_repository(Abgleich::GitHubRepository::DEFAULT_REPOSITORY)
   Abgleich.github.file_mode = "#{kind} review"
   Abgleich.use_config("review_#{kind}")
 end
 
-Given(/^the AI (code|security|test) review answer has "([^"]*)"$/) do |_kind, mode|
+Given(/^the AI (code|security|test|doc) review answer has "([^"]*)"$/) do |_kind, mode|
   Abgleich.openai.mode = "review #{mode}"
 end
 
-Given(/^the (code|security|test) review configuration has "([^"]*)"$/) do |kind, problem|
+Given(/^the (code|security|test|doc) review configuration has "([^"]*)"$/) do |kind, problem|
   fixtures = {
     'no AI provider' => "review_#{kind}_missing_ai",
     'no model' => "review_#{kind}_missing_model",
@@ -26,7 +26,7 @@ Given(/^the (code|security|test) review configuration has "([^"]*)"$/) do |kind,
   Abgleich.use_config(fixtures.fetch(problem))
 end
 
-Given(/^the pull request has already received a (code|security|test) review$/) do |kind|
+Given(/^the pull request has already received a (code|security|test|doc) review$/) do |kind|
   complete_review_request(kind)
 end
 
@@ -43,7 +43,7 @@ Given(/^a (code|security) review lookalike was posted by "([^"]*)"$/) do |kind, 
   end
 end
 
-Given(/^the (code|security|test) review request loses eligibility through "([^"]*)" (\w+) review preparation$/) do |_kind, change, stage|
+Given(/^the (?:code|security|test|doc) review request loses eligibility through "([^"]*)" (\w+) review preparation$/) do |change, stage|
   if stage == 'before'
     Abgleich.github.collection_change = "review:#{change}"
   else
@@ -198,9 +198,9 @@ ensure
   Abgleich.openai.resume_responses
 end
 
-When('the maintainer asks for status during test review source collection') do
+When(/^the maintainer asks for status during (test|doc) review source collection$/) do |kind|
   Abgleich.github.with_paused_requests([:changed_files]) do
-    @comment_event = queue_review('test')
+    @comment_event = queue_review(kind)
     Abgleich.github.wait_for_paused_request(:changed_files)
     @status_body = request_review_status
   end
@@ -263,18 +263,19 @@ Then(/^the (code|security) review should show "([^"]*)" in its usage details$/) 
   expect(body).not_to include('$', 'Estimated token cost')
 end
 
-Then(/^the (code|security|test) review should identify the request and revisions( with unavailable token usage)?$/) do |kind, unavailable|
+Then(/^the (code|security|test|doc) review should identify the request and revisions( with unavailable token usage)?$/) do |kind, missing|
   body = wait_for_review(kind).fetch(:body)
   pull = Abgleich.github.pull_state('contribution')
   findings = {
     'code' => ['Worker now always returns false', 'preserve its successful result'],
     'security' => ['Untrusted query input reaches SQL execution', 'Use parameterized queries'],
+    'doc' => ['The README promises success', 'Correct the example result'],
     'test' => ['The test calls Worker without asserting its result', 'Restore the behavioral assertion']
   }.fetch(kind)
   request = "#issuecomment-#{@comment_event.fetch(:comment).fetch('id')}"
   expect(body).to include(*findings)
   expect(body).to include(pull.dig(:head, :sha), pull.dig(:base, :sha), request)
-  tokens = unavailable ? 'Unavailable.' : '100 input (0 cached, 0 cache writes), 40 output'
+  tokens = missing ? 'Unavailable.' : '100 input (0 cached, 0 cache writes), 40 output'
   expect_review_usage(body, kind, tokens)
   expect_review_scope(body)
   expect_no_automation_mutations
@@ -282,6 +283,7 @@ end
 
 Then('source and findings should remain absent from worker logs') do
   sensitive = ['func Lookup(query string)', 'Untrusted query input reaches SQL execution', 'Use parameterized queries',
+               'The README promises success', 'Correct the example result', 'Worker() always returns true',
                'func TestWorker', 'The test calls Worker without asserting its result',
                'Restore the behavioral assertion', 'func Worker() bool', 'Worker now always returns false',
                'preserve its successful result', 'nonnative-summary-key']
@@ -338,12 +340,12 @@ Then(/^(code|security) review collection should fail before sharing source$/) do
   expect(Abgleich.openai.requests).to be_empty, 'expected incomplete or misidentified source to remain unshared'
 end
 
-Then(/^no (code|security|test) review source should be shared$/) do |kind|
+Then(/^no (code|security|test|doc) review source should be shared$/) do |kind|
   expect_review_check(kind)
   expect(Abgleich.openai.requests).to be_empty, 'expected review authorization to prevent inference'
 end
 
-Then(/^the original (code|security|test) review should remain without another model call$/) do |kind|
+Then(/^the original (code|security|test|doc) review should remain without another model call$/) do |kind|
   expect_review_check(kind)
   expect(Abgleich.openai.requests.length).to eq(@completed_review_requests), 'expected the original review to prevent another model call'
   expect(Abgleich.github.review_results.map { |reply| reply[:body] }).to eq([@existing_review_body])
@@ -357,7 +359,7 @@ Then(/^the (code|security) review should escape model markup and preserve exampl
   expect(body).not_to include('www.example.com', 'https://raw.example.com', 'reviewer@example.com')
 end
 
-Then(/^no completed (code|security|test) review should be posted$/) do |kind|
+Then(/^no completed (code|security|test|doc) review should be posted$/) do |kind|
   expect_review_check(kind)
   expect(Abgleich.github.review_results.none? { |reply| reply[:body].start_with?(review_heading(kind)) }).to be(true)
 end

@@ -17,9 +17,9 @@ Each feature module registers its own named job before startup through
 Keep the scheduler independent of the feature packages.
 
 Follow the [shared Go composition conventions](../../../bin/skills/go-standards/references/conventions.md#user-facing-apis).
-When composing directly, register review commands together through
-`review.Register` so they share one publication gate. A caller supplying a
-lifecycle starts the automerge coordinator before the scheduler and stops it
+Use `review.Module` to assemble reviews. Each feature registers its own command and job. The parent `review.Register` registers only `/ab review` with the same factory, so all reviews share one publication gate. Keeping assembly in the modules avoids maintaining duplicate lists of features and source providers.
+
+A caller supplying a lifecycle starts the automerge coordinator before the scheduler and stops it
 after the scheduler.
 
 Keep tracing and outcome logging together so each run uses one sampling decision.

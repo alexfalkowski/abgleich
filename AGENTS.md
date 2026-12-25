@@ -18,7 +18,7 @@ Abgleich is a background worker that enables auto-merge or merges ready Dependab
 and labeled pull requests and keeps eligible auto-merge branches current.
 Repositories opt in to that automation through their auto-merge setting.
 Comment commands also provide automation status, optional AI PR summaries, and
-AI code, security, and test reviews enabled through worker configuration. GitHub
+AI code, security, test, and documentation reviews enabled through worker configuration. GitHub
 performs all repository mutations; the worker does not clone repositories or execute Git. Each auto-merge
 run reconciles fresh remote state; pending summary and review requests are held in memory.
 
@@ -37,6 +37,7 @@ run reconciles fresh remote state; pending summary and review requests are held 
 | `internal/review/code` | Code-review prompt, model configuration, and registration of its own job and command. |
 | `internal/review/security` | Security-review prompt, model configuration, and registration of its own job and command. |
 | `internal/review/test` | Test-quality review prompt, model configuration, and registration of its own job and command. |
+| `internal/review/doc` | Documentation review prompt, model configuration, and registration of its own job and command. |
 | `internal/review/internal/workflow` | Review admission, PR eligibility, consent and revision rechecks, per-feature queues, inference, feedback, and serialized publication. |
 | `internal/review/internal/history` | Authenticated App review history, result markers, follow-up records, prior blocker evidence, and cross-feature approval checks. |
 | `internal/review/internal/assessment` | Model result validation, finding reconciliation and placement, verdict selection, and safe native review rendering. |
@@ -64,7 +65,7 @@ run reconciles fresh remote state; pending summary and review requests are held 
   authorization in `summarise` and provider access and OpenAI SDK imports in `ai`.
   GitHub, AI, and review source packages build their outbound HTTP clients from
   package-owned settings using go-service and register pool cleanup with the lifecycle.
-- `review.Module` composes `review/code`, `review/security`, `review/test`, and shared source access.
+- `review.Module` composes `review/code`, `review/security`, `review/test`, `review/doc`, and shared source access.
   Each feature configures a separate `workflow.Command` instance and owns its
   prompt, model/schedule configuration, and registration. Workflow coordinates
   consent, revisions, inference, and publication using `sources`, `history`,
@@ -110,11 +111,9 @@ run reconciles fresh remote state; pending summary and review requests are held 
   `github.client`, `ai.providers.<name>.client`, `review.module_proxy`,
   `review.go_docs`, and `review.gem_registry`. Set `endpoint` in each block and keep
   the connection pools separate. AI requests never retry.
-  Auto-merge job timing belongs under `scheduler`; the summary model and its job
-  timing belong under `summarise`; the code-review model and its independent job
-  timing belong under `review.code`; security-review settings belong under
-  `review.security`; test-review settings belong under `review.test`. Shared source
-  settings stay alongside these sections under `review`; `review.Config` composes the feature-owned types and shared
+  Auto-merge job timing belongs under `scheduler`. The summary model and job timing belong under `summarise`.
+  Each review owns its model and schedule under `review.code`, `review.security`, `review.test`, or `review.doc`.
+  Shared source settings stay alongside these sections under `review`. `review.Config` composes the feature-owned types and shared
   `sources/provider.Config`. Summaries remain patch-only. Keep HTTP request, inference,
   complete job, webhook, and health-check timeouts independent.
 - Credentials are resolved once at startup through go-service sources. Missing

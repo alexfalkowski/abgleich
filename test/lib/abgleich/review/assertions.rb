@@ -10,7 +10,7 @@ module Abgleich
     end
 
     def expect_review_usage(body, kind, tokens)
-      model = { 'code' => 'test\\-review', 'security' => 'test\\-security', 'test' => 'test\\-quality' }.fetch(kind)
+      model = { 'code' => 'test\\-review', 'security' => 'test\\-security', 'test' => 'test\\-quality', 'doc' => 'test\\-doc' }.fetch(kind)
       expect(body).to include(model, "**Tokens:** #{tokens}"), 'expected provider model and usage for the whole review'
       expect(body).not_to include('$', 'Estimated token cost')
     end

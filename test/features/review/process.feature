@@ -141,11 +141,10 @@ Feature: Process accepted reviews independently
       """
     And the elapsed review time should include the retry wait
 
-  @testreview
-  Scenario: Show a test review collecting source files
-    Given AI test reviews are configured for this repository
+  Scenario Outline: Show a <kind> review collecting source files
+    Given AI <kind> reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"
-    When the maintainer asks for status during test review source collection
+    When the maintainer asks for status during <kind> review source collection
     Then the status reply during review is:
       """markdown
       ### 🤖 Abgleich status
@@ -164,7 +163,7 @@ Feature: Process accepted reviews independently
 
       | Review | Stage | Elapsed |
       | --- | --- | --- |
-      | [Test review](#issuecomment-%{review_id}) | Collecting source files | <elapsed> |
+      | [<title>](#issuecomment-%{review_id}) | Collecting source files | <elapsed> |
 
       <details>
       <summary>🔎 Status details</summary>
@@ -178,6 +177,16 @@ Feature: Process accepted reviews independently
 
       </details>
       """
+
+    @testreview
+    Examples:
+      | kind | title       |
+      | test | Test review |
+
+    @docreview
+    Examples:
+      | kind | title                |
+      | doc  | Documentation review |
 
   @secreview
   Scenario: Show a security review during publication

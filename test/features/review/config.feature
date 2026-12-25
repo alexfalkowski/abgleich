@@ -26,3 +26,8 @@ Feature: Keep source configuration independent of review consent
     Examples:
       | command     |
       | review test |
+
+    @docreview
+    Examples:
+      | command    |
+      | review doc |

@@ -32,6 +32,11 @@ Feature: Retire outdated review conversations
       | kind |
       | test |
 
+    @docreview
+    Examples:
+      | kind |
+      | doc  |
+
   @codereview
   Scenario: Respect conversation ownership and enabled review namespaces
     Given AI code reviews are configured for this repository

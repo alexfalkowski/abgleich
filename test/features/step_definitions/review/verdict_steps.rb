@@ -104,7 +104,7 @@ When('maintainers request both reviews together') do
   Abgleich.openai.resume_responses
 end
 
-Then(/^the (code|security|test) review decision should be "([^"]*)"$/) do |kind, decision|
+Then(/^the (code|security|test|doc) review decision should be "([^"]*)"$/) do |kind, decision|
   pull = Abgleich.github.pull_state('contribution')
   expected = { state: decision, commit_id: pull.dig(:head, :sha) }
   wait_for { reviews_for(kind).last&.slice(:state, :commit_id) }.to eq(expected), 'expected the requested verdict for the current head'
@@ -127,13 +127,13 @@ Then('its decision should explain that the other review still requests changes')
   expect(Abgleich.github.native_reviews.last.fetch(:body)).to include('Approval withheld because the other review still requests changes')
 end
 
-Then(/^the (code|security|test) review assessment should be "([^"]*)"$/) do |kind, assessment|
+Then(/^the (code|security|test|doc) review assessment should be "([^"]*)"$/) do |kind, assessment|
   body = wait_for_review(kind).fetch(:body)
   expect(body).to include("**Assessment:** #{assessment}.")
   expect(body).not_to include('**Assessment:** Incomplete review.')
 end
 
-Then(/^the (code|security|test) review decision should explain "([^"]*)"$/) do |kind, reason|
+Then(/^the (code|security|test|doc) review decision should explain "([^"]*)"$/) do |kind, reason|
   body = review_text(kind)
   expect(body.split('📝 **Overview**').first).to include(reason)
 end

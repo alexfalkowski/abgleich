@@ -28,6 +28,12 @@ Feature: Leave optional commands and jobs disabled unless configured
       | review security | configured |
       | review security | omitted    |
 
+    @docreview
+    Examples:
+      | command    | provider   |
+      | review doc | configured |
+      | review doc | omitted    |
+
     @summaries
     Examples:
       | command    | provider   |

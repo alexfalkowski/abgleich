@@ -23,6 +23,12 @@ Feature: Ground review decisions in the inspected changes
       | kind     | command         | answer      | decision | assessment  | reason   |
       | security | review security | no findings | APPROVED | No findings | Approve. |
 
+    @docreview
+    Examples:
+      | kind | command    | answer                | decision  | assessment            | reason                      |
+      | doc  | review doc | low-severity findings | APPROVED  | Low-severity findings | Only low-severity findings  |
+      | doc  | review doc | incomplete            | COMMENTED | Review unfinished     | the reviewer did not finish |
+
   @testreview
   Scenario Outline: Approve a complete review with only low-severity findings
     Given AI test reviews are configured for this repository

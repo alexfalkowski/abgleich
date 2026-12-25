@@ -29,7 +29,7 @@ module Abgleich
         @mutex.synchronize do
           @state[:file_mode] = mode
           count = { 'many files' => 21, 'large review' => 107, 'mixed patches' => 4, 'removed binary file' => 4,
-                    'missing patches with binary file' => 4, 'no changed files' => 0, 'Ruby' => 1, 'mixed' => 2 }[mode]
+                    'missing patches with binary file' => 4, 'no changed files' => 0, 'Ruby' => 1, 'mixed' => 2, 'quickstart' => 1 }[mode]
           @state[:pulls].each_value { |pull| pull[:changed_files] = count } if count
           @state[:pulls].each_value { |pull| pull.delete(:changed_files) } if mode == 'missing file count'
         end
@@ -48,9 +48,9 @@ module Abgleich
       end
 
       def summary_paths
-        paths = { 'Ruby' => %w[lib/worker.rb], 'test review' => %w[main.go worker.go worker_test.go],
-                  'mixed' => %w[main.go lib/worker.rb], 'ci workflow' => %w[.circleci/config.yml Makefile scripts/coverage-workspace] }
-                .fetch(file_mode, %w[main.go worker.go test.go])
+        paths = { 'Ruby' => %w[lib/worker.rb], 'mixed' => %w[main.go lib/worker.rb], 'test review' => %w[main.go worker.go worker_test.go],
+                  'ci workflow' => %w[.circleci/config.yml Makefile scripts/coverage-workspace], 'quickstart' => %w[README.md],
+                  'doc review' => %w[main.go worker.go README.md] }.fetch(file_mode, %w[main.go worker.go test.go])
         paths += (4..{ 'many files' => 21, 'large review' => 107 }.fetch(file_mode, 3)).map { |number| "file#{number}.go" }
         paths << 'image.png' if ['mixed patches', 'removed binary file', 'missing patches with binary file'].include?(file_mode)
         paths.pop if file_mode == 'incomplete file list'

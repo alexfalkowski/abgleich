@@ -51,7 +51,8 @@ Then('the App should have posted {int} review guides') do |count|
     expect(body).to include('post a new PR comment containing only the command', '**Conversation**',
                             '| 🔍 All enabled reviews | `/ab review` |', '| 🔬 Code | `/ab review code` | Correctness and regressions',
                             '| 🛡️ Security | `/ab review security` | Security issues',
-                            '| 🧪 Test quality | `/ab review test` | Whether tests cover changed behavior')
+                            '| 🧪 Test quality | `/ab review test` | Whether tests cover changed behavior',
+                            '| 📖 Documentation | `/ab review doc` | Whether the docs and examples help readers')
     warning = body.split("\n\n").last
     expect(warning).to start_with("> [!WARNING]\n> ")
     expect(warning).to include('Editing it cancels queued or running reviews', 'post a new comment with the same command')

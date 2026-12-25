@@ -271,6 +271,7 @@ workflows:
                 - secreview-results
                 - secreview-workflow
                 - testreview
+                - docreview
                 - summaries
                 - reconciliation-events
                 - reconciliation-sweeps
