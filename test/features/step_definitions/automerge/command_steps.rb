@@ -92,7 +92,6 @@ Given('an earlier comment labeled branch {string} before its label was removed')
   expect(Abgleich.deliver_comment(@comment_event).code).to eq(204)
   Abgleich.github.revoke_comment_request(branch)
   Nonnative.stop
-  Nonnative.clear_pool
 end
 
 When('a maintainer with {string} access comments {string}') do |permission, body|

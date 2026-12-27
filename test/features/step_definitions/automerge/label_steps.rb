@@ -53,7 +53,6 @@ Given('the worker previously enabled labeled auto-merge before the contributor u
   Nonnative.start
   wait_for { Abgleich.github.pull_state(branch).dig(:auto_merge, :merge_method) }.to eq('squash')
   Nonnative.stop
-  Nonnative.clear_pool
   Abgleich.github.revoke_labeled_auto_merge(branch, 'after the contributor pushes')
 end
 
