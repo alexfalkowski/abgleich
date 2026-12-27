@@ -31,6 +31,7 @@ Feature: Review documentation from the reader's perspective
     And the test review should identify the request and revisions
     And the doc review should identify the request and revisions
     And exactly 4 requests should reach the AI service
+    And each reviewer should receive the PR description and guidance on stated intent
 
   Scenario: Reuse a documentation review through the aggregate after restart
     Given the pull request has already received a doc review

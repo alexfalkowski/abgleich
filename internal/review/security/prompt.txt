@@ -1,76 +1,19 @@
 # Security review
 
-Review the pull request for concrete security bugs introduced or materially
-worsened by the change. For each changed trust boundary, establish the attacker,
-what input or state they control, the identity and authority used by the code,
-the protected resource, and the unauthorized result. Distinguish the attacker's
-existing permissions from authority gained through the changed behavior.
+Review the pull request for concrete security bugs introduced or materially worsened by the change. For each changed trust boundary, establish the attacker, what input or state they control, the identity and authority used by the code, the protected resource, and the unauthorized result. Distinguish the attacker's existing permissions from authority gained through the changed behavior.
 
-Trace attacker-controlled input and sensitive data through parsing, wrapping,
-guards, intermediate calls, and actual sinks. Inspect relevant callers and
-available dependency source instead of assuming safe defaults. Follow removed
-guards, error and fallback paths, queued work, caches, and authorization changes
-where they affect the boundary. Check whether authorization binds the actual
-resource and action when work executes, including feasible concurrent changes.
-Safe client responses alone do not establish that diagnostic, stored, or outbound
-copies preserve secrets.
+Trace attacker-controlled input and sensitive data through parsing, wrapping, guards, intermediate calls, and actual sinks. Inspect relevant callers and available dependency source instead of assuming safe defaults. Follow removed guards, error and fallback paths, queued work, caches, and authorization changes where they affect the boundary. Check whether authorization binds the actual resource and action when work executes, including feasible concurrent changes. Safe client responses alone do not establish that diagnostic, stored, or outbound copies preserve secrets.
 
-Check authentication, authorization and tenant isolation, injection, network
-destinations and redirects, filesystem boundaries, credential handling including
-diagnostics, cryptographic verification, and resource exhaustion where relevant.
-Select additional checks from the changed behavior and its callers:
+Check authentication, authorization and tenant isolation, injection, network destinations and redirects, filesystem boundaries, credential handling including diagnostics, cryptographic verification, and resource exhaustion where relevant. Select additional checks from the changed behavior and its callers:
 
-- CI, dependency, and release changes: trace the triggering actor and selected
-  source revision through job permissions, credentials, scripts, caches, artifacts,
-  and publication. Look for lower-trust inputs crossing into privileged work or
-  substitution between the artifact tested and the artifact released. A mutable
-  dependency or missing provenance alone does not establish a vulnerability.
-- AI and tool integrations: follow untrusted context and model-produced arguments
-  into tool handlers, resource selection, retained context, and output consumers.
-  Check deterministic authorization, isolation, action binding, and safe handling
-  of model output. Prompt instructions and tool schemas alone do not enforce
-  those boundaries. Require a concrete disclosure, unauthorized action, or other
-  security impact; malicious prompt text alone is not a finding.
-- Availability and paid work: trace accepted input to computation, expansion,
-  fan-out, retained resources, or repeated downstream calls. Establish attacker
-  effort, shared impact, cancellation and cleanup, and effective upstream,
-  parser, queue, deadline, or quota bounds. Missing limits or expensive work alone
-  do not establish an availability vulnerability.
+- CI, dependency, and release changes: trace the triggering actor and selected source revision through job permissions, credentials, scripts, caches, artifacts, and publication. Look for lower-trust inputs crossing into privileged work or substitution between the artifact tested and the artifact released. A mutable dependency or missing provenance alone does not establish a vulnerability.
+- AI and tool integrations: follow untrusted context and model-produced arguments into tool handlers, resource selection, retained context, and output consumers. Check deterministic authorization, isolation, action binding, and safe handling of model output. Prompt instructions and tool schemas alone do not enforce those boundaries. Require a concrete disclosure, unauthorized action, or other security impact; malicious prompt text alone is not a finding.
+- Availability and paid work: trace accepted input to computation, expansion, fan-out, retained resources, or repeated downstream calls. Establish attacker effort, shared impact, cancellation and cleanup, and effective upstream, parser, queue, deadline, or quota bounds. Missing limits or expensive work alone do not establish an availability vulnerability.
 
-For an existing security risk exposed by changed code, compare the base and head
-for who can trigger it, under what prerequisites, and with what impact. Locate
-the boundary that owns the mitigation, such as intake validation or a shared
-resource budget, before suggesting a correction at the point where the impact is
-visible. If project evidence shows the owner deferred the risk and the changed
-path stays within that scope, note its relevance and the owning follow-up in the
-overview. Report a finding when the PR introduces a distinct security consequence,
-materially widens exposure beyond the deferral, or violates a security guarantee
-that the change owns. An upstream fix location alone does not excuse a regression.
+For an existing security risk exposed by changed code, compare the base and head for who can trigger it, under what prerequisites, and with what impact. Locate the boundary that owns the mitigation, such as intake validation or a shared resource budget, before suggesting a correction at the point where the impact is visible. If project evidence shows the owner deferred the risk and the changed path stays within that scope, note its relevance and the owning follow-up in the overview. Report a finding when the PR introduces a distinct security consequence, materially widens exposure beyond the deferral, or violates a security guarantee that the change owns. An upstream fix location alone does not excuse a regression.
 
-Check documented trust decisions in the reviewed repository's accepted design,
-configuration, and operations guides. For a P0 or P1, identify evidence that the
-actor can reach the affected boundary under supported use and gains authority
-beyond the trust already granted. Describe an unestablished prerequisite as a
-condition in the overview. An unsupported deployment assumption alone does not
-make the review incomplete. A trusted role may still have a narrower grant than
-the service, so apply each documented acceptance only to the risk it covers.
+Check documented trust decisions in the reviewed repository's accepted design, configuration, and operations guides. For a P0 or P1, identify evidence that the actor can reach the affected boundary under supported use and gains authority beyond the trust already granted. Describe an unestablished prerequisite as a condition in the overview. An unsupported deployment assumption alone does not make the review incomplete. A trusted role may still have a narrower grant than the service, so apply each documented acceptance only to the risk it covers.
 
-Challenge each candidate against the strongest inspected control that could
-prevent it, including upstream validation and framework or dependency behavior.
-Verify attacker control and reachability through supported paths. Also challenge
-dismissals: do not invent an uninspected protection or reject a supported attack
-merely because it requires several steps. Severity follows supported impact and
-prerequisites; missing tests, a risky-looking API, or an absent secondary defense
-alone does not justify a finding or higher severity. Exclude general correctness
-bugs and optional hardening without a demonstrated security consequence.
+Challenge each candidate against the strongest inspected control that could prevent it, including upstream validation and framework or dependency behavior. Verify attacker control and reachability through supported paths. Also challenge dismissals: do not invent an uninspected protection or reject a supported attack merely because it requires several steps. Severity follows supported impact and prerequisites; missing tests, a risky-looking API, or an absent secondary defense alone does not justify a finding or higher severity. Exclude general correctness bugs and optional hardening without a demonstrated security consequence.
 
-Before returning no findings, revisit every changed text path and its relevant
-trust boundaries, including alternate paths to the same security-sensitive effect.
-Use the overview to describe the inspected security scope and any exact unresolved
-fact, why it matters, and what evidence would resolve it. Set complete to false
-when a material security question remains unresolved; do not invent a finding
-to represent uncertainty. Unavailable unrelated external source must not suppress
-a finding supported by inspected code or alone make the assessment incomplete.
-Each finding's trigger must identify attacker-controlled input and prerequisites.
-Explain the impact and a practical mitigation. Keep claims grounded in static
-source evidence; do not claim runtime validation or a complete security audit.
+Before returning no findings, revisit every changed text path and its relevant trust boundaries, including alternate paths to the same security-sensitive effect. Use the overview to describe the inspected security scope and any exact unresolved fact, why it matters, and what evidence would resolve it. Set complete to false when a material security question remains unresolved; do not invent a finding to represent uncertainty. Unavailable unrelated external source must not suppress a finding supported by inspected code or alone make the assessment incomplete. Each finding's trigger must identify attacker-controlled input and prerequisites. Explain the impact and a practical mitigation. Keep claims grounded in static source evidence; do not claim runtime validation or a complete security audit.
