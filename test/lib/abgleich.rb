@@ -96,12 +96,10 @@ module Abgleich
       logs.select { |record| record['msg'] == 'requested pull request rebase' }
     end
 
-    # Apply changes while stopped, then rebuild Nonnative runners before starting again.
-    # Stopped HTTP fakes cannot be reused with their closed server and log handles.
+    # Apply changes while the worker is stopped.
     def restart
       Nonnative.stop
       yield if block_given?
-      Nonnative.clear_pool
       Nonnative.start
     end
 
