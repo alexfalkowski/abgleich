@@ -62,6 +62,9 @@ type Service interface {
 	// without caching. Comment commands must call it before accessing repositories.
 	ValidateInstallation(ctx context.Context) error
 
+	// GetIssue reads a same-repository issue, rejecting redirects and pull requests.
+	GetIssue(ctx context.Context, repo *Repository, number int) (*Issue, error)
+
 	// GetComment reads the current comment and verifies its PR and author identity.
 	GetComment(ctx context.Context, repo *Repository, number int, expected *IssueComment) (*IssueComment, error)
 

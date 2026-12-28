@@ -66,7 +66,7 @@ module Abgleich
       end
 
       def pull_state(branch)
-        @mutex.synchronize { @state[:pulls].values.find { |pull| pull.dig(:head, :ref) == branch }.dup }
+        @mutex.synchronize { pull_for_branch(branch).dup }
       end
 
       def unchanged?
@@ -112,13 +112,14 @@ module Abgleich
       end
 
       def pull_data(repository, branch, number, sha, options)
+        labels = options.fetch(:labels, [])
         { number:, node_id: "PR_#{@generation}_#{repository}_#{number}",
-          changed_files: 3, title: 'Improve the worker', body: 'Keep processing predictable.',
+          changed_files: 3, title: 'Improve the worker', body: options.fetch(:body, 'Keep processing predictable.'),
           state: options.fetch(:state, 'open'), draft: options.fetch(:draft, false), merged: false, actions: [],
           user: { login: options.fetch(:author, 'author'), id: options[:author_id] }.compact, mergeable: options.fetch(:mergeable, true),
           mergeable_state: options.fetch(:mergeable_state, 'blocked'),
-          labels: options.fetch(:labels, []).map { |name| { name: } },
-          automation_events: options.fetch(:labels, []).map { |name| automation_event('LabeledEvent', 1, name) },
+          labels: labels.map { |name| { name: } },
+          automation_events: labels.map { |name| automation_event('LabeledEvent', 1, name) },
           auto_merge: options.fetch(:auto_merge, true) ? { merge_method: 'squash' } : nil,
           **pull_branches(repository, branch, sha, options) }.merge(pull_timestamps(number, options))
       end

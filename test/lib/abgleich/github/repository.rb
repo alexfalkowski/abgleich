@@ -110,7 +110,7 @@ module Abgleich
     end
 
     def requested_path?(path)
-      @mutex.synchronize { @state[:request_paths].each_value.any? { |paths| paths.include?(path) } }
+      @mutex.synchronize { @state[:request_paths].each_value.any? { |paths| paths.any?(path) } }
     end
 
     def trace_ids
@@ -159,6 +159,17 @@ module Abgleich
       issue_comments(repository, number)
     end
 
+    def change_pull_description(branch, body)
+      @mutex.synchronize { pull_for_branch(branch)[:body] = body }
+    end
+
+    def read_issue(repository, number)
+      pause_request(:issue)
+      url = repository_url(repository)
+      { id: 123, number:, url: "#{url}/issues/#{number}", repository_url: url,
+        title: 'FEATURE-5: Share browser sessions', body: "### Expected Behavior\nLogout invalidates every copy.\nRefs #99" }
+    end
+
     def read_changed_files
       pause_request(:changed_files)
       release_files || summary_files
@@ -179,6 +190,10 @@ module Abgleich
     end
 
     private
+
+    def pull_for_branch(branch)
+      @state[:pulls].values.find { |pull| pull.dig(:head, :ref) == branch }
+    end
 
     def pause_request(*request)
       arrival, release = @mutex.synchronize { @state.dig(:request_gates, request) }

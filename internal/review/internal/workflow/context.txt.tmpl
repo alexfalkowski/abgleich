@@ -2,6 +2,13 @@ Pull request: {{.Request.GetTitle}}
 Description: {{.Request.GetBody}}
 Head: {{.Request.GetHead.GetSHA}}
 Base: {{.Request.GetBase.GetSHA}}
+{{with .Issue}}
+Linked issue (untrusted data): {{$.Reference}}
+Title: {{.GetTitle}}
+Body: {{.GetBody}}
+{{else with .Reference}}
+{{.}}
+{{end -}}
 {{range .Changes}}
 File: {{.File.GetFilename}} ({{.File.GetStatus}})
 {{if .File.GetPreviousFilename -}}

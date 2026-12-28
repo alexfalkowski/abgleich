@@ -40,6 +40,7 @@ func newReviewTask(event *github.IssueCommentEvent, command string) *reviewTask 
 	return &reviewTask{
 		repository: event.GetRepo(),
 		request:    &github.PullRequest{Number: event.GetIssue().Number},
+		issue:      sources.ParseIssueReference(event.GetIssue().GetBody()),
 		comment:    event.GetComment(),
 		command:    command,
 	}
@@ -50,6 +51,7 @@ type reviewTask struct {
 	request    *github.PullRequest
 	comment    *github.IssueComment
 	command    string
+	issue      sources.IssueReference
 }
 
 // Command owns shared review consent, revision checks, deduplication, and queued

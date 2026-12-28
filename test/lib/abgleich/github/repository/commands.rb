@@ -35,12 +35,12 @@ module Abgleich
 
       def add_comment(branch, body:, permission: 'write', created_at: '2026-01-01T00:00:05Z')
         @mutex.synchronize do
-          pull = @state[:pulls].values.find { |item| item.dig(:head, :ref) == branch }
+          pull = pull_for_branch(branch)
           repository = pull.dig(:base, :repo, :full_name)
           comment = command_comment(pull, body, created_at)
           @state[:comments][comment[:id]] = { comment:, permission:, reactions: {} }
           { action: 'created', installation: { id: INSTALLATION_ID }, repository: @state[:repositories].fetch(repository).dup,
-            issue: { number: pull[:number], pull_request: {} },
+            issue: { number: pull[:number], body: pull[:body], pull_request: {} },
             comment: JSON.parse(comment.to_json) }
         end
       end
@@ -105,7 +105,7 @@ module Abgleich
 
       def revoke_comment_request(branch, event = 'UnlabeledEvent', occurred_at: '2026-01-01T00:00:06Z')
         @mutex.synchronize do
-          pull = @state[:pulls].values.find { |item| item.dig(:head, :ref) == branch }
+          pull = pull_for_branch(branch)
           pull[:auto_merge] = nil
           pull[:labels].reject! { |label| label[:name] == 'automerge' }
           pull[:automation_events] << { event:, label: { name: 'automerge' }, created_at: occurred_at }
