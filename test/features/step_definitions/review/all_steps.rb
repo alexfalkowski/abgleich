@@ -4,7 +4,7 @@ Given('every configured review has already completed') do
   Nonnative.start
   event = Abgleich.github.add_comment('contribution', body: '/ab review')
   expect(Abgleich.deliver_comment(event).code).to eq(204), 'expected the aggregate review request to be accepted'
-  %w[code security].each { |kind| wait_for_requested_review(kind, event) }
+  configured_review_kinds.each { |kind| wait_for_requested_review(kind, event) }
 end
 
 Given('both reviewers approved an earlier revision') do
@@ -192,7 +192,7 @@ When('maintainers request reviews while status and another review request are in
   end
 
   expect(Abgleich.github.comment_reactions(status.fetch(:comment).fetch('id'))).to eq(%w[eyes +1])
-  @review_deliveries.unshift(['contribution', %w[code security test], first_review])
+  @review_deliveries.unshift(['contribution', configured_review_kinds, first_review])
 end
 
 When('two maintainers request all reviews at the same time on the contribution') do
@@ -250,8 +250,28 @@ Then('only the separate security review should be published for the new commit')
   expect(Abgleich.github.native_reviews).to contain_exactly(a_hash_including(id: review.fetch(:id)))
 end
 
-Then('all three reviews should identify the same accepted request') do
-  %w[code security test].each { |kind| wait_for_requested_review(kind, @comment_event) }
+Then('each configured review should identify the request and revisions') do
+  configured_review_kinds.each { |kind| expect_review_identity(kind) }
+end
+
+Then('each configured review should identify the same accepted request') do
+  configured_review_kinds.each { |kind| wait_for_requested_review(kind, @comment_event) }
+end
+
+Then('no configured review should share source') do
+  configured_review_kinds.each { |kind| expect_no_review_source(kind) }
+end
+
+Then('no configured review should be posted') do
+  configured_review_kinds.each { |kind| expect_no_completed_review(kind) }
+end
+
+Then('no review other than {word} should be posted') do |selected|
+  (configured_review_kinds - [selected]).each { |kind| expect_no_completed_review(kind) }
+end
+
+Then('each configured review cancellation should explain {string}') do |reason|
+  configured_review_kinds.each { |kind| expect_review_cancellation(kind, reason) }
 end
 
 Then('every requested review should be published') do
@@ -298,7 +318,7 @@ Then('the new revisions should receive a full code audit for the individual requ
 end
 
 Then('each configured review should have exactly one result') do
-  %w[code security].each do |kind|
+  configured_review_kinds.each do |kind|
     expect_review_check(kind)
     expect(reviews_for(kind).length).to eq(1), "expected one #{kind} result across individual and aggregate requests"
   end

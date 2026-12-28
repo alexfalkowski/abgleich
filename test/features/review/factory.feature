@@ -13,23 +13,21 @@ Feature: Request every configured review
     When a maintainer with "write" access comments "/ab review <kind>"
     Then the command comment should show "receipt and acceptance" feedback
     And the <kind> review should identify the request and revisions
-    And no completed <other> review should be posted
-    And no completed <remaining> review should be posted
+    And no review other than <kind> should be posted
     And exactly 1 request should reach the AI service
 
     Examples:
-      | kind     | other    | remaining |
-      | code     | security | test      |
-      | security | code     | test      |
-      | test     | code     | security  |
+      | kind     |
+      | code     |
+      | security |
+      | test     |
 
   Scenario: Request every configured review on hold without repository opt-in
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the reviewed repository has hold and automatic merging disabled
     When a maintainer with "write" access comments "/ab review"
     Then the command comment should show "receipt and acceptance" feedback
-    And the code review should identify the request and revisions
-    And the security review should identify the request and revisions
+    And each configured review should identify the request and revisions
     And exactly 2 requests should reach the AI service
 
   Scenario: Retry only the failed review from an aggregate request
@@ -47,9 +45,7 @@ Feature: Request every configured review
     And all three review commands are enabled
     When a maintainer requests all reviews while GitHub authorization is slow
     Then the command comment should show "receipt and acceptance" feedback
-    And the code review should identify the request and revisions
-    And the security review should identify the request and revisions
-    And the test review should identify the request and revisions
+    And each configured review should identify the request and revisions
     And exactly 3 requests should reach the AI service
 
   Scenario: Accept overlapping review requests for different pull requests
@@ -63,7 +59,7 @@ Feature: Request every configured review
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And all three review commands are enabled
     When two maintainers request all reviews at the same time on the contribution
-    Then all three reviews should identify the same accepted request
+    Then each configured review should identify the same accepted request
     And exactly 3 requests should reach the AI service
 
   Scenario: Keep status available when review requests are at capacity
@@ -150,8 +146,7 @@ Feature: Request every configured review
   Scenario: Reuse pending reviews when the aggregate request is delivered twice
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
     When GitHub delivers the same aggregate review request twice while reviews are running
-    Then the code review should identify the request and revisions
-    And the security review should identify the request and revisions
+    Then each configured review should identify the request and revisions
     And each configured review should have exactly one result
     And exactly 2 requests should reach the AI service
 
@@ -172,15 +167,13 @@ Feature: Request every configured review
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
     When a maintainer with "read" access comments "/ab review"
     Then the request should be refused without write access
-    And no code review source should be shared
-    And no security review source should be shared
+    And no configured review should share source
 
   Scenario: Decline fork contributions
     Given a pull request from "a fork" for branch "contribution" is "waiting for checks"
     When a maintainer with "write" access comments "/ab review"
     Then the command comment should show "receipt and rejection" feedback
-    And no code review source should be shared
-    And no security review source should be shared
+    And no configured review should share source
 
   Scenario Outline: Ignore retired and invalid review commands
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
@@ -207,8 +200,7 @@ Feature: Request every configured review
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the code review request loses eligibility through "<change>" before review preparation
     When a maintainer with "write" access comments "/ab review"
-    Then no code review source should be shared
-    And no security review source should be shared
+    Then no configured review should share source
 
     Examples:
       | change          |
@@ -219,8 +211,7 @@ Feature: Request every configured review
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And permission for the review is withdrawn through "<change>" while the answer is prepared
     When a maintainer with "write" access comments "/ab review"
-    Then no completed code review should be posted
-    And no completed security review should be posted
+    Then no configured review should be posted
 
     Examples:
       | change               |
@@ -239,6 +230,5 @@ Feature: Request every configured review
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And the aggregate review is waiting behind active reviews
     When the pull request merges before its queued review starts
-    Then the code review cancellation should explain "merged"
-    And the security review cancellation should explain "merged"
+    Then each configured review cancellation should explain "merged"
     And the canceled review should not publish findings

@@ -5,9 +5,11 @@ import (
 	"github.com/alexfalkowski/abgleich/internal/markdown"
 	"github.com/alexfalkowski/abgleich/internal/review/internal/history"
 	"github.com/alexfalkowski/abgleich/internal/review/internal/sources"
+	"github.com/alexfalkowski/abgleich/internal/scheduler"
 	"github.com/alexfalkowski/go-service/v4/context"
 	"github.com/alexfalkowski/go-service/v4/encoding/json"
 	"github.com/alexfalkowski/go-service/v4/strings"
+	"github.com/alexfalkowski/go-service/v4/time"
 )
 
 // collectEvidence assembles the current changes and any prior evidence for inference.
@@ -35,7 +37,14 @@ func (c *Command) collectEvidence(ctx context.Context, task *reviewTask, view hi
 		return nil, err
 	}
 
-	review.input, err = markdown.Render(reviewTemplates, "context.txt.tmpl", reviewContext{Request: task.request, Changes: changes})
+	evidence := reviewContext{Request: task.request, Changes: changes}
+	if !task.issue.IsEmpty() {
+		lookup, cancel := context.WithTimeout(ctx, scheduler.HalfRemainingTime(ctx, time.Minute))
+		evidence.Reference, evidence.Issue = review.source.ReadLinkedIssue(lookup, task.issue)
+		cancel()
+	}
+
+	review.input, err = markdown.Render(reviewTemplates, "context.txt.tmpl", evidence)
 	if err != nil {
 		return nil, err
 	}
@@ -73,6 +82,10 @@ type reviewEvidence struct {
 type reviewContext struct {
 	// Request supplies the pull request description and reviewed revisions.
 	Request *github.PullRequest
+	// Issue supplies the validated issue title and body, when available.
+	Issue *github.Issue
+	// Reference names the linked issue or explains why it was unavailable.
+	Reference string
 	// Changes holds source evidence in GitHub's changed-file order.
 	Changes []sources.ChangedFile
 }

@@ -55,6 +55,7 @@ Then('the App should have posted {int} review guides') do |count|
                             '| 📖 Documentation | `/ab review doc` | Whether the docs and examples help readers')
     warning = body.split("\n\n").last
     expect(warning).to start_with("> [!WARNING]\n> ")
+    expect_issue_sharing_warning(warning)
     expect(warning).to include('Editing it cancels queued or running reviews', 'post a new comment with the same command')
   end
 end

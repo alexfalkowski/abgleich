@@ -14,6 +14,7 @@ Then('the App should post a help guide listing every command and its safeguards'
   expect(commands).to match_array(['/ab help', '/ab status', '/ab automerge', '/ab summarise', '/ab diagnose release',
                                    '/ab review', '/ab review code', '/ab review security', '/ab review test', '/ab review doc'])
   expect(body).to include('disable any active auto-merge', 'Leave command comments unedited')
+  expect_issue_sharing_warning(body)
   expect(body).to include('Release diagnosis shares selected deployment facts with the configured AI provider',
                           'the version-matched error count and messages.',
                           'The diagnosis is visible to anyone who can read the PR')

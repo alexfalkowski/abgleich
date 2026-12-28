@@ -8,8 +8,9 @@ module Abgleich
     end
 
     def all_review_deliveries
-      commands = { 'review' => %w[code security test], 'review code' => %w[code],
-                   'review security' => %w[security], 'review test' => %w[test] }
+      configured = configured_review_kinds
+      commands = { 'review' => configured }
+      configured.each { |kind| commands[review_command(kind)] = [kind] }
       commands.map do |command, kinds|
         branch = command.tr(' ', '-')
         Abgleich.github.add_pull(branch, auto_merge: false, current: true)

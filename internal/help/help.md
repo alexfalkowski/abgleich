@@ -20,4 +20,5 @@ Look for replies and completed reviews in this PR's **Conversation** tab. Summar
 > [!WARNING]
 > - 🏷️ **Auto-merge can merge this PR.** To withdraw label-based automation, remove `automerge` and disable any active auto-merge in GitHub.
 > - ✏️ **Leave command comments unedited.** Editing an AI command can cancel queued or running work.
+> - 🔍 Reviews share PR source with the configured AI provider. If the PR description ends with `Closes #N` or `Refs #N` before optional AI attribution, the review also shares the issue title and body from this repository.
 > - 🩺 **Release diagnosis shares selected deployment facts with the configured AI provider.** When Einblick is configured, the provider also receives the version-matched error count and messages. The diagnosis is visible to anyone who can read the PR.

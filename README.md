@@ -67,7 +67,7 @@ With [webhooks configured](docs/configuration.md#-comment-webhooks), post a new 
 | `/ab review doc` | Check whether readers can use the changed feature by following the [documentation and examples](docs/reviews.md#-ai-documentation-reviews). |
 | `/ab diagnose release` | Diagnose a merged Infraops application release when enabled. |
 
-See [comment delivery and reactions](docs/commands.md), [summary behavior](docs/summaries.md), and [review behavior](docs/reviews.md). An authorized summary or review shares PR source with the configured provider, including private source. Release diagnosis shares selected deployment facts. Read the feature safeguards before enabling AI commands.
+See [comment delivery and reactions](docs/commands.md), [summary behavior](docs/summaries.md), and [review behavior](docs/reviews.md). An authorized summary or review shares PR source with the configured provider, including private source. Reviews also share the title and body of a [linked issue](docs/reviews.md#-linked-issues). Release diagnosis shares selected deployment facts. Read the feature safeguards before enabling AI commands.
 
 ## ⚙️ Configuration
 

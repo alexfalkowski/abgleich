@@ -26,10 +26,7 @@ Feature: Review documentation from the reader's perspective
   Scenario: Request all four independent reviews with one comment
     Given all four review commands are enabled
     When a maintainer with "write" access comments "/ab review"
-    Then the code review should identify the request and revisions
-    And the security review should identify the request and revisions
-    And the test review should identify the request and revisions
-    And the doc review should identify the request and revisions
+    Then each configured review should identify the request and revisions
     And exactly 4 requests should reach the AI service
     And each reviewer should receive the PR description and guidance on stated intent
 

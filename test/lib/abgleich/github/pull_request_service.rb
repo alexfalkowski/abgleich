@@ -31,6 +31,21 @@ module Abgleich
       end
     end
 
+    get '/repos/:owner/:repository/issues/:number' do
+      repository = "#{params.fetch('owner')}/#{params.fetch('repository')}"
+      number = params.fetch('number').to_i
+      issue = Abgleich.github.read_issue(repository, number)
+      case Abgleich.github.failure
+      when 'a missing issue' then halt 404
+      when 'a transferred issue' then redirect "#{Abgleich.github.repository_url('someone/other')}/issues/42", 301
+      when 'an issue from another repository' then issue[:repository_url] = Abgleich.github.repository_url('someone/other')
+      when 'a different issue URL' then issue[:url] = "#{issue[:repository_url]}/issues/99"
+      when 'a different issue number' then issue[:number] += 1
+      when 'a pull request instead of an issue' then issue[:pull_request] = {}
+      end
+      issue.to_json
+    end
+
     get '/repos/:owner/:repository/pulls/:number/reviews' do
       GitHubService.record_review_history_read
       page = params.fetch('page', '1').to_i

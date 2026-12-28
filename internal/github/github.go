@@ -41,6 +41,9 @@ type DraftReviewComment = github.DraftReviewComment
 // Label aliases [github.Label] for shared label membership checks.
 type Label = github.Label
 
+// Issue aliases [github.Issue] for linked review evidence.
+type Issue = github.Issue
+
 // IssueEvent aliases [github.IssueEvent] for pull request automation history.
 type IssueEvent = github.IssueEvent
 

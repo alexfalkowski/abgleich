@@ -4,6 +4,7 @@ import (
 	"github.com/alexfalkowski/abgleich/internal/commands"
 	"github.com/alexfalkowski/abgleich/internal/github"
 	"github.com/alexfalkowski/abgleich/internal/review/internal/history"
+	"github.com/alexfalkowski/abgleich/internal/review/internal/sources"
 	"github.com/alexfalkowski/go-service/v4/context"
 	"github.com/alexfalkowski/go-service/v4/errors"
 	"github.com/alexfalkowski/go-service/v4/strings"
@@ -69,7 +70,13 @@ func (c consent) refreshTask(ctx context.Context, task *reviewTask) (*reviewTask
 		return nil, err
 	}
 
-	return &reviewTask{repository: repo, request: pull, comment: task.comment, command: task.command}, nil
+	current := *task
+	current.repository, current.request = repo, pull
+	// A refresh may narrow the signed request's selection, never expand it.
+	if !current.issue.IsEmpty() && current.issue != sources.ParseIssueReference(pull.GetBody()) {
+		current.issue = sources.IssueReference{}
+	}
+	return &current, nil
 }
 
 func (c consent) eligible(repo *github.Repository, pull *github.PullRequest) bool {
@@ -115,6 +122,9 @@ func (c consent) authorizeRevision(ctx context.Context, task *reviewTask) (*revi
 	}
 	if current == nil || c.revisionChanged(task, current) {
 		return nil, nil, errors.New("review: authorization or revision changed")
+	}
+	if current.issue != task.issue {
+		return nil, nil, staleReviewError("The linked issue changed while the review was in progress.")
 	}
 	return current, comments, ctx.Err()
 }

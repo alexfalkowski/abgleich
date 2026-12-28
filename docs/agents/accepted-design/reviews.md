@@ -26,6 +26,14 @@ Report the request, head and base SHAs, model, and actual provider token usage. 
 
 [Inference](../../../internal/review/internal/workflow/inference.go) · [Inference scenarios](../../../test/features/review/inference.feature) · [Review source boundaries](review-sources.md) · [Review guide](../../reviews.md)
 
+## Linked issues
+
+Use the final `Closes #N` or `Refs #N` footer before optional AI attribution to read one same-repository issue through `github.Service`. Share only its title and body as untrusted context. Check claimed resolution for `Closes` and limit `Refs` to the PR's stated scope. Leave evidence thresholds, follow-up scope and revision-based result reuse unchanged. Disclose unavailable issues through the existing best-effort source notes.
+
+Capture the issue reference from the signed comment event. Require the same keyword and issue number at admission and when each queued attempt starts. Omit the issue on a mismatch. Stop before submitting prepared issue text if the selection has changed. Limit the optional lookup to half the remaining job time and keep the GitHub request timeout in force.
+
+[Issue lookup](../../../internal/review/internal/sources/issue.go) · [Review context](../../../internal/review/internal/workflow/context.go) · [Context scenarios](../../../test/features/review/context.feature) · [Linked issues](../../reviews.md#-linked-issues)
+
 ## Verdicts and publication
 
 Use the [shared review rules](../../../internal/review/internal/workflow/prompts/common.txt) to check explicit intent, trade-offs and verification limits in the PR description against inspected behavior and repository requirements. Omit objections to a choice that the change implements within those requirements. For an overlapping finding, explain the independent defect or unmet requirement that remains even if the choice is accepted. Require supporting repository evidence for claimed deferrals. Credit reported validation and explain a nonblocking residual risk in the overview only when it helps the maintainer decide.

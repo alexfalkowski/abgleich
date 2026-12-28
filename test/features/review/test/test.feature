@@ -83,9 +83,7 @@ Feature: Review whether tests protect changed behavior
     Given a pull request from "the repository" for branch "contribution" is "waiting for checks"
     And all three review commands are enabled
     When a maintainer with "write" access comments "/ab review"
-    Then the code review should identify the request and revisions
-    And the security review should identify the request and revisions
-    And the test review should identify the request and revisions
+    Then each configured review should identify the request and revisions
     And exactly 3 requests should reach the AI service
 
   Scenario Outline: Preserve every feature's findings regardless of publication order

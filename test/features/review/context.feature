@@ -2,6 +2,126 @@
 Feature: Start reviews with all available patches
   Reviewers can request complete files at the reviewed head or base revision.
 
+  @review-results
+  Scenario: Check the claimed resolution of a published issue across all review types
+    Given AI code reviews are configured for this repository
+    And all four review commands are enabled
+    And the pull request description ends with "Closes #3448" before attribution
+    When a maintainer with "write" access comments "/ab review"
+    Then each configured review should identify the request and revisions
+    And exactly 4 requests should reach the AI service
+    And each reviewer should receive the linked issue for "Closes #3448"
+
+  @review-results
+  Scenario: Supply the issue as background for partial work
+    Given AI code reviews are configured for this repository
+    And the pull request description ends with "Refs #42"
+    When a maintainer with "write" access comments "/ab review code"
+    Then the code review should identify the request and revisions
+    And each reviewer should receive the linked issue for "Refs #42"
+
+  @review-results
+  Scenario Outline: Disclose unavailable issue evidence without sharing an unverified response
+    Given AI code reviews are configured for this repository
+    And the pull request description ends with "Closes #42"
+    And GitHub reports "<problem>"
+    And the AI code review answer has "no findings"
+    When a maintainer with "write" access comments "/ab review code"
+    Then the code review decision should be "APPROVED"
+    And the code review should disclose external source note "Linked issue: Closes #42"
+    And the code reviewer should receive only an unavailable issue notice
+
+    Examples:
+      | problem                            |
+      | a missing issue                    |
+      | a transferred issue                |
+      | an issue from another repository   |
+      | a different issue URL              |
+      | a different issue number           |
+      | a pull request instead of an issue |
+
+  @review-results
+  Scenario Outline: Ignore unsupported issue references
+    Given AI code reviews are configured for this repository
+    And the pull request description ends with "<mention>"
+    When a maintainer with "write" access comments "/ab review code"
+    Then the code review should identify the request and revisions
+    And the review should leave linked issues unread
+
+    Examples:
+      | mention               |
+      | Also see Closes #42   |
+      | Refs someone/other#42 |
+      | Closes #42 by mistake |
+      | #42                   |
+
+  @review-results
+  Scenario: Exclude an issue added before GitHub delivers the review request
+    Given AI code reviews are configured for this repository
+    And a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    When the description changes to "Closes #42" before delivery of the code review request
+    Then the code review should identify the request and revisions
+    And the review should leave linked issues unread
+
+  @review-results
+  Scenario Outline: Continue without the issue when its reference changes in the queue
+    Given AI code reviews are configured for this repository
+    And the pull request description ends with "<original>"
+    And another code review is still being prepared
+    And a maintainer's code review request is waiting
+    When the pull request description changes to "<updated>"
+    Then the queued code review should finish for the original request
+    And the review should leave linked issues unread
+    And exactly 2 requests should reach the AI service
+
+    Examples:
+      | original   | updated    |
+      | No issue   | Closes #42 |
+      | Closes #42 | No issue   |
+      | Closes #42 | Closes #51 |
+      | Refs #42   | Closes #42 |
+
+  @review-results
+  Scenario: Keep an issue added during retry backoff out of the next attempt
+    Given AI code reviews are configured for this repository
+    And a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And the AI provider stalls partway through its first review response
+    When a maintainer with "write" access comments "/ab review code"
+    And the description changes to "Refs #42" while the code review is waiting to retry
+    Then the code review should identify the request and revisions with unavailable token usage
+    And exactly 2 requests should reach the AI service
+    And the review should leave linked issues unread
+
+  @review-results
+  Scenario: Stop before sharing issue text when its reference is removed during lookup
+    Given AI code reviews are configured for this repository
+    And the pull request description ends with "Closes #42"
+    When the issue reference is removed during the code review lookup
+    Then the maintainer should be asked to request another code review because the linked issue changed
+    And no code review source should be shared
+    And no completed code review should be posted
+
+  @review-results
+  Scenario: Finish the review when GitHub stalls on the linked issue
+    Given AI code reviews are configured for this repository
+    And the pull request description ends with "Closes #42"
+    And the AI code review answer has "no findings"
+    When GitHub leaves the linked issue lookup unanswered during the code review
+    Then the code review decision should be "APPROVED"
+    And the code review should disclose external source note "Linked issue: Closes #42"
+    And the code reviewer should receive only an unavailable issue notice
+    And exactly 1 request should reach the AI service
+
+  @review-results
+  Scenario: Keep a completed review after an issue is linked
+    Given AI code reviews are configured for this repository
+    And a pull request from "the repository" for branch "contribution" is "waiting for checks"
+    And the pull request has already received a code review
+    And the pull request description changes to "Closes #42"
+    When a maintainer with "write" access comments "/ab review code"
+    Then the original code review should remain without another model call
+    And the review should leave linked issues unread
+
   Scenario Outline: Review every change in a large contribution
     Given AI code reviews are configured for this repository
     And a pull request from "the repository" for branch "contribution" is "waiting for checks"

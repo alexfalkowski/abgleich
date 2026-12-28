@@ -14,9 +14,28 @@ Each feature retains its own model, queue, schedule, verdict, and native review.
 
 During fix verification, `/ab review` reuses completed feature results and verifies each feature's remaining blockers. Reissuing it on a later commit reuses that verification. To request a fresh audit after verification has finished, use the individual review command on new head or base revisions. Acceptance feedback requires every review to be queued or already complete. If one queue is full with other PRs, the command returns HTTP 503 and keeps work accepted by the other features. Reissue `/ab review` after they finish to request the remaining reviews. It reuses completed results requested through `/ab review code`, `/ab review security`, `/ab review test`, or `/ab review doc`. Individual commands also reuse results from `/ab review`. [Restart and failure recovery](operations.md#-code-review-recovery) still applies per feature. Summaries are requested separately with `/ab summarise`.
 
+## 🔗 Linked issues
+
+Before requesting a review, check the last line of the PR description. All four reviewers recognize one issue footer on its own line, optionally followed by an `AI-assisted-by:` attribution. Replace `3448` with the GitHub issue number in the same repository.
+
+| Footer | What reviewers check |
+| --- | --- |
+| `Closes #3448` | Does the change deliver the issue's expected behavior, including limits and guarantees? |
+| `Refs #3448` | Does the change deliver what the PR explicitly promises and meet existing repository requirements? |
+
+For partial work, describe what the PR delivers. With `Refs`, reviewers use the rest of the issue as background. An outstanding item in the issue alone cannot block the PR or make the review incomplete. Reviewers still report defects they can verify independently.
+
+A review request authorizes sharing the issue title and body with the configured AI provider, including in private repositories. This works for published ledger entries and ordinary issues. Abgleich ignores other mentions, cross-repository references and links inside the issue. It never sends issue comments. Remove the footer before requesting a review to exclude the issue.
+
+Adding a footer later cannot authorize sharing, even on an automatic retry. If the footer is removed, points to another issue, or switches between `Closes` and `Refs` before a queued review starts, that review proceeds without the issue. If a reviewer detects a changed footer just before sending prepared issue text, it stops and asks for a new command.
+
+Each reviewer checks the issue against the inspected changes within its own scope. A different design can meet the same requirements. The review lists the issue under **Inspected source** or reports a failed or timed-out lookup under **External source notes**. A missing issue alone leaves approval possible. A material unanswered question makes the assessment incomplete.
+
+Editing the issue or PR description alone does not trigger a new review or invalidate a completed one. The usual [review reuse rules](#-request-all-configured-reviews) apply.
+
 ## 🔬 AI code reviews
 
-With [code reviews configured](configuration.md#-code-review-settings), post `/ab review code` to request a review of an open, non-draft PR with both branches in the target repository. Fork requests are rejected without AI inference. A new, unedited human comment from a current writer or administrator authorizes sharing PR metadata, patches, and requested files with OpenAI, including private source in the reviewed repository. Submodule source access is limited to public targets described under [source access](configuration.md#-review-source-access). No topic, auto-merge setting, label, or removal of `hold` is needed. Approve provider data handling and billing before enabling reviews.
+With [code reviews configured](configuration.md#-code-review-settings), post `/ab review code` to request a review of an open, non-draft PR with both branches in the target repository. Fork requests are rejected without AI inference. A new, unedited human comment from a current writer or administrator authorizes sharing PR metadata, [linked issue details](#-linked-issues), patches, and requested files with OpenAI, including private source in the reviewed repository. Submodule source access is limited to public targets described under [source access](configuration.md#-review-source-access). No topic, auto-merge setting, label, or removal of `hold` is needed. Approve provider data handling and billing before enabling reviews.
 
 The independent `code` job processes at most four queued requests serially; a full queue returns HTTP 503. Accepted requests wake the job immediately. Requests from other PRs can wait in the queue. These queue runs process only manual requests; repository-wide thread maintenance retains its configured interval. After a transient provider failure, the job retries the affected review once using the original comment and revisions. A failure comment asks for a new command if recovery still needs a maintainer. See [review recovery](operations.md#-code-review-recovery).
 
@@ -70,7 +89,7 @@ After draining its queue, each scheduled review run uses its remaining deadline 
 
 ## 🛡️ AI security reviews
 
-With [security reviews configured](configuration.md#-security-review-settings), post `/ab review security` to request a focused security review, including in private repositories. Both branches must belong to the target repository; fork requests are rejected without AI inference. A new, unedited human comment from a current writer or administrator consents to sharing PR metadata, patches, and requested files with OpenAI. Approve provider data handling and billing before enabling it. The PR must be open and non-draft; topics, labels, `hold`, and auto-merge settings do not gate review.
+With [security reviews configured](configuration.md#-security-review-settings), post `/ab review security` to request a focused security review, including in private repositories. Both branches must belong to the target repository; fork requests are rejected without AI inference. A new, unedited human comment from a current writer or administrator consents to sharing PR metadata, [linked issue details](#-linked-issues), patches, and requested files with OpenAI. Approve provider data handling and billing before enabling it. The PR must be open and non-draft; topics, labels, `hold`, and auto-merge settings do not gate review.
 
 The security prompt asks for bugs introduced or materially worsened by the change, with attacker-controlled input, prerequisites, impact, and practical mitigation supported by the diff and inspected source. It maps the attacker, execution identity and authority, protected resource, and unauthorized result for changed trust boundaries. Relevant checks follow callers, removed guards, failure paths, queued work, caches, and authorization changes. CI and release changes receive checks for privileged execution and artifact handoffs; AI integrations receive checks for tool authority, context isolation, and output handling; availability checks require an input-to-cost path and shared impact after accounting for existing bounds. These checks are selected from the changed behavior and its callers.
 
@@ -82,7 +101,7 @@ The independent `security` job uses its own bounded queue and releases the webho
 
 ## 🧪 AI test reviews
 
-With [test reviews configured](configuration.md#-test-review-settings), post `/ab review test` to assess whether a PR's tests protect changed behavior. `/ab review` includes it when enabled. A new, unedited human comment from a current writer or administrator consents to sharing PR metadata, patches, and requested files, including private source, with the selected AI provider. The PR must be open and non-draft with both branches in the target repository; forks are rejected. Topics, labels, `hold`, and auto-merge settings do not gate review.
+With [test reviews configured](configuration.md#-test-review-settings), post `/ab review test` to assess whether a PR's tests protect changed behavior. `/ab review` includes it when enabled. A new, unedited human comment from a current writer or administrator consents to sharing PR metadata, [linked issue details](#-linked-issues), patches, and requested files, including private source, with the selected AI provider. The PR must be open and non-draft with both branches in the target repository; forks are rejected. Topics, labels, `hold`, and auto-merge settings do not gate review.
 
 The reviewer inspects changed tests and concrete coverage gaps for changed production behavior. It traces the real caller-facing behavior through the repository's existing harness, fixtures, helpers, hooks, and assertions. It checks assertions, fixtures, determinism, and isolation where they affect the reliability of checks for changed behavior. It searches nearby coverage before claiming a gap. A blocking finding needs a supported failure path and a reason to address it before merge. This includes a test suite that can pass for a known material defect, lost protection for a material contract, a materially broken test run, or a critical safeguard with a concrete high-impact failure path and no credible check. The overview can note other concrete risks, and routine coverage suggestions are omitted.
 
@@ -102,7 +121,7 @@ The independent `test` job uses the same [shared review safeguards and verdict r
 
 Post `/ab review doc` to check whether someone can follow the documentation to use or upgrade the changed feature. Once [configured](configuration.md#-documentation-review-settings), it also runs as part of `/ab review`.
 
-A new, unedited comment from a writer or administrator authorizes sharing PR metadata, patches and requested files, including private source, with the selected provider. The [shared review safeguards](#-ai-code-reviews) apply. The PR must be open, ready for review and have both branches in the same repository.
+A new, unedited comment from a writer or administrator authorizes sharing PR metadata, [linked issue details](#-linked-issues), patches and requested files, including private source, with the selected provider. The [shared review safeguards](#-ai-code-reviews) apply. The PR must be open, ready for review and have both branches in the same repository.
 
 The reviewer checks changed guidance and looks for existing docs that a code change may have made inaccurate. It follows a reader's task from the README, command help or API reference through examples, configuration and migration instructions. It can inspect callers in the available source. It cannot search unrelated client repositories or run examples.
 
