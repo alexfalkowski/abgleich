@@ -193,7 +193,6 @@ telemetry:
     endpoint: https://einblick.lean-thoughts.com
     timeout: 3s
     token:
-      kind: opaque
       opaque:
         bearer: file:/etc/secrets/abgleich/einblick-api-token
 ```

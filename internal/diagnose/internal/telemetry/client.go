@@ -6,7 +6,6 @@ import (
 	v1 "github.com/alexfalkowski/abgleich/internal/diagnose/internal/einblick/v1"
 	"github.com/alexfalkowski/go-service/v4/context"
 	"github.com/alexfalkowski/go-service/v4/errors"
-	"github.com/alexfalkowski/go-service/v4/id"
 	"github.com/alexfalkowski/go-service/v4/net/http"
 	"github.com/alexfalkowski/go-service/v4/net/http/content"
 	"github.com/alexfalkowski/go-service/v4/net/http/media"
@@ -15,10 +14,9 @@ import (
 	"github.com/alexfalkowski/go-service/v4/net/url"
 	"github.com/alexfalkowski/go-service/v4/os"
 	"github.com/alexfalkowski/go-service/v4/strings"
-	"github.com/alexfalkowski/go-service/v4/transport/auth"
 	transporthttp "github.com/alexfalkowski/go-service/v4/transport/http"
 	"github.com/alexfalkowski/go-service/v4/transport/http/breaker"
-	"github.com/alexfalkowski/go-service/v4/transport/token"
+	"github.com/alexfalkowski/go-service/v4/transport/token/opaque"
 	"github.com/alexfalkowski/go-signal/v2"
 )
 
@@ -32,9 +30,6 @@ type ClientParams struct {
 
 	// Lifecycle closes idle connections during shutdown.
 	Lifecycle signal.Lifecycle
-
-	// ID supplies the service's ID generator to go-service. Opaque bearers need no new ID.
-	ID id.Generator
 
 	// Config enables the optional Einblick client.
 	Config *Config
@@ -69,7 +64,7 @@ func NewClient(params ClientParams) (*Client, error) {
 		return nil, errors.New("telemetry: Einblick bearer token unavailable or invalid")
 	}
 
-	generator := token.NewToken(credentials, auth.Opaque, params.FS, params.ID, strings.Empty)
+	generator := opaque.NewToken(credentials.Opaque, params.FS, nil, strings.Empty)
 	connection, err := transporthttp.NewClient(
 		transporthttp.WithClientLifecycle(params.Lifecycle),
 		transporthttp.WithClientFS(params.FS),
