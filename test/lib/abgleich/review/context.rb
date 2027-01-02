@@ -19,7 +19,7 @@ module Abgleich
     end
 
     def queue_review(kind, branch: 'contribution')
-      Nonnative.start
+      Nonnative.start unless Nonnative.started?
       event = Abgleich.github.add_comment(branch, body: "/ab #{review_command(kind)}")
       expect(Abgleich.deliver_comment(event).code).to eq(204), "expected the review for #{branch} to be queued"
       event

@@ -58,7 +58,7 @@ Given('a repository timeout has interrupted a sweep') do
 end
 
 Given('secondary throttling has interrupted the scheduled check') do
-  Nonnative.start
+  Nonnative.start unless Nonnative.started?
   throttled = a_hash_including('level' => 'error', 'error' => a_string_including('github: rate limit reached'))
   wait_for { Abgleich.job_logs('automerge') }.to include(throttled)
   @installation_pause = Abgleich.logs.find { |record| record['msg'] == 'paused GitHub installation requests' }
