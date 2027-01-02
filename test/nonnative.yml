@@ -5,12 +5,14 @@ log: reports/nonnative.log
 servers:
   - name: api
     class: Abgleich::APIServer
+    wait: 0.01
     timeout: 5
     host: 127.0.0.1
     ports: [11001]
     log: reports/api.log
 processes:
   - name: server
+    wait: 0.01
     environment:
       GORACE: "atexit_sleep_ms=0"
     go:

@@ -15,6 +15,7 @@ Given('Dependabot automation excludes repositories:') do |table|
 
   context = {
     'server' => 'dependabot',
+    'merges' => 'dependabot',
     'webhook' => 'webhook_dependabot',
     'events_hourly' => 'events_dependabot'
   }
