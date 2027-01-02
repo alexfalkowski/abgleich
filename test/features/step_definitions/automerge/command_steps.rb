@@ -96,7 +96,7 @@ end
 
 When('a maintainer with {string} access comments {string}') do |permission, body|
   @comment_event = Abgleich.github.add_comment('contribution', permission:, body:)
-  Nonnative.start
+  Nonnative.start unless Nonnative.started?
   @comment_response = Abgleich.deliver_comment(@comment_event)
 end
 
@@ -161,7 +161,7 @@ end
 
 When('a maintainer requests auto-merge while token acquisition is slow') do
   event = Abgleich.github.add_comment('contribution', body: '/ab automerge')
-  Nonnative.start
+  Nonnative.start unless Nonnative.started?
   started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
   @comment_response = Abgleich.deliver_comment(event)
   @command_duration = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
