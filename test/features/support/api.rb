@@ -1,12 +1,12 @@
 # frozen_string_literal: true
 
-Around do |_scenario, run|
+Around do |scenario, run|
   server = Nonnative.configuration.process_by_name('server')
   command = server.command
   environment = server.environment
   path = Abgleich.server_config_path
 
-  Abgleich.use_config('server')
+  Abgleich.use_config(scenario.source_tag_names.include?('@merges') ? 'merges' : 'server')
   server.command = lambda do
     argv = command.call.dup
     argv[argv.index('-config') + 1] = "file:#{Abgleich.server_config_path}"
